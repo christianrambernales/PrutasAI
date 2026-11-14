@@ -2,10 +2,10 @@ import { assessSeverity } from '../index';
 
 const box = (width: number, height: number) => ({ width, height });
 
-test('reports early below 15 percent of the fruit area', () => {
+test('reports mild below 15 percent of the fruit area', () => {
   // 10 x 10 lesion inside a 100 x 100 fruit = 1%
   expect(assessSeverity(box(10, 10), box(100, 100))).toEqual({
-    severity: 'early',
+    severity: 'mild',
     percent: 1,
   });
 });

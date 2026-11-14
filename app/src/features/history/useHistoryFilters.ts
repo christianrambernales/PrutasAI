@@ -4,7 +4,7 @@ import type { strings } from '../../ui/i18n/strings';
 
 type Strings = ReturnType<typeof strings>;
 
-const DISEASED = ['early', 'moderate', 'severe'];
+const DISEASED = ['mild', 'early', 'moderate', 'severe'];
 
 /**
  * History filters are keyed independently of their labels, so a translated

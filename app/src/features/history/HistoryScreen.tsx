@@ -120,7 +120,7 @@ export function HistoryScreen(props: HistoryScreenProps) {
     const normFilter = (activeFilterKey || 'All').toLowerCase();
     if (normFilter !== 'all' && normFilter !== firstKey) {
       if (normFilter === 'diseased') {
-        if (scan.status !== 'early' && scan.status !== 'moderate' && scan.status !== 'severe') {
+        if (scan.status !== 'mild' && scan.status !== 'early' && scan.status !== 'moderate' && scan.status !== 'severe') {
           return false;
         }
       } else if (
