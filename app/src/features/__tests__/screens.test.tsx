@@ -129,25 +129,26 @@ test('Capture shows the framing hint and the on-device promise', () => {
   expect(content).toContain('On-Device Only');
 });
 
-test('Result shows illustrative diagnosis, lesion ratio, and agronomic guidance', () => {
+test('Result shows grounded disease guidance, lesion ratio, and safety notice', () => {
   const content = texts(
     render(<ResultScreen result={preview.RESULT} onStartMonitoring={noop} onAskAssistant={noop} />),
   );
-  expect(content).toContain('Illustrative Sample Scenario');
-  expect(content).toContain('Tentative Indication');
+  expect(content).toContain('Banana');
   expect(content).toContain('Anthracnose');
-  expect(content).toContain('Estimated Lesion Area Ratio');
+  expect(content).toContain('Lesion Area: 27.0%');
+  expect(content).toContain('Moderate');
 });
 
-test('Result renders BPI technical guidance and decision-support sections', () => {
+test('Result renders agronomic guidance and chemical safety warning', () => {
   const content = texts(
     render(<ResultScreen result={preview.RESULT} onStartMonitoring={noop} onAskAssistant={noop} />),
   );
-  expect(content).toContain('Agronomic Guidance (Decision-Support)');
-  expect(content).toContain('BPI Technical Notes');
+  expect(content).toContain('Prevention');
+  expect(content).toContain('Care & Treatment');
+  expect(content).toContain('Decision support only. Ask a local agricultural officer or extension worker before using chemical treatments.');
 });
 
-test('Result renders action to start monitoring from the illustrative scenario', () => {
+test('Result renders action to start monitoring from a disease result', () => {
   const onStartMonitoring = jest.fn();
   const tree = render(
     <ResultScreen
@@ -156,9 +157,9 @@ test('Result renders action to start monitoring from the illustrative scenario',
       onAskAssistant={noop}
     />,
   );
-  expect(texts(tree)).toContain('Start Monitoring Session');
+  expect(texts(tree)).toContain('Start observation monitoring');
   act(() => {
-    findPressable(tree, 'Start Monitoring Session').props.onPress();
+    findPressable(tree, 'Start observation monitoring').props.onPress();
   });
   expect(onStartMonitoring).toHaveBeenCalledTimes(1);
 });
@@ -784,14 +785,14 @@ test('CaptureResultScreen shows truthful no-model result and actionable pathways
     />,
   );
   const content = texts(tree);
-  expect(content).toContain('Disease Diagnosis: No Model Weights');
-  expect(content).toContain('Photo retained in local SQLite repository');
-  expect(content).toContain('Browse Local Crop Knowledge');
-  expect(content).toContain('Start Manual Monitoring Session');
+  expect(content).toContain('Photo saved. Automated detection unavailable.');
+  expect(content).toContain('Your photo stays on this device.');
+  expect(content).toContain('Browse Crop Knowledge');
+  expect(content).toContain('Start observation monitoring');
 
   act(() => {
-    findPressable(tree, 'Browse Local Crop Knowledge').props.onPress();
-    findPressable(tree, 'Start Manual Monitoring Session').props.onPress();
+    findPressable(tree, 'Browse Crop Knowledge').props.onPress();
+    findPressable(tree, 'Start observation monitoring').props.onPress();
   });
   expect(onBrowseGuidance).toHaveBeenCalledTimes(1);
   expect(onStartMonitoring).toHaveBeenCalledTimes(1);
@@ -833,9 +834,9 @@ test('capture and no-model result copy is supplied in Filipino', () => {
     </LanguageProvider>,
   );
   const content = texts(tree);
-  expect(content).toContain('Pagsusuri sa Sakit: Walang Model Weights');
-  expect(content).toContain('Litrato naka-save sa lokal na SQLite repository');
-  expect(content).toContain('Sumangguni sa Gabay ng Pananim');
+  expect(content).toContain('Na-save ang larawan. Hindi available ang awtomatikong pagsusuri.');
+  expect(content).toContain('Nananatili sa teleponong ito ang larawan mo.');
+  expect(content).toContain('Tingnan ang Gabay sa Pananim');
 });
 
 test('History renders a model-free row with its local thumbnail, date, fruit and truthful status', () => {

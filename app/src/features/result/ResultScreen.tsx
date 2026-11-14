@@ -1,419 +1,645 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 import {
-  ScrollView,
-  StyleProp,
-  StyleSheet,
-  Text,
-  View,
-  ViewStyle,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+  DISEASE_METADATA,
+  DiseaseClassKey,
+  getDiseaseScientificName,
+  getTemplateForClass,
+  isSupportedCrop,
+  SupportedCrop,
+} from '../../core/config/cropMatrix';
+import { assessSeverity, Severity } from '../../core/severity';
 import {
-  BtnOrangeFull,
-  FONTS,
-  FrostedCard,
-  StatusBadge,
-  useLanguage,
+  AppText,
+  Badge,
+  BoundingBox,
+  Button,
+  Card,
+  COLORS,
+  Col,
+  FruitChip,
+  Header,
+  HeatmapOverlay,
+  Icon,
+  RADIUS,
+  Row,
+  Screen,
+  ScreenBody,
+  SeverityBadge,
+  SeverityBadgeLevel,
+  SPACING,
+  useT,
 } from '../../ui';
-import type { ScanResult } from '../viewModels';
+import type { Remedy, ScanResult } from '../viewModels';
+
+export type ReviewStatus = 'pending' | 'reviewed';
 
 export interface ResultScreenProps {
+  cropKey?: SupportedCrop | string | null;
+  diseaseKey?: DiseaseClassKey | string | null;
+  severity?: SeverityBadgeLevel | Severity | 'early' | null;
+  lesionPercent?: number | null;
+  cropConfidencePct?: number | null;
   photoUri?: string | null;
-  result?: ScanResult;
-  cropName?: string;
-  cropEmoji?: string;
-  matchPercentage?: string;
-  diseaseName?: string;
-  diseaseScientific?: string;
-  diseaseDescription?: string;
-  severityLabel?: string;
-  severityPercentage?: string;
-  severityCircleText?: string;
-  guidanceSanitation?: string;
-  guidancePrecaution?: string;
-  guidanceReferral?: string;
-  onStartMonitoring: () => void;
+  gradCamUri?: string | null;
+  bbox?: BoundingBox | null;
+  isOnline?: boolean;
+  expertReviewStatus?: ReviewStatus | null;
+  expert_review_status?: ReviewStatus | null;
+  isSample?: boolean;
+  cause?: string | null;
+  prevention?: string | null;
+  treatment?: string | null;
+  timing?: string | null;
+  remedy?: Partial<Remedy> | null;
+  result?: ScanResult | null;
+  onStartMonitoring?: () => void;
   onAskAssistant?: () => void;
+  onBrowseKnowledge?: () => void;
+  onSave?: () => void;
+  onDiscard?: () => void;
+  onRetake?: () => void;
   onBack?: () => void;
-  style?: StyleProp<ViewStyle>;
+}
+
+const VALID_DISEASE_KEYS = new Set<string>(Object.keys(DISEASE_METADATA));
+
+function normalizeCrop(value: unknown): SupportedCrop | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().toLowerCase();
+  return isSupportedCrop(trimmed) ? trimmed : null;
+}
+
+function normalizeDisease(value: unknown): DiseaseClassKey | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return VALID_DISEASE_KEYS.has(normalized) ? (normalized as DiseaseClassKey) : null;
+}
+
+function normalizeSeverity(
+  value: ResultScreenProps['severity'],
+  lesionPercent: number | null,
+): SeverityBadgeLevel {
+  if (value === 'early' || value === 'mild') return 'mild';
+  if (value === 'moderate' || value === 'severe') return value;
+  if (typeof lesionPercent === 'number' && Number.isFinite(lesionPercent)) {
+    return assessSeverity({ width: lesionPercent, height: 1 }, { width: 100, height: 1 }).severity;
+  }
+  return 'undetermined';
+}
+
+function resolveScanInputs(props: ResultScreenProps): {
+  cropKey: SupportedCrop | null;
+  diseaseKey: DiseaseClassKey | null;
+  lesionPercent: number | null;
+  severity: SeverityBadgeLevel;
+  remedy: Partial<Remedy> | null;
+} {
+  let cropKey = normalizeCrop(props.cropKey);
+  let diseaseKey = normalizeDisease(props.diseaseKey);
+  let lesionPercent =
+    typeof props.lesionPercent === 'number' && Number.isFinite(props.lesionPercent)
+      ? props.lesionPercent
+      : null;
+  let rawSeverity = props.severity ?? null;
+  let remedy: Partial<Remedy> | null = props.remedy ?? null;
+
+  if ((!cropKey || !diseaseKey) && props.result) {
+    const stages = props.result.stages ?? [];
+    if (!cropKey) {
+      const stage1 = stages.find((s) => s.stage === 1) ?? stages[0];
+      cropKey = normalizeCrop(stage1?.name);
+    }
+    if (!diseaseKey) {
+      const stage3 = stages.find((s) => s.stage === 3) ?? stages[stages.length - 1];
+      diseaseKey = normalizeDisease(stage3?.name);
+    }
+    if (lesionPercent === null && typeof props.result.severityPercent === 'number') {
+      lesionPercent = props.result.severityPercent;
+    }
+    if (!rawSeverity && props.result.severityLabel) {
+      rawSeverity = props.result.severityLabel;
+    }
+    if (!remedy && props.result.remedy) {
+      remedy = props.result.remedy;
+    }
+  }
+
+  return {
+    cropKey,
+    diseaseKey,
+    lesionPercent,
+    severity: normalizeSeverity(rawSeverity, lesionPercent),
+    remedy,
+  };
+}
+
+interface DiseaseLocalizedCopy {
+  title: string;
+  cause: string;
+  prevention: string;
+  treatment: string;
+  timing: string;
+}
+
+function getDiseaseLocalizedCopy(
+  diseaseKey: DiseaseClassKey,
+  t: ReturnType<typeof useT>,
+): DiseaseLocalizedCopy {
+  switch (diseaseKey) {
+    case 'anthracnose':
+      return {
+        title: t.diseaseAnthracnose,
+        cause: t.diseaseAnthracnoseCause,
+        prevention: t.diseaseAnthracnosePrevention,
+        treatment: t.diseaseAnthracnoseTreatment,
+        timing: t.diseaseAnthracnoseTiming,
+      };
+    case 'black_spot':
+      return {
+        title: t.diseaseBlackSpot,
+        cause: t.diseaseBlackSpotCause,
+        prevention: t.diseaseBlackSpotPrevention,
+        treatment: t.diseaseBlackSpotTreatment,
+        timing: t.diseaseBlackSpotTiming,
+      };
+    case 'ring_spot':
+      return {
+        title: t.diseaseRingSpot,
+        cause: t.diseaseRingSpotCause,
+        prevention: t.diseaseRingSpotPrevention,
+        treatment: t.diseaseRingSpotTreatment,
+        timing: t.diseaseRingSpotTiming,
+      };
+    case 'scab':
+      return {
+        title: t.diseaseScab,
+        cause: t.diseaseScabCause,
+        prevention: t.diseaseScabPrevention,
+        treatment: t.diseaseScabTreatment,
+        timing: t.diseaseScabTiming,
+      };
+    case 'fruit_rot':
+      return {
+        title: t.diseaseFruitRot,
+        cause: t.diseaseFruitRotCause,
+        prevention: t.diseaseFruitRotPrevention,
+        treatment: t.resultAwarenessExtensionGuidance,
+        timing: t.resultAwarenessNotice,
+      };
+    case 'stem_end_rot':
+      return {
+        title: t.diseaseStemEndRot,
+        cause: t.diseaseStemEndRotCause,
+        prevention: t.diseaseStemEndRotPrevention,
+        treatment: t.resultAwarenessExtensionGuidance,
+        timing: t.resultAwarenessNotice,
+      };
+    case 'healthy':
+      return {
+        title: t.diseaseHealthy,
+        cause: t.resultHealthyBody,
+        prevention: t.resultHealthyPreventiveCare,
+        treatment: '',
+        timing: '',
+      };
+  }
 }
 
 /**
- * Screen 4: Illustrative Sample Diagnosis
- * Matches scripts/prototype_screens/result.html 1:1.
- * Truthful presentation: prominently discloses illustrative sample scenario
- * while clearly grounding guidance in agricultural decision-support.
+ * Three-template agricultural scan result screen (P0-1, P0-3, P0-4, P0-5, C4, C9):
+ * 1. `disease`: Grad-CAM toggle, severity badge + 3-band legend, cause/prevention/treatment,
+ *    weather timing + offline notice, draft review badge, and safety warning.
+ * 2. `awareness`: awareness notice, cause, hygiene/prevention, extension-worker advice.
+ *    Strictly suppresses severity %, Mild/Moderate/Severe, Grad-CAM, and chemical treatment.
+ * 3. `healthy`: clear healthy status, preventive orchard care, and monitoring action.
+ * Falls back honestly when no model output is available or when crop+disease violates Table 3.3.6.
  */
 export function ResultScreen(props: ResultScreenProps) {
-  const language = useLanguage();
-  const isFil = language === 'FIL';
-  const insets = useSafeAreaInsets();
+  const t = useT();
+  const [showHeatmap, setShowHeatmap] = useState(false);
 
   const {
-    result,
-    cropName,
-    cropEmoji,
-    matchPercentage,
-    diseaseName,
-    diseaseScientific,
-    diseaseDescription,
-    severityLabel,
-    severityPercentage,
-    severityCircleText,
-    guidanceSanitation,
-    guidancePrecaution,
-    guidanceReferral,
+    photoUri,
+    gradCamUri,
+    bbox,
+    isOnline = false,
+    isSample = false,
+    cropConfidencePct = null,
     onStartMonitoring,
-    style,
+    onAskAssistant,
+    onBrowseKnowledge,
+    onSave,
+    onDiscard,
+    onRetake,
+    onBack,
   } = props;
 
-  const displayCropName =
-    cropName ??
-    (result?.stages?.[0]?.name
-      ? `${result.stages[0].name}${result.stages[0].secondary ? ` (${result.stages[0].secondary})` : ''}`
-      : isFil
-        ? 'Mangga (Carabao)'
-        : 'Mango (Carabao)');
-  const displayCropEmoji = cropEmoji ?? result?.emoji ?? '🥭';
-  const displayMatchPercentage =
-    matchPercentage ??
-    (result?.stages?.[0]?.confidence ? `${result.stages[0].confidence}%` : '96%');
+  const reviewStatus = props.expertReviewStatus ?? props.expert_review_status ?? null;
+  const showSampleBadge = Boolean(isSample && typeof __DEV__ !== 'undefined' && __DEV__);
+  const resolved = resolveScanInputs(props);
 
-  const displayDiseaseName = diseaseName ?? result?.stages?.[2]?.name ?? 'Anthracnose';
-  const displayDiseaseScientific =
-    diseaseScientific ?? result?.stages?.[2]?.secondary ?? 'Colletotrichum gloeosporioides';
-  const displayDiseaseDescription =
-    diseaseDescription ??
-    (isFil
-      ? 'Karaniwang nagdudulot ng itim na batik sa balat tuwing tag-ulan.'
-      : 'Common fungal spots on peel during rainy or humid periods.');
+  const renderBadges = () => {
+    if (!showSampleBadge && reviewStatus !== 'pending') return null;
+    return (
+      <Row gap={SPACING.sm} wrap>
+        {showSampleBadge ? (
+          <Badge label={t.sampleBadge} variant="sample" testID="sample-badge" />
+        ) : null}
+        {reviewStatus === 'pending' ? (
+          <Badge label={t.draftReviewBadge} variant="warning" icon="info" testID="draft-review-badge" />
+        ) : null}
+      </Row>
+    );
+  };
 
-  const rawSeverity =
-    severityLabel ??
-    (result?.severityLabel ? result.severityLabel.toUpperCase() : 'MODERATE');
-  const displaySeverityPercentage =
-    severityPercentage ??
-    (result?.severityPercent !== undefined && result?.severityPercent !== null
-      ? `${result.severityPercent}%`
-      : '28.5%');
-  const displaySeverityCircleText =
-    severityCircleText ??
-    (result?.severityPercent !== undefined && result?.severityPercent !== null
-      ? `${result.severityPercent}%`
-      : '28%');
+  const renderActionButtons = () => (
+    <Col gap={SPACING.sm}>
+      {onStartMonitoring ? (
+        <Button
+          label={t.resultActionStartMonitoring}
+          onPress={onStartMonitoring}
+          variant="primary"
+          icon="monitoring"
+          fullWidth
+        />
+      ) : null}
+      {onAskAssistant ? (
+        <Button
+          label={t.resultAskAssistant}
+          onPress={onAskAssistant}
+          variant={onStartMonitoring ? 'secondary' : 'primary'}
+          icon="chat"
+          fullWidth
+        />
+      ) : null}
+      {onBrowseKnowledge ? (
+        <Button
+          label={t.resultBrowseCropKnowledge}
+          onPress={onBrowseKnowledge}
+          variant="outline"
+          icon="records"
+          fullWidth
+        />
+      ) : null}
+      {onSave ? (
+        <Button
+          label={t.saveScan}
+          onPress={onSave}
+          variant="outline"
+          icon="check"
+          fullWidth
+        />
+      ) : null}
+      {onDiscard ? (
+        <Button
+          label={t.discardScan}
+          onPress={onDiscard}
+          variant="danger"
+          icon="trash"
+          fullWidth
+        />
+      ) : null}
+      {onRetake ? (
+        <Button
+          label={t.retakePhoto}
+          onPress={onRetake}
+          variant="ghost"
+          icon="camera"
+          fullWidth
+        />
+      ) : null}
+    </Col>
+  );
 
-  const severityDisplayLabel =
-    rawSeverity.toUpperCase().includes('MODERATE')
-      ? 'KATAMTAMAN (MODERATE)'
-      : rawSeverity;
-  const severityDisplayText = `${displaySeverityPercentage} • ${severityDisplayLabel}`;
-  const displayWarningBadge =
-    rawSeverity.toUpperCase().includes('MODERATE') ? 'Moderate' : rawSeverity;
+  // Honest fallback when no valid scan classification was produced (e.g. demo-sample or unloaded model)
+  if (!resolved.cropKey || !resolved.diseaseKey) {
+    return (
+      <Screen testID="result-no-model-screen">
+        <Header title={t.resultHeaderTitle} onBack={onBack} />
+        <ScreenBody>
+          <Col gap={SPACING.md}>
+            {renderBadges()}
+            <Card testID="result-no-model-card" style={styles.infoCard}>
+              <Col gap={SPACING.sm}>
+                <Badge label={t.resultNotAnalyzed} variant="info" icon="info" />
+                <AppText variant="heading" color={COLORS.text}>
+                  {t.resultNoModelHeadline}
+                </AppText>
+                <AppText variant="body" color={COLORS.textSecondary}>
+                  {t.resultNoModelBody}
+                </AppText>
+              </Col>
+            </Card>
+            {renderActionButtons()}
+            <View style={styles.bottomSpacer} />
+          </Col>
+        </ScreenBody>
+      </Screen>
+    );
+  }
 
-  const displaySanitation =
-    guidanceSanitation ??
-    result?.remedy?.treatment ??
-    (isFil
-      ? 'Gupitin at sunugin ang mga nalaglag o apektadong sanga upang maiwasan ang pagdami ng fungal spores.'
-      : 'Prune infected canopy twigs and bury fallen mummified fruit.');
+  const template = getTemplateForClass(resolved.cropKey, resolved.diseaseKey);
 
-  const displayPrecaution =
-    guidancePrecaution ??
-    result?.remedy?.prevention ??
-    (isFil
-      ? 'Huwag kainin o ibenta ang prutas na may malalim na mabulok.'
-      : 'Do not consume or transport severely rotting harvested fruits.');
+  // Thesis Table 3.3.6 applicability guard: reject crop+disease pairs not in CROP_DISEASE_MATRIX
+  if (!template) {
+    return (
+      <Screen testID="result-unsupported-screen">
+        <Header title={t.resultHeaderTitle} onBack={onBack} />
+        <ScreenBody>
+          <Col gap={SPACING.md}>
+            {renderBadges()}
+            <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+            <Card testID="result-unsupported-card" style={styles.warningCard}>
+              <Col gap={SPACING.sm}>
+                <Badge label={t.resultAnalysisUnavailable} variant="warning" icon="warning" />
+                <AppText variant="heading" color={COLORS.text}>
+                  {t.resultUnsupportedCombinationHeadline}
+                </AppText>
+                <AppText variant="body" color={COLORS.textSecondary}>
+                  {t.resultUnsupportedCombinationBody}
+                </AppText>
+              </Col>
+            </Card>
+            {renderActionButtons()}
+            <View style={styles.bottomSpacer} />
+          </Col>
+        </ScreenBody>
+      </Screen>
+    );
+  }
 
-  const displayReferral =
-    guidanceReferral ??
-    (isFil
-      ? 'Kumonsulta sa lokal na Agricultural Extension Worker (AEW) o Municipal Agriculturist.'
-      : 'Verify fungicide treatments with your local agricultural extension worker.');
+  const copy = getDiseaseLocalizedCopy(resolved.diseaseKey, t);
+  const scientificName = getDiseaseScientificName(resolved.diseaseKey);
+  const hasPhoto = typeof photoUri === 'string' && photoUri.trim().length > 0;
+
+  // Template 3: Healthy
+  if (template === 'healthy') {
+    return (
+      <Screen testID="result-healthy-screen">
+        <Header title={t.resultHeaderTitle} onBack={onBack} />
+        <ScreenBody>
+          <Col gap={SPACING.md}>
+            {renderBadges()}
+            <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+            {hasPhoto ? (
+              <Card>
+                <Image
+                  source={{ uri: photoUri as string }}
+                  accessibilityLabel={t.resultHeaderTitle}
+                  resizeMode="cover"
+                  style={styles.photoPreview}
+                />
+              </Card>
+            ) : null}
+            <Card testID="result-healthy-card" style={styles.healthyCard}>
+              <Col gap={SPACING.sm}>
+                <Badge label={t.severityHealthy} variant="healthy" icon="check" />
+                <AppText variant="heading" color={COLORS.text}>
+                  {t.resultHealthyHeadline}
+                </AppText>
+                <AppText variant="body" color={COLORS.textSecondary}>
+                  {t.resultHealthyBody}
+                </AppText>
+              </Col>
+            </Card>
+            <Card testID="result-healthy-prevention-card">
+              <Col gap={SPACING.xs}>
+                <AppText variant="bodySemi" color={COLORS.text}>
+                  {t.resultPreventionLabel}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {props.prevention ?? resolved.remedy?.prevention ?? copy.prevention}
+                </AppText>
+              </Col>
+            </Card>
+            {renderActionButtons()}
+            <View style={styles.bottomSpacer} />
+          </Col>
+        </ScreenBody>
+      </Screen>
+    );
+  }
+
+  // Template 2: Awareness (fruit_rot, stem_end_rot)
+  // No severity %, no Mild/Moderate/Severe, no Grad-CAM, and no chemical treatment prescription.
+  if (template === 'awareness') {
+    const awarenessCause = props.cause ?? copy.cause;
+    const awarenessPrevention = props.prevention ?? resolved.remedy?.prevention ?? copy.prevention;
+    return (
+      <Screen testID="result-awareness-screen">
+        <Header title={t.resultHeaderTitle} onBack={onBack} />
+        <ScreenBody>
+          <Col gap={SPACING.md}>
+            {renderBadges()}
+            <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+            {hasPhoto ? (
+              <Card>
+                <Image
+                  source={{ uri: photoUri as string }}
+                  accessibilityLabel={copy.title}
+                  resizeMode="cover"
+                  style={styles.photoPreview}
+                />
+              </Card>
+            ) : null}
+
+            <Card testID="result-awareness-card" style={styles.awarenessCard}>
+              <Col gap={SPACING.sm}>
+                <Badge label={t.severityAwareness} variant="awareness" icon="info" />
+                <AppText variant="display" color={COLORS.text}>
+                  {copy.title}
+                </AppText>
+                {scientificName ? (
+                  <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic}>
+                    {scientificName}
+                  </AppText>
+                ) : null}
+                <AppText variant="body" color={COLORS.text}>
+                  {t.resultAwarenessNotice}
+                </AppText>
+              </Col>
+            </Card>
+
+            <Card testID="result-awareness-cause-card">
+              <Col gap={SPACING.xs}>
+                <AppText variant="bodySemi" color={COLORS.text}>
+                  {t.resultCauseLabel}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {awarenessCause}
+                </AppText>
+              </Col>
+            </Card>
+
+            <Card testID="result-awareness-hygiene-card">
+              <Col gap={SPACING.sm}>
+                <AppText variant="bodySemi" color={COLORS.text}>
+                  {t.resultAwarenessHygieneLabel}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {awarenessPrevention}
+                </AppText>
+                <Row gap={SPACING.sm} align="flex-start">
+                  <Icon name="shield" size={18} color={COLORS.info} />
+                  <AppText variant="secondary" color={COLORS.text} style={{ flex: 1 }}>
+                    {t.resultAwarenessExtensionGuidance}
+                  </AppText>
+                </Row>
+              </Col>
+            </Card>
+
+            {renderActionButtons()}
+            <View style={styles.bottomSpacer} />
+          </Col>
+        </ScreenBody>
+      </Screen>
+    );
+  }
+
+  // Template 1: Disease (anthracnose, black_spot, ring_spot, scab)
+  const diseaseCause = props.cause ?? copy.cause;
+  const diseasePrevention = props.prevention ?? resolved.remedy?.prevention ?? copy.prevention;
+  const diseaseTreatment = props.treatment ?? resolved.remedy?.treatment ?? copy.treatment;
+  const diseaseTiming = props.timing ?? resolved.remedy?.timing ?? copy.timing;
 
   return (
-    <ScrollView
-      style={[styles.scroll, style]}
-      contentContainerStyle={[
-        styles.scrollContainer,
-        { paddingBottom: insets.bottom + 24 },
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Explicit Illustrative Notice (Plan TRUST-01 & TRUST-02) */}
-      <FrostedCard accentBorder="dashed-orange" surfaceColor="#fffbeb">
-        <View style={styles.noticeHeader}>
-          <StatusBadge
-            variant="sample"
-            label={
-              isFil
-                ? 'Halimbawang Sitwasyon (Sample Scenario)'
-                : 'Illustrative Sample Scenario'
-            }
+    <Screen testID="result-disease-screen">
+      <Header title={t.resultHeaderTitle} onBack={onBack} />
+      <ScreenBody>
+        <Col gap={SPACING.md}>
+          {renderBadges()}
+          <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+
+          <HeatmapOverlay
+            imageUri={photoUri ?? ''}
+            gradCamUri={gradCamUri ?? null}
+            bbox={bbox ?? null}
+            showHeatmap={showHeatmap}
+            onToggleHeatmap={setShowHeatmap}
+            imageAccessibilityLabel={copy.title}
           />
-        </View>
-        <Text style={styles.noticeText}>
-          {isFil
-            ? 'Ang datos sa ibaba ay demonstrasyon lamang para sa pagsusuri ng UI. Hindi ito opisyal na diagnosis ng eksperto.'
-            : 'Data below is for thesis demonstration only. This is not an automated or professional diagnosis.'}
-        </Text>
-      </FrostedCard>
 
-      {/* Top Result Banner */}
-      <View style={styles.resultBanner}>
-        <Text style={styles.bannerEmoji}>{displayCropEmoji}</Text>
-        <View style={styles.bannerContent}>
-          <Text style={styles.bannerTitle}>{displayCropName}</Text>
-          <Text style={styles.bannerSubtitle}>
-            {isFil
-              ? `Awtomatikong Na-detect na Pananim (${displayMatchPercentage} Tugma)`
-              : `Auto-Detected Crop (${displayMatchPercentage} Match)`}
-          </Text>
-        </View>
-        <StatusBadge variant="sample" label="Demo" />
-      </View>
+          <SeverityBadge
+            severity={resolved.severity}
+            percent={resolved.lesionPercent}
+            showLegend
+          />
 
-      {/* Possible Finding Card */}
-      <FrostedCard style={styles.findingCard}>
-        <View style={styles.findingHeaderRow}>
-          <Text style={styles.findingHeaderLabel}>
-            {isFil ? 'Maaaring Sakit (Tentative Indication)' : 'Tentative Indication'}
-          </Text>
-          <StatusBadge variant="warning" label={displayWarningBadge} />
-        </View>
-        <Text style={styles.diseaseTitle}>
-          {displayDiseaseName}{' '}
-          <Text style={styles.diseaseScientific}>({displayDiseaseScientific})</Text>
-        </Text>
-        <Text style={styles.diseaseDescription}>{displayDiseaseDescription}</Text>
-      </FrostedCard>
+          <Card testID="result-disease-overview-card">
+            <Col gap={SPACING.xs}>
+              <AppText variant="display" color={COLORS.text}>
+                {copy.title}
+              </AppText>
+              {scientificName ? (
+                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic}>
+                  {scientificName}
+                </AppText>
+              ) : null}
+              <AppText variant="bodySemi" color={COLORS.text} style={styles.sectionTop}>
+                {t.resultCauseLabel}
+              </AppText>
+              <AppText variant="secondary" color={COLORS.textSecondary}>
+                {diseaseCause}
+              </AppText>
+            </Col>
+          </Card>
 
-      {/* Severity Evaluation Card */}
-      <FrostedCard style={styles.severityCard}>
-        <View style={styles.severityContent}>
-          <Text style={styles.severityHeaderLabel}>
-            {isFil ? 'Tantiyang Apektadong Bahagi' : 'Estimated Lesion Area Ratio'}
-          </Text>
-          <Text style={styles.severityValueText}>{severityDisplayText}</Text>
-          <Text style={styles.severitySubText}>
-            {isFil
-              ? 'Base sa sukat ng sugat laban sa kabuuang prutas'
-              : 'Ratio of detected spots relative to fruit surface'}
-          </Text>
-        </View>
-        <View style={styles.gaugeRing}>
-          <Text style={styles.gaugeText}>{displaySeverityCircleText}</Text>
-        </View>
-      </FrostedCard>
+          <Card testID="result-disease-guidance-card">
+            <Col gap={SPACING.md}>
+              <Col gap={SPACING.xs}>
+                <AppText variant="bodySemi" color={COLORS.text}>
+                  {t.resultPreventionLabel}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {diseasePrevention}
+                </AppText>
+              </Col>
 
-      {/* Agronomic Guidance (Decision-Support) */}
-      <FrostedCard surfaceColor="#f0fdf4" style={styles.guidanceCard}>
-        <View style={styles.guidanceHeaderRow}>
-          <Text style={styles.guidanceTitle}>
-            🌱{' '}
-            {isFil
-              ? 'Agronomic Decision Support (Gabay Lamang)'
-              : 'Agronomic Guidance (Decision-Support)'}
-          </Text>
-          <StatusBadge variant="healthy" label="BPI Technical Notes" />
-        </View>
-        <View style={styles.guidanceBullets}>
-          <Text style={styles.bulletText}>
-            • <Text style={styles.bulletBold}>{isFil ? 'Sanitasyon:' : 'Sanitation:'}</Text>{' '}
-            {displaySanitation}
-          </Text>
-          <Text style={styles.bulletText}>
-            • <Text style={styles.bulletBold}>{isFil ? 'Pag-iingat:' : 'Precaution:'}</Text>{' '}
-            {displayPrecaution}
-          </Text>
-          <Text style={styles.bulletText}>
-            • <Text style={styles.bulletBold}>{isFil ? 'Payo:' : 'Referral:'}</Text>{' '}
-            {displayReferral}
-          </Text>
-        </View>
-      </FrostedCard>
+              <Col gap={SPACING.xs}>
+                <AppText variant="bodySemi" color={COLORS.text}>
+                  {t.resultTreatmentLabel}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {diseaseTreatment}
+                </AppText>
+              </Col>
 
-      {/* Primary CTA */}
-      <BtnOrangeFull
-        label={
-          isFil
-            ? 'Subaybayan ang Puno (Start Monitoring)'
-            : 'Start Monitoring Session'
-        }
-        icon={<Text style={styles.ctaArrow}>→</Text>}
-        onPress={onStartMonitoring}
-      />
-    </ScrollView>
+              <Col gap={SPACING.xs}>
+                <AppText variant="bodySemi" color={COLORS.text}>
+                  {t.resultTimingLabel}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {diseaseTiming}
+                </AppText>
+                {!isOnline ? (
+                  <View testID="offline-timing-notice" style={styles.offlineNoticeBox}>
+                    <Row gap={SPACING.sm} align="flex-start">
+                      <Icon name="wifiOff" size={18} color={COLORS.warning} />
+                      <AppText variant="secondary" color={COLORS.warningText} style={{ flex: 1 }}>
+                        {t.resultTimingNeedsInternet}
+                      </AppText>
+                    </Row>
+                  </View>
+                ) : null}
+              </Col>
+            </Col>
+          </Card>
+
+          <Card testID="chemical-safety-warning" style={styles.warningCard}>
+            <Row gap={SPACING.sm} align="flex-start">
+              <Icon name="warning" size={20} color={COLORS.warning} />
+              <AppText variant="secondary" color={COLORS.warningText} style={{ flex: 1 }}>
+                {t.resultChemicalSafetyWarning}
+              </AppText>
+            </Row>
+          </Card>
+
+          {renderActionButtons()}
+          <View style={styles.bottomSpacer} />
+        </Col>
+      </ScreenBody>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: '#f6f8f6',
+  infoCard: {
+    borderColor: COLORS.primary,
   },
-  scrollContainer: {
-    padding: 16,
-    gap: 12,
+  healthyCard: {
+    backgroundColor: COLORS.healthySurface,
+    borderColor: COLORS.primary,
   },
-  noticeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  awarenessCard: {
+    backgroundColor: COLORS.infoSurface,
+    borderColor: COLORS.info,
   },
-  noticeText: {
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    color: '#b45309',
-    marginTop: 4,
-    lineHeight: 16,
+  warningCard: {
+    backgroundColor: COLORS.warningSurface,
+    borderColor: COLORS.warning,
   },
-  resultBanner: {
-    backgroundColor: '#154d2e',
-    borderRadius: 18,
-    padding: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    shadowColor: '#154d2e',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 3,
+  offlineNoticeBox: {
+    marginTop: SPACING.xs,
+    padding: SPACING.sm,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.warningSurface,
   },
-  bannerEmoji: {
-    fontSize: 38,
+  photoPreview: {
+    width: '100%',
+    height: 196,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceAlt,
   },
-  bannerContent: {
-    flex: 1,
+  italic: {
+    fontStyle: 'italic',
   },
-  bannerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#ffffff',
+  sectionTop: {
+    marginTop: SPACING.xs,
   },
-  bannerSubtitle: {
-    fontSize: 12,
-    fontFamily: FONTS.medium,
-    color: '#d1fae5',
-    marginTop: 2,
-  },
-  findingCard: {
-    padding: 16,
-  },
-  findingHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  findingHeaderLabel: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#166534',
-    textTransform: 'uppercase',
-  },
-  diseaseTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#154d2e',
-    marginTop: 2,
-  },
-  diseaseScientific: {
-    fontSize: 13.5,
-    fontWeight: '500',
-    fontFamily: FONTS.medium,
-    color: '#55695d',
-  },
-  diseaseDescription: {
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    color: '#55695d',
-    marginTop: 4,
-    lineHeight: 16,
-  },
-  severityCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-  },
-  severityContent: {
-    flex: 1,
-    marginRight: 12,
-  },
-  severityHeaderLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#55695d',
-    textTransform: 'uppercase',
-  },
-  severityValueText: {
-    fontSize: 18,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#c2410c',
-    marginTop: 2,
-  },
-  severitySubText: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: '#7b8f82',
-    marginTop: 2,
-  },
-  gaugeRing: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 3.5,
-    borderColor: '#c2410c',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gaugeText: {
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    fontSize: 12,
-    color: '#c2410c',
-  },
-  guidanceCard: {
-    borderColor: '#bbf7d0',
-    padding: 16,
-  },
-  guidanceHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  guidanceTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#166534',
-    flex: 1,
-    marginRight: 8,
-  },
-  guidanceBullets: {
-    gap: 6,
-  },
-  bulletText: {
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    color: '#0f1d14',
-    lineHeight: 17,
-  },
-  bulletBold: {
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-  },
-  ctaArrow: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
+  bottomSpacer: {
+    height: SPACING.md,
   },
 });
+
+export default ResultScreen;

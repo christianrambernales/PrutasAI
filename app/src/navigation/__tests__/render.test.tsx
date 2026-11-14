@@ -141,8 +141,8 @@ test('fresh truthful result adapters browse crop knowledge and start monitoring'
   });
 
   act(() => {
-    findPressable(tree, 'Browse Local Crop Knowledge').props.onPress();
-    findPressable(tree, 'Start Manual Monitoring Session').props.onPress();
+    findPressable(tree, 'Browse Crop Knowledge').props.onPress();
+    findPressable(tree, 'Start observation monitoring').props.onPress();
   });
   expect(shell.nav.push).toHaveBeenCalledWith({
     name: 'varietyInfo', fruitKey: 'mango',
@@ -183,17 +183,17 @@ test('stored scan guidance uses the known fruit and monitoring routes to monitor
   });
 
   act(() => {
-    findPressable(tree, 'Browse Local Crop Knowledge').props.onPress();
+    findPressable(tree, 'Browse Crop Knowledge').props.onPress();
   });
   expect(shell.nav.push).toHaveBeenCalledWith({ name: 'varietyInfo', fruitKey: 'mango' });
 
   act(() => {
-    findPressable(tree, 'Start Manual Monitoring Session').props.onPress();
+    findPressable(tree, 'Start observation monitoring').props.onPress();
   });
   expect(shell.nav.selectTab).toHaveBeenCalledWith('monitoring');
 });
 
-test('captureResult route wires Retake and Demo Test button to ResultScreen', () => {
+test('captureResult route wires Retake and never renders [Demo Test]', () => {
   const shell = makeShell();
   shell.nav.push = jest.fn();
   shell.nav.replace = jest.fn();
@@ -207,20 +207,22 @@ test('captureResult route wires Retake and Demo Test button to ResultScreen', ()
     );
   });
 
+  const allText = JSON.stringify(tree.toJSON());
+  expect(allText).not.toContain('[Demo Test]');
+
   act(() => {
     findPressable(tree, 'Retake').props.onPress();
-    findPressable(tree, '[Demo Test] View Illustrative Sample Screen').props.onPress();
   });
 
   expect(shell.nav.replace).toHaveBeenCalledWith({ name: 'capture' });
-  expect(shell.nav.push).toHaveBeenCalledWith({ name: 'result', scanId: 'demo-sample' });
 });
 
-test('result route with demo-sample renders ResultScreen', () => {
+test('result route with demo-sample renders honest no-model ResultScreen', () => {
   const text = renderRoute({ name: 'result', scanId: 'demo-sample' });
-  expect(text).toContain('Illustrative Sample Scenario');
-  expect(text).toContain('Anthracnose');
-  expect(text).toContain('28.5% • KATAMTAMAN (MODERATE)');
+  expect(text).toContain('Photo saved. Automated detection unavailable.');
+  expect(text).not.toContain('Illustrative Sample Scenario');
+  expect(text).not.toContain('96%');
+  expect(text).not.toContain('KATAMTAMAN (MODERATE)');
 });
 
 test('TabBar and RouteBar return null so no stacked legacy AppBar renders', () => {

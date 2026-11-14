@@ -80,20 +80,12 @@ describe.each(['EN', 'FIL'] as const)('capture result accessibility in %s (R08/R
       </LanguageProvider>,
     );
 
-    const noWeightsHeadline = language === 'FIL'
-      ? 'Pagsusuri sa Sakit: Walang Model Weights'
-      : 'Disease Diagnosis: No Model Weights';
-    const localStorageNotice = language === 'FIL'
-      ? 'Litrato naka-save sa lokal na SQLite repository'
-      : 'Photo retained in local SQLite repository';
-    const browseLabel = language === 'FIL'
-      ? 'Sumangguni sa Gabay ng Pananim'
-      : 'Browse Local Crop Knowledge';
-    const monitorLabel = language === 'FIL'
-      ? 'Magsimula ng Manwal na Pagsubaybay'
-      : 'Start Manual Monitoring Session';
+    const noModelHeadline = t.resultNoModelHeadline;
+    const localStorageNotice = t.photoStaysHere;
+    const browseLabel = t.resultBrowseCropKnowledge;
+    const monitorLabel = t.resultActionStartMonitoring;
 
-    expect(text(tree, noWeightsHeadline).props.accessibilityRole).toBe('header');
+    expect(text(tree, noModelHeadline).props.accessibilityRole).toBe('header');
     expect(tree.root.findAllByType(Text).some(node => String(node.props.children).includes(localStorageNotice))).toBe(true);
     const photo = tree.root.findAllByType(Image)[0];
     expect(photo).toBeTruthy();
@@ -107,10 +99,7 @@ describe.each(['EN', 'FIL'] as const)('capture result accessibility in %s (R08/R
     }
 
     const rendered = tree.root.findAllByType(Text).map(node => String(node.props.children)).join(' ');
-    const renderedWithoutTruthfulHeadline = rendered
-      .replace(/Disease Diagnosis: No Model Weights/gi, '')
-      .replace(/Pagsusuri sa Sakit: Walang Model Weights/gi, '');
-    expect(renderedWithoutTruthfulHeadline).not.toMatch(/severity|confidence|lesion|healthy|diagnos(?:ed|is)|anthracnose/i);
+    expect(rendered).not.toMatch(/severity|confidence|lesion|healthy|diagnos(?:ed|is)|anthracnose/i);
   });
 
   test('photo review Back remains a localized, reachable button', () => {
@@ -136,13 +125,13 @@ describe.each(['EN', 'FIL'] as const)('capture result accessibility in %s (R08/R
   });
 });
 
-test('result presentation renders prototype illustrative diagnosis and agronomic guidance', () => {
+test('result presentation renders grounded disease view, safety notice, and monitoring action', () => {
   const tree = render(
     <ResultScreen photoUri="file:///scan.jpg" result={preview.RESULT} onStartMonitoring={noop} onAskAssistant={noop} />,
   );
   const allText = tree.root.findAllByType(Text).map(n => String(n.props.children)).join(' ');
-  expect(allText).toContain('Illustrative Sample Scenario');
-  expect(allText).toContain('Tentative Indication');
+  expect(allText).toContain('Banana');
   expect(allText).toContain('Anthracnose');
-  expect(allText).toContain('Agronomic Guidance (Decision-Support)');
+  expect(allText).toContain('Lesion Area: 27.0%');
+  expect(allText).toContain('Decision support only.');
 });

@@ -1,268 +1,338 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
-import { CaptureResultScreen, CaptureResultScreenProps } from '../result/CaptureResultScreen';
-import { ResultScreen } from '../result/ResultScreen';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { LanguageProvider } from '../../ui';
-import type { ScanResult } from '../viewModels';
+import { CaptureResultScreen } from '../result/CaptureResultScreen';
+import { ResultScreen } from '../result/ResultScreen';
 
-const realResult: ScanResult = {
-  emoji: '🥭',
-  stages: [
-    { stage: 1, caption: 'STAGE 1 · FRUIT', name: 'Mango', secondary: 'Carabao', confidence: 96, color: '#166534' },
-    { stage: 2, caption: 'STAGE 2 · VARIETY', name: 'Carabao', confidence: 92, color: '#15803d' },
-    { stage: 3, caption: 'STAGE 3 · DISEASE', name: 'Anthracnose', secondary: 'Colletotrichum gloeosporioides', confidence: 88, color: '#c2410c' },
-  ],
-  severityLabel: 'moderate',
-  severityPercent: 28,
-  remedy: {
-    treatment: 'Prune infected canopy twigs and bury fallen mummified fruit.',
-    timing: 'Apply at flowering and early fruit development before heavy rains.',
-    prevention: 'Maintain wide tree spacing for airflow and harvest fruit dry.',
-    verified: false,
-  },
-  savedLabel: 'Saved to local SQLite database',
-};
-
-function defaultCaptureProps(overrides?: Partial<CaptureResultScreenProps>): CaptureResultScreenProps {
-  return {
-    photoUri: 'file:///local-photo.jpg',
-    cropName: 'Mango (Carabao)',
-    cropScientific: 'Mangifera indica',
-    cropEmoji: '🥭',
-    matchPercentage: '96%',
-    recordId: 'SCAN-2026-0043',
-    locationCoords: '14.17°N, 121.24°E',
-    onRetake: jest.fn(),
-    onBrowseKnowledge: jest.fn(),
-    onStartMonitoring: jest.fn(),
-    onOpenDemoResult: jest.fn(),
-    onReviewPhoto: jest.fn(),
-    onBrowseGuidance: jest.fn(),
-    onBackToSummary: jest.fn(),
-    ...overrides,
-  };
+async function renderWithLang(
+  ui: React.ReactElement,
+  language: 'EN' | 'FIL' = 'EN',
+) {
+  await render(<LanguageProvider language={language}>{ui}</LanguageProvider>);
 }
 
-describe('CaptureResultScreen (Screen 3 - 1:1 Prototype Alignment)', () => {
-  afterEach(async () => {
-    await cleanup();
-  });
+function collectText(): string {
+  return JSON.stringify(screen.toJSON());
+}
 
-  it('renders CaptureResultScreen with auto-detected card and demo button', async () => {
-    const onDemo = jest.fn();
-    await render(
-      <CaptureResultScreen
-        cropName="Mango (Carabao)"
-        cropScientific="Mangifera indica"
-        cropEmoji="🥭"
-        matchPercentage="96%"
-        recordId="SCAN-2026-0043"
-        locationCoords="14.17°N, 121.24°E"
-        onRetake={jest.fn()}
-        onBrowseKnowledge={jest.fn()}
-        onStartMonitoring={jest.fn()}
-        onOpenDemoResult={onDemo}
-      />,
-    );
-    expect(screen.getByText(/Scan Detection Result/i)).toBeTruthy();
-    expect(screen.getByText(/Auto-Detected Fruit Crop/i)).toBeTruthy();
-    expect(screen.getByText(/Disease Diagnosis: No Model Weights/i)).toBeTruthy();
-    const demoBtn = screen.getByText(/View Illustrative Sample Screen/i);
-    expect(demoBtn).toBeTruthy();
-    await act(async () => {
-      fireEvent.press(demoBtn);
-    });
-    expect(onDemo).toHaveBeenCalledTimes(1);
-  });
-
-  it('displays truthful degradation notice and disclosure without speculative disease scores', async () => {
-    const props = defaultCaptureProps();
-    await render(<CaptureResultScreen {...props} />);
-
-    expect(screen.getByRole('header', { name: /Disease Diagnosis: No Model Weights/i })).toBeTruthy();
-    expect(
-      screen.getByText(
-        /In this thesis development phase, diagnostic weights are not installed, so no speculative disease percentages are fabricated\./i,
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText(/Photo retained in local SQLite repository/i)).toBeTruthy();
-    expect(screen.getByText(/SCAN-2026-0043/i)).toBeTruthy();
-    expect(screen.getByText(/14\.17°N, 121\.24°E/i)).toBeTruthy();
-  });
-
-  it('provides safe actionable pathways and triggers callbacks', async () => {
-    const props = defaultCaptureProps();
-    await render(<CaptureResultScreen {...props} />);
-
-    const knowledgeBtn = screen.getByText(/Browse Local Crop Knowledge/i);
-    const monitorBtn = screen.getByText(/Start Manual Monitoring Session/i);
-    const demoBtn = screen.getByText(/View Illustrative Sample Screen/i);
-    const retakeBtn = screen.getByText(/Retake/i);
-
-    expect(knowledgeBtn).toBeTruthy();
-    expect(monitorBtn).toBeTruthy();
-    expect(demoBtn).toBeTruthy();
-    expect(retakeBtn).toBeTruthy();
-
-    await act(async () => {
-      fireEvent.press(knowledgeBtn);
-    });
-    expect(props.onBrowseKnowledge).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      fireEvent.press(monitorBtn);
-    });
-    expect(props.onStartMonitoring).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      fireEvent.press(demoBtn);
-    });
-    expect(props.onOpenDemoResult).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      fireEvent.press(retakeBtn);
-    });
-    expect(props.onRetake).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders photo review mode when view=photo with Back to summary button', async () => {
-    const props = defaultCaptureProps({ view: 'photo' });
-    await render(<CaptureResultScreen {...props} />);
-
-    const backBtn = screen.getByText(/Back to summary/i);
-    expect(backBtn).toBeTruthy();
-
-    await act(async () => {
-      fireEvent.press(backBtn);
-    });
-    expect(props.onBackToSummary).toHaveBeenCalledTimes(1);
-  });
-
-  it('renders localized copy in Filipino', async () => {
-    const props = defaultCaptureProps();
-    await render(
-      <LanguageProvider language="FIL">
-        <CaptureResultScreen {...props} />
-      </LanguageProvider>,
-    );
-
-    expect(screen.getByText('Resulta ng Pag-scan')).toBeTruthy();
-    expect(screen.getByText('Awtomatikong Na-detect na Pananim')).toBeTruthy();
-    expect(screen.getByText('Pagsusuri sa Sakit: Walang Model Weights')).toBeTruthy();
-    expect(screen.getByText('Kumuha Ulit')).toBeTruthy();
-    expect(screen.getByText(/Sumangguni sa Gabay ng Pananim/i)).toBeTruthy();
-    expect(screen.getByText(/Magsimula ng Manwal na Pagsubaybay/i)).toBeTruthy();
-    expect(screen.getByText(/\[Demo Test\] Tingnan ang Halimbawang Resulta/i)).toBeTruthy();
-  });
-
-  it('omits legacy srOnly and recordCard elements for 1-to-1 prototype parity', async () => {
-    const props = defaultCaptureProps({
-      record: { title: 'SCAN-2026-0099', detail: 'Legacy detail row', timeLabel: 'Oct 9' },
-    });
-    await render(<CaptureResultScreen {...props} />);
-    expect(screen.queryByText('Analysis unavailable')).toBeNull();
-    expect(screen.queryByText('Legacy detail row')).toBeNull();
-    expect(screen.getByText(/Record ID: SCAN-2026-0043/i)).toBeTruthy();
-  });
-});
-
-describe('ResultScreen (Screen 4 - Illustrative Result 1:1 Prototype Alignment)', () => {
-  afterEach(async () => {
-    await cleanup();
-  });
-
-  it('renders ResultScreen matching illustrative prototype v2 layout', async () => {
-    await render(
-      <ResultScreen
-        cropName="Mango (Carabao)"
-        cropEmoji="🥭"
-        diseaseName="Anthracnose"
-        diseaseScientific="Colletotrichum gloeosporioides"
-        severityLabel="MODERATE"
-        severityPercentage="28.5%"
-        severityCircleText="28%"
-        onStartMonitoring={jest.fn()}
-      />,
-    );
-    expect(screen.getByText(/Illustrative Sample Scenario/i)).toBeTruthy();
-    expect(screen.getByText(/28.5% • KATAMTAMAN \(MODERATE\)/i)).toBeTruthy();
-    expect(screen.getByText(/Agronomic Guidance \(Decision-Support\)/i)).toBeTruthy();
-  });
-
-  it('renders top result banner, tentative finding, and severity circle ring gauge', async () => {
-    await render(
-      <ResultScreen
-        cropName="Mango (Carabao)"
-        cropEmoji="🥭"
-        diseaseName="Anthracnose"
-        diseaseScientific="Colletotrichum gloeosporioides"
-        severityLabel="MODERATE"
-        severityPercentage="28.5%"
-        severityCircleText="28%"
-        onStartMonitoring={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByText('Demo')).toBeTruthy();
-    expect(screen.getByText(/Auto-Detected Crop \(96% Match\)/i)).toBeTruthy();
-    expect(screen.getByText(/Tentative Indication/i)).toBeTruthy();
-    expect(screen.getByText('Moderate')).toBeTruthy();
-    expect(screen.getByText(/Anthracnose/i)).toBeTruthy();
-    expect(screen.getByText(/Colletotrichum gloeosporioides/i)).toBeTruthy();
-    expect(screen.getByText('28%')).toBeTruthy();
-  });
-
-  it('renders 3 categorized guidance bullets and starts monitoring on CTA press', async () => {
+describe('Task 6: CaptureResultScreen honest no-model state', () => {
+  it('renders honest no-model state without prototype mock data or jargon (EN)', async () => {
+    const onSelectFruit = jest.fn();
+    const onSave = jest.fn();
+    const onDiscard = jest.fn();
+    const onBrowseKnowledge = jest.fn();
     const onStartMonitoring = jest.fn();
-    await render(
-      <ResultScreen
+    const onRetake = jest.fn();
+
+    await renderWithLang(
+      <CaptureResultScreen
+        photoUri="file:///local-photo.jpg"
+        selectedFruit="mango"
+        onSelectFruit={onSelectFruit}
+        onSave={onSave}
+        onDiscard={onDiscard}
+        onBrowseKnowledge={onBrowseKnowledge}
         onStartMonitoring={onStartMonitoring}
+        onRetake={onRetake}
+        onOpenDemoResult={jest.fn()}
       />,
     );
 
-    expect(screen.getByText(/BPI Technical Notes/i)).toBeTruthy();
-    expect(screen.getByText(/Sanitation:/i)).toBeTruthy();
-    expect(screen.getByText(/Precaution:/i)).toBeTruthy();
-    expect(screen.getByText(/Referral:/i)).toBeTruthy();
+    const serialized = collectText();
+    expect(serialized).not.toContain('96%');
+    expect(serialized).not.toContain('Carabao');
+    expect(serialized).not.toContain('SCAN-2026-0043');
+    expect(serialized).not.toContain('14.17');
+    expect(serialized).not.toContain('[Demo Test]');
+    expect(serialized).not.toContain('Early Stage');
+    expect(serialized).not.toContain('SQLite');
+    expect(serialized).not.toContain('Record ID');
+    expect(serialized).not.toContain('Geo-tag');
+    expect(serialized).not.toContain('Severity');
+    expect(serialized).not.toContain('Confidence');
 
-    const cta = screen.getByText(/Start Monitoring Session/i);
-    expect(cta).toBeTruthy();
-    await act(async () => {
-      fireEvent.press(cta);
-    });
+    expect(screen.getByText(/No detection model is installed/i)).toBeTruthy();
+    expect(screen.getByText('Mango')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Save scan'));
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByText('Discard'));
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByText('Retake'));
+    expect(onRetake).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByText('Browse Crop Knowledge'));
+    expect(onBrowseKnowledge).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByText('Start observation monitoring'));
     expect(onStartMonitoring).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Filipino localized text for ResultScreen', async () => {
-    await render(
-      <LanguageProvider language="FIL">
-        <ResultScreen onStartMonitoring={jest.fn()} />
-      </LanguageProvider>,
+  it('allows manual fruit selection via FruitChip inline switcher', async () => {
+    const onSelectFruit = jest.fn();
+    await renderWithLang(
+      <CaptureResultScreen
+        photoUri="file:///local-photo.jpg"
+        selectedFruit="mango"
+        onSelectFruit={onSelectFruit}
+      />,
     );
 
-    expect(screen.getByText(/Halimbawang Sitwasyon \(Sample Scenario\)/i)).toBeTruthy();
-    expect(screen.getByText(/Maaaring Sakit \(Tentative Indication\)/i)).toBeTruthy();
-    expect(screen.getByText(/Tantiyang Apektadong Bahagi/i)).toBeTruthy();
-    expect(screen.getByText(/Sanitasyon:/i)).toBeTruthy();
-    expect(screen.getByText(/Pag-iingat:/i)).toBeTruthy();
-    expect(screen.getByText(/Payo:/i)).toBeTruthy();
-    expect(screen.getByText(/Subaybayan ang Puno \(Start Monitoring\)/i)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Not right? Change'));
+    await fireEvent.press(screen.getByText('Banana'));
+    expect(onSelectFruit).toHaveBeenCalledWith('banana');
   });
 
-  it('supports backward-compatible ScanResult result prop', async () => {
+  it('renders localized Filipino copy without code-switching or prototype strings', async () => {
+    await renderWithLang(
+      <CaptureResultScreen
+        photoUri="file:///local-photo.jpg"
+        savedScanId="scan-123"
+        selectedFruit="papaya"
+        onSave={jest.fn()}
+        onDiscard={jest.fn()}
+        onBrowseKnowledge={jest.fn()}
+        onStartMonitoring={jest.fn()}
+        onRetake={jest.fn()}
+      />,
+      'FIL',
+    );
+
+    const serialized = collectText();
+    expect(serialized).not.toContain('[Demo Test]');
+    expect(serialized).not.toContain('SQLite');
+    expect(serialized).not.toContain('96%');
+    expect(screen.getByText(/Walang naka-install na modelo/i)).toBeTruthy();
+    expect(screen.getByText('Papaya')).toBeTruthy();
+    expect(screen.getByText('I-save ang scan')).toBeTruthy();
+    expect(screen.getByText('Itapon')).toBeTruthy();
+    expect(screen.getByText('Kumuha ulit')).toBeTruthy();
+    expect(screen.getByText('Tingnan ang Gabay sa Pananim')).toBeTruthy();
+    expect(screen.getByText('Simulan ang pagmamasid')).toBeTruthy();
+  });
+
+  it('renders photo review view cleanly and handles missing photoUri honestly', async () => {
+    const onBackToSummary = jest.fn();
+    await renderWithLang(
+      <CaptureResultScreen
+        photoUri="file:///local-photo.jpg"
+        view="photo"
+        onBackToSummary={onBackToSummary}
+      />,
+    );
+
+    expect(screen.getByText('Your photo stays on this device.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Back to summary'));
+    expect(onBackToSummary).toHaveBeenCalledTimes(1);
+
+    await renderWithLang(
+      <CaptureResultScreen
+        photoUri=""
+        view="photo"
+        onBackToSummary={onBackToSummary}
+      />,
+    );
+    expect(
+      screen.getByText('The photo for this scan is on the phone that took it.'),
+    ).toBeTruthy();
+  });
+
+  it('renders localized Sample badge only when isSample is passed in __DEV__ and never renders [Demo Test]', async () => {
+    await renderWithLang(
+      <CaptureResultScreen photoUri="file:///local-photo.jpg" isSample />,
+    );
+    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.queryByText(/\[Demo Test\]/)).toBeNull();
+  });
+});
+
+describe('Task 6: ResultScreen three templates & safety/honesty gates', () => {
+  it('renders Disease template with Grad-CAM toggle, severity legend, offline timing notice, draft badge, and safety warning', async () => {
     const onStartMonitoring = jest.fn();
     const onAskAssistant = jest.fn();
-    await render(
+
+    await renderWithLang(
       <ResultScreen
-        photoUri="file:///mango-real.jpg"
-        result={realResult}
+        cropKey="mango"
+        diseaseKey="anthracnose"
+        severity="moderate"
+        lesionPercent={28.5}
+        gradCamUri="file:///gradcam.png"
+        photoUri="file:///mango.jpg"
+        isOnline={false}
+        expertReviewStatus="pending"
         onStartMonitoring={onStartMonitoring}
         onAskAssistant={onAskAssistant}
       />,
     );
 
-    expect(screen.getByText(/Illustrative Sample Scenario/i)).toBeTruthy();
-    expect(screen.getByText(/Agronomic Guidance \(Decision-Support\)/i)).toBeTruthy();
-    expect(screen.queryByText('Recommended remedy')).toBeNull();
+    const serialized = collectText();
+    expect(serialized).not.toContain('96%');
+    expect(serialized).not.toContain('Carabao');
+    expect(serialized).not.toContain('SCAN-2026-0043');
+    expect(serialized).not.toContain('14.17');
+    expect(serialized).not.toContain('[Demo Test]');
+    expect(serialized).not.toContain('Early Stage');
+    expect(serialized).not.toContain('BPI Technical Notes');
+
+    expect(screen.getByText('Mango')).toBeTruthy();
+    expect(screen.getByText(/Anthracnose/i)).toBeTruthy();
+    expect(screen.getByText(/28\.5%/)).toBeTruthy();
+    expect(screen.getByText(/Lesion Area/i)).toBeTruthy();
+    expect(screen.getByText('Moderate')).toBeTruthy();
+    expect(screen.getByText('Mild <15%')).toBeTruthy();
+    expect(screen.getByText('Moderate 15–40%')).toBeTruthy();
+    expect(screen.getByText('Severe >40%')).toBeTruthy();
+    expect(screen.getByText(/Grad-CAM/i)).toBeTruthy();
+    expect(screen.getByText('Cause')).toBeTruthy();
+    expect(screen.getByText('Prevention')).toBeTruthy();
+    expect(screen.getByText('Care & Treatment')).toBeTruthy();
+    expect(screen.getByText('Timing')).toBeTruthy();
+    expect(screen.getByText(/needs internet/i)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Decision support only\. Ask a local agricultural officer or extension worker before using chemical treatments\./i,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Draft · Pending expert review')).toBeTruthy();
+
+    const toggle = screen.getByRole('switch');
+    expect(toggle.props.accessibilityState?.checked).toBe(false);
+    await fireEvent.press(toggle);
+    expect(screen.getByRole('switch').props.accessibilityState?.checked).toBe(true);
+    expect(screen.getByTestId('heatmap-layer')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Start observation monitoring'));
+    expect(onStartMonitoring).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByText('Ask Assistant'));
+    expect(onAskAssistant).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits offline timing warning when isOnline is true', async () => {
+    await renderWithLang(
+      <ResultScreen
+        cropKey="mango"
+        diseaseKey="anthracnose"
+        severity="mild"
+        lesionPercent={12}
+        isOnline
+        onStartMonitoring={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Mild')).toBeTruthy();
+    expect(screen.queryByText(/needs internet/i)).toBeNull();
+  });
+
+  it('renders Awareness template without severity, lesion %, Grad-CAM, or chemical treatment', async () => {
+    await renderWithLang(
+      <ResultScreen
+        cropKey="mango"
+        diseaseKey="fruit_rot"
+        severity="severe"
+        lesionPercent={48}
+        gradCamUri="file:///should-not-show.png"
+        onStartMonitoring={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Mango')).toBeTruthy();
+    expect(screen.getByText(/Fruit Rot/i)).toBeTruthy();
+    expect(screen.getByText(/Awareness only/i)).toBeTruthy();
+    expect(screen.getByText('Cause')).toBeTruthy();
+    expect(screen.getByText('Orchard hygiene & prevention')).toBeTruthy();
+    expect(screen.getByText(/extension worker/i)).toBeTruthy();
+
+    expect(screen.queryByText(/Lesion Area/i)).toBeNull();
+    expect(screen.queryByText(/Grad-CAM/i)).toBeNull();
+    expect(screen.queryByText(/Mild|Moderate|Severe/i)).toBeNull();
+    expect(screen.queryByText(/48%/)).toBeNull();
+    expect(screen.queryByText('Care & Treatment')).toBeNull();
+  });
+
+  it('renders Healthy template with preventive care and monitoring action only', async () => {
+    const onStartMonitoring = jest.fn();
+    await renderWithLang(
+      <ResultScreen
+        cropKey="banana"
+        diseaseKey="healthy"
+        onStartMonitoring={onStartMonitoring}
+      />,
+    );
+
+    expect(screen.getByText('Banana')).toBeTruthy();
+    expect(screen.getByText('No visible disease detected')).toBeTruthy();
+    expect(screen.getByText('Prevention')).toBeTruthy();
+    expect(screen.queryByText(/Lesion Area/i)).toBeNull();
+    expect(screen.queryByText(/Grad-CAM/i)).toBeNull();
+    expect(screen.queryByText('Care & Treatment')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Start observation monitoring'));
+    expect(onStartMonitoring).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects invalid crop+disease matrix pairs per Table 3.3.6 and stays honest when no model data is given', async () => {
+    await renderWithLang(
+      <ResultScreen
+        cropKey="banana"
+        diseaseKey="scab"
+        severity="moderate"
+        lesionPercent={22}
+        onStartMonitoring={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Result unavailable for this crop')).toBeTruthy();
+    expect(screen.queryByText(/Lesion Area/i)).toBeNull();
+    expect(screen.queryByText('Care & Treatment')).toBeNull();
+
+    await renderWithLang(
+      <ResultScreen onStartMonitoring={jest.fn()} onAskAssistant={jest.fn()} />,
+    );
+    const serialized = collectText();
+    expect(serialized).not.toContain('96%');
+    expect(serialized).not.toContain('Carabao');
+    expect(serialized).not.toContain('[Demo Test]');
+    expect(screen.getByText(/No detection model is installed/i)).toBeTruthy();
+  });
+
+  it('supports Filipino localization across Disease, Awareness, and Healthy templates', async () => {
+    await renderWithLang(
+      <ResultScreen
+        cropKey="mango"
+        diseaseKey="anthracnose"
+        severity="moderate"
+        lesionPercent={28.5}
+        isOnline={false}
+        expertReviewStatus="pending"
+        isSample
+        onStartMonitoring={jest.fn()}
+      />,
+      'FIL',
+    );
+    expect(screen.getByText('Mangga')).toBeTruthy();
+    expect(screen.getByText(/Antraknos/i)).toBeTruthy();
+    expect(screen.getByText('Katamtaman')).toBeTruthy();
+    expect(screen.getByText(/Apektadong Bahagi/i)).toBeTruthy();
+    expect(screen.getByText(/Kailangan ng internet para sa gabay sa panahon/i)).toBeTruthy();
+    expect(screen.getByText('Draft · Sinusuri ng eksperto')).toBeTruthy();
+    expect(screen.getByText('Halimbawa')).toBeTruthy();
+
+    await renderWithLang(
+      <ResultScreen cropKey="mango" diseaseKey="stem_end_rot" onStartMonitoring={jest.fn()} />,
+      'FIL',
+    );
+    expect(screen.getByText(/Pagkabulok sa Tangkay/i)).toBeTruthy();
+    expect(screen.getByText(/Kaalaman lamang/i)).toBeTruthy();
+    expect(screen.queryByText(/Apektadong Bahagi/i)).toBeNull();
+
+    await renderWithLang(
+      <ResultScreen cropKey="banana" diseaseKey="healthy" onStartMonitoring={jest.fn()} />,
+      'FIL',
+    );
+    expect(screen.getByText('Saging')).toBeTruthy();
+    expect(screen.getByText('Walang nakitang palatandaan ng sakit')).toBeTruthy();
   });
 });
