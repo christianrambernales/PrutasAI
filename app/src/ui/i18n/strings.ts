@@ -66,11 +66,11 @@ const EN = {
   fontLoadFailed: 'Some text styles could not load. You can keep using the app or retry.',
   startupFailedTitle: 'The app could not open its database',
   startupFailedBody:
-    'Nothing has been lost — your saved scans are still on this device. Close the app and open it again. If this keeps happening, report the message below.',
+    'Nothing has been lost. Your saved scans are still on this device. Close the app and open it again. If this keeps happening, report the message below.',
   unexpectedErrorTitle: 'The app hit an unexpected problem',
   notIsolatedTitle: 'This page cannot open the local database',
   notIsolatedBody:
-    'The browser only allows it on a cross-origin isolated page, which needs the COOP and COEP headers. In development, run "npm run start:web" and open the address it prints — not the Expo dev server’s own port, and not the "w" shortcut in its terminal.',
+    'The browser only allows it on a cross-origin isolated page, which needs the COOP and COEP headers. In development, run "npm run start:web" and open the address it prints, not the Expo dev server’s own port, and not the "w" shortcut in its terminal.',
 
   // home
   tagline: 'Fruit and disease decision support, works offline',
@@ -186,7 +186,7 @@ const EN = {
   // history
   noScansYet: 'No scans yet',
   noScansMatch: 'No scans match',
-  noScansYetBlurb: 'Scans you take are kept on this device. A record of what was found is uploaded — never the photo.',
+  noScansYetBlurb: 'Scans you take are kept on this device. A record of what was found is uploaded, never the photo.',
   noScansMatchBlurb: 'Try a different filter or search term.',
   searchScans: 'Search scans',
   filterAll: 'All',
@@ -215,7 +215,7 @@ const EN = {
   aiAssistant: 'AI assistant',
   aiAssistantOn: 'Answers open crop questions. Grounded answers retain their curated wording. Your typed question, location label and current conditions are sent to Google.',
   aiAssistantOff: 'Grounded answers only, fully offline',
-  aiAssistantUnset: 'No assistant URL set — answers stay on curated wording',
+  aiAssistantUnset: 'No assistant URL set. Answers stay on curated wording.',
   factsStayOnDevice: 'Facts stay on the device',
   factsStayDetail: 'Grounded answers retain their curated wording while the online assistant handles open crop questions.',
   knowledgeBase: 'Knowledge base',
@@ -350,7 +350,7 @@ const EN = {
   historyRestored: (n: number) => `${n} ${n === 1 ? 'scan' : 'scans'} restored`,
   historyRestoreFailed: 'Signed in, but your history could not be fetched. It will still be here next time you sign in.',
   historyUploadIncomplete: 'Some scans have not been uploaded yet. They stay on this phone and go up next time.',
-  sessionExpired: 'Your session expired. Sign in again to keep your scans in sync — nothing has been lost.',
+  sessionExpired: 'Your session expired. Sign in again to keep your scans in sync. Nothing has been lost.',
   photoNotOnThisDevice: 'The photo for this scan is on the phone that took it.',
   forgotPassword: 'Forgot password?',
   resetEmailSent: 'If an account exists for that email, a reset link has been sent.',
@@ -592,7 +592,7 @@ const EN = {
   englishLanguageName: 'English',
 
   // offline/error
-  offlineSavedLocally: 'Offline — saved on this device',
+  offlineSavedLocally: 'Offline, saved on this device',
   localErrorGeneric: 'We could not complete that action. Your saved data is still on this device. Try again or go back.',
   localPhotoUnavailable: 'Local photo unavailable',
 
@@ -793,11 +793,11 @@ const FIL: Dictionary = {
   fontLoadFailed: 'Hindi na-load ang ilang estilo ng teksto. Maaari pa ring gamitin ang app o subukang muli.',
   startupFailedTitle: 'Hindi mabuksan ng app ang database nito',
   startupFailedBody:
-    'Walang nawala — nasa device mo pa rin ang mga naitalang scan. Isara ang app at buksan ulit. Kung paulit-ulit itong nangyayari, iulat ang mensaheng nasa ibaba.',
+    'Walang nawala. Nasa device mo pa rin ang mga naitalang scan. Isara ang app at buksan ulit. Kung paulit-ulit itong nangyayari, iulat ang mensaheng nasa ibaba.',
   unexpectedErrorTitle: 'May hindi inaasahang problema ang app',
   notIsolatedTitle: 'Hindi mabuksan ng pahinang ito ang lokal na database',
   notIsolatedBody:
-    'Pinapayagan lang ito ng browser sa isang cross-origin isolated na pahina, na nangangailangan ng COOP at COEP headers. Sa development, patakbuhin ang "npm run start:web" at buksan ang address na ipinapakita nito — hindi ang sariling port ng Expo dev server, at hindi ang "w" na shortcut sa terminal nito.',
+    'Pinapayagan lang ito ng browser sa isang cross-origin isolated na pahina, na nangangailangan ng COOP at COEP headers. Sa development, patakbuhin ang "npm run start:web" at buksan ang address na ipinapakita nito, hindi ang sariling port ng Expo dev server, at hindi ang "w" na shortcut sa terminal nito.',
 
   tagline: 'Gabay sa pagpapasya para sa prutas at sakit, gumagana nang offline',
   scanHeadline: 'Mag-scan ng prutas',
@@ -908,7 +908,7 @@ const FIL: Dictionary = {
 
   noScansYet: 'Wala pang scan',
   noScansMatch: 'Walang tumugmang scan',
-  noScansYetBlurb: 'Ang mga scan mo ay nananatili sa teleponong ito. Ina-upload ang tala ng nakita — hindi kailanman ang larawan.',
+  noScansYetBlurb: 'Ang mga scan mo ay nananatili sa teleponong ito. Ina-upload ang tala ng nakita, hindi kailanman ang larawan.',
   noScansMatchBlurb: 'Subukan ang ibang filter o salita.',
   searchScans: 'Maghanap ng scan',
   filterAll: 'Lahat',
@@ -937,7 +937,7 @@ const FIL: Dictionary = {
   aiAssistant: 'AI na katuwang',
   aiAssistantOn: 'Sumasagot ito ng malawak na tanong. Nananatili sa inihandang pananalita ang mga nakaugat na sagot. Ipinapadala sa Google ang naitipang tanong mo, label ng lokasyon at kasalukuyang kondisyon.',
   aiAssistantOff: 'Nakaugat na sagot lamang, ganap na offline',
-  aiAssistantUnset: 'Walang naitakdang URL ng katuwang — mananatili sa inihandang teksto',
+  aiAssistantUnset: 'Walang naitakdang URL ng katuwang. Mananatili sa inihandang teksto.',
   factsStayOnDevice: 'Nananatili sa telepono ang datos',
   factsStayDetail: 'Nananatili sa inihandang pananalita ang mga nakaugat na sagot habang sumasagot ang online na katuwang sa malawak na tanong.',
   knowledgeBase: 'Knowledge base',
@@ -1071,7 +1071,7 @@ const FIL: Dictionary = {
   historyRestored: (n: number) => `${n} ${n === 1 ? 'scan' : 'na scan'} ang naibalik`,
   historyRestoreFailed: 'Naka-sign in ka na, ngunit hindi nakuha ang kasaysayan mo. Nandiyan pa rin ito sa susunod mong pag-sign in.',
   historyUploadIncomplete: 'May mga scan na hindi pa nai-upload. Nananatili sila sa teleponong ito at aakyat sa susunod.',
-  sessionExpired: 'Nag-expire ang session mo. Mag-sign in ulit para manatiling naka-sync ang mga scan mo — walang nawala.',
+  sessionExpired: 'Nag-expire ang session mo. Mag-sign in ulit para manatiling naka-sync ang mga scan mo. Walang nawala.',
   photoNotOnThisDevice: 'Ang larawan ng scan na ito ay nasa teleponong kumuha nito.',
   forgotPassword: 'Nakalimutan ang password?',
   resetEmailSent: 'Kung may akawnt na nakarehistro sa email na iyan, may naipadala nang link para mag-reset.',
@@ -1313,7 +1313,7 @@ const FIL: Dictionary = {
   englishLanguageName: 'English',
 
   // offline/error
-  offlineSavedLocally: 'Offline — naka-save sa device',
+  offlineSavedLocally: 'Offline, naka-save sa device',
   localErrorGeneric: 'Hindi namin makumpleto ang aksyon. Nasa device pa rin ang iyong naka-save na data. Subukan muli o bumalik.',
   localPhotoUnavailable: 'Hindi magamit ang lokal na larawan',
 

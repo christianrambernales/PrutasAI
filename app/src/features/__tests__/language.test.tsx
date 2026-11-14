@@ -99,7 +99,7 @@ test('switching to Filipino changes the home screen', () => {
 
   expect(after).not.toBe(before);
   expect(after).toContain('Magandang araw!');
-  expect(after).toContain(strings('FIL').prototypeCameraAction);
+  expect(after).toContain('Kamera');
   expect(after).not.toContain('Take or Choose Photo');
 });
 
