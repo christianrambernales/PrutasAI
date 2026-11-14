@@ -217,6 +217,7 @@ export const SOURCES_BY_FRUIT: Record<string, Source[]> = {
 export const ALL_SCANS: ScanSummary[] = SCAN_GROUPS.flatMap(group => group.scans);
 
 const SEVERITY_PERCENT: Record<ScanSummary['status'], number | null> = {
+  mild: 12,
   early: 12,
   moderate: 27,
   severe: 61,

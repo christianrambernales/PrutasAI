@@ -114,7 +114,7 @@ describe('Startup', () => {
       let tree!: import('react-test-renderer').ReactTestRenderer;
       await act(async () => { tree = renderer.create(<App />); });
       await act(async () => { press(tree, 'Try again / Subukan ulit'); });
-      expect(fontLoad).toHaveBeenCalledTimes(5);
+      expect(fontLoad).toHaveBeenCalledTimes(3);
       expect(db.prepareAppDatabase).toHaveBeenCalledTimes(1);
       if (outcome === 'success') expect(textOf(tree.root)).not.toContain('Some text styles could not load');
       else expect(textOf(tree.root)).toContain('Some text styles could not load');
@@ -137,7 +137,7 @@ describe('Startup', () => {
       (db.prepareAppDatabase as jest.Mock).mockResolvedValue({});
       let tree!: import('react-test-renderer').ReactTestRenderer;
       await act(async () => { tree = renderer.create(<App />); });
-      expect(fontLoad).toHaveBeenCalledTimes(5);
+      expect(fontLoad).toHaveBeenCalledTimes(3);
       expect(textOf(tree.root)).toContain('Some text styles could not load');
       expect(textOf(tree.root)).toContain('Mocked AppNavigator');
       fontLoad.mockResolvedValue([{ status: 'loaded' }]);

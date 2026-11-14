@@ -99,7 +99,7 @@ test('web recovery removes quoted owned rules in descending order and preserves 
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { fonts: browserFonts, getElementById: () => ({ sheet }) } });
   try {
     await expect(reloadLocalFonts()).resolves.toBeUndefined();
-    expect(deletions).toEqual([5, 4, 3, 2, 1]);
+    expect(deletions).toEqual([3, 2, 1]);
     expect(rules[0].style.fontFamily).toBe('UnrelatedFont');
     expect(rules[1].type).toBe(1);
     expect(faces.get('UnrelatedFont')).toEqual({ family: 'UnrelatedFont', status: 'loaded' });

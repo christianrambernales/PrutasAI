@@ -1,4 +1,5 @@
 export * from './tokens';
+export { contrastRatio, relativeLuminance } from './contrast';
 export { Icon } from './components/Icon';
 export type { IconName } from './components/Icon';
 export {
