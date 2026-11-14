@@ -214,7 +214,9 @@ export function Dialog({
       visible={visible}
       transparent
       animationType={reduceMotion ? 'none' : 'fade'}
-      onRequestClose={onCancel}
+      onRequestClose={() => {
+        if (!loading) onCancel();
+      }}
     >
       <View
         testID={testID ?? 'confirm-dialog'}

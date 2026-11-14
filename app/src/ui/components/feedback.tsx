@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useT } from '../i18n/LanguageContext';
 import { COLORS, FONTS, RADIUS, SEVERITY_TOKENS, SPACING } from '../tokens';
 import { Icon, IconName } from './Icon';
 import { AppText, Col, Row } from './primitives';
@@ -34,6 +35,7 @@ export function Meter({
  * Band widths mirror the thresholds in core/severity.
  */
 export function SeverityScale({ percent }: { percent: number }) {
+  const t = useT();
   const at = Math.max(0, Math.min(100, percent));
   return (
     <Col gap={SPACING.xs + 2}>
@@ -44,9 +46,9 @@ export function SeverityScale({ percent }: { percent: number }) {
         <View style={[styles.marker, { left: `${at}%` }]} />
       </View>
       <Row justify="space-between" gap={SPACING.sm} wrap>
-        <AppText variant="badge" color={COLORS.textSecondary}>Mild &lt;15%</AppText>
-        <AppText variant="badge" color={COLORS.textSecondary}>Moderate 15–40%</AppText>
-        <AppText variant="badge" color={COLORS.textSecondary}>Severe &gt;40%</AppText>
+        <AppText variant="badge" color={COLORS.textSecondary}>{t.severityMildRange}</AppText>
+        <AppText variant="badge" color={COLORS.textSecondary}>{t.severityModerateRange}</AppText>
+        <AppText variant="badge" color={COLORS.textSecondary}>{t.severitySevereRange}</AppText>
       </Row>
     </Col>
   );

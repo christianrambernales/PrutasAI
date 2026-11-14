@@ -22,6 +22,7 @@ import {
   CropIllustration,
   FruitChip,
   SeverityBadge,
+  SeverityScale,
   HeatmapOverlay,
   RainfallChartWithTable,
   COLORS,
@@ -57,10 +58,10 @@ describe('Shared accessible components (Deliverable 4)', () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
-  it('renders default 5-destination BottomNav with Home, Records, Scan, Assistant, and Account', async () => {
+  it('renders default 5-destination BottomNav with localized EN and FIL labels', async () => {
     const onSelect = jest.fn();
     const onScan = jest.fn();
-    await render(
+    const { rerender } = await render(
       <LanguageProvider language="EN">
         <BottomNav active="records" onSelect={onSelect} onScan={onScan} />
       </LanguageProvider>,
@@ -74,6 +75,14 @@ describe('Shared accessible components (Deliverable 4)', () => {
 
     await fireEvent.press(recordsTab);
     expect(onSelect).toHaveBeenCalledWith('records');
+
+    await rerender(
+      <LanguageProvider language="FIL">
+        <BottomNav active="account" onSelect={onSelect} onScan={onScan} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole('tab', { name: 'Mga Tala' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Akawnt, Mga Setting' }).props.accessibilityState.selected).toBe(true);
   });
 
   it('renders flat Card, IconButton, Badge, Tabs, and SegmentedControl with 48dp targets', async () => {
@@ -95,12 +104,11 @@ describe('Shared accessible components (Deliverable 4)', () => {
           />
           <SegmentedControl
             options={[
-              { value: 'en', label: 'English' },
-              { value: 'fil', label: 'Filipino' },
+              { value: 'en', label: 'EN' },
+              { value: 'fil', label: 'FIL' },
             ]}
             value="en"
             onChange={onSegChange}
-            fullWidth
           />
         </Card>
       </LanguageProvider>,
@@ -120,7 +128,9 @@ describe('Shared accessible components (Deliverable 4)', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Monitoring' }));
     expect(onTabChange).toHaveBeenCalledWith('monitoring');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Filipino' }));
+    const filOption = screen.getByRole('button', { name: 'FIL' });
+    expect(StyleSheet.flatten(filOption.props.style)).toMatchObject({ minWidth: 48, minHeight: 48 });
+    await fireEvent.press(filOption);
     expect(onSegChange).toHaveBeenCalledWith('fil');
   });
 
@@ -271,12 +281,13 @@ describe('Shared accessible components (Deliverable 4)', () => {
 
     await rerender(
       <LanguageProvider language="FIL">
-        <SeverityBadge severity="severe" percent={46.2} />
+        <SeverityBadge severity="severe" percent={120} />
+        <SeverityScale percent={46.2} />
       </LanguageProvider>,
     );
     expect(screen.getByText('Malubha')).toBeTruthy();
-    expect(screen.getByText(/46\.2%/)).toBeTruthy();
-    expect(screen.getByText(/Banayad <15%/i)).toBeTruthy();
+    expect(screen.getByText(/100\.0%/)).toBeTruthy();
+    expect(screen.getAllByText(/Banayad <15%/i).length).toBeGreaterThanOrEqual(2);
   });
 
   it('renders HeatmapOverlay with bounding box and 48dp Grad-CAM switch toggle', async () => {

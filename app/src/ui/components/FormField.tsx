@@ -142,6 +142,7 @@ export interface ErrorSummaryProps {
   errors: Array<string | ErrorSummaryItem>;
   title?: string;
   onPressError?: (field: string) => void;
+  focusNonce?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -153,17 +154,21 @@ export function ErrorSummary({
   errors,
   title,
   onPressError,
+  focusNonce,
   style,
   testID,
 }: ErrorSummaryProps) {
   const t = useT();
   const containerRef = useRef<View & { focus?: () => void }>(null);
+  const errorSignature = errors
+    .map(item => (typeof item === 'string' ? item : `${item.field ?? ''}:${item.message}`))
+    .join('|');
 
   useEffect(() => {
     if (errors.length > 0 && typeof containerRef.current?.focus === 'function') {
       containerRef.current.focus();
     }
-  }, [errors.length]);
+  }, [errors, errorSignature, focusNonce]);
 
   if (errors.length === 0) return null;
 
@@ -188,7 +193,7 @@ export function ErrorSummary({
             {title ?? t.a11yErrorSummaryTitle}
           </AppText>
         </Row>
-        <Col gap={SPACING.xs}>
+        <Col gap={SPACING.sm}>
           {normalized.map((item, idx) => {
             if (item.field && onPressError) {
               return (

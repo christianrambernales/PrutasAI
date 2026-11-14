@@ -202,9 +202,9 @@ export function SeverityBadge({
             icon={token.icon}
             label={labelByLevel[severity]}
           />
-          {hasPercent ? (
+          {clamped !== null ? (
             <AppText variant="bodySemi" color={token.fg}>
-              {`${t.lesionAreaLabel}: ${percent.toFixed(1)}%`}
+              {`${t.lesionAreaLabel}: ${clamped.toFixed(1)}%`}
             </AppText>
           ) : null}
         </Row>

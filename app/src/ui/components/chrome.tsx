@@ -225,7 +225,7 @@ export function BottomNav({
 
   const item = (tab: TabItem) => {
     const on = tab.key === active;
-    const tabLabel = tab.key === 'account' ? `${tab.label}, Settings` : tab.label;
+    const tabLabel = tab.key === 'account' ? `${tab.label}, ${t.settings}` : tab.label;
     return (
       <Pressable
         key={tab.key}
@@ -241,7 +241,7 @@ export function BottomNav({
           <Icon name={tab.icon} size={22} color={on ? COLORS.primary : COLORS.textSecondary} />
         </View>
         <AppText
-          variant={on ? 'badge' : 'badge'}
+          variant="badge"
           color={on ? COLORS.primary : COLORS.textSecondary}
           center
           style={[styles.navLabel, on && styles.navLabelActive]}

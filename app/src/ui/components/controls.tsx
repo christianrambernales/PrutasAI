@@ -527,7 +527,9 @@ const styles = StyleSheet.create({
   segment: { backgroundColor: COLORS.surfaceAlt, borderRadius: RADIUS.md, padding: 4, flexWrap: 'wrap' },
   segmentFullWidth: { alignSelf: 'stretch' },
   segmentItem: {
+    minWidth: 48,
     minHeight: 48,
+    alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 5,
