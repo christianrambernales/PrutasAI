@@ -332,7 +332,7 @@ describe('Redesign Assistant and Chat flows', () => {
       );
       expect(screen.getByText(/Tanong ukol sa Batik ng Mangga/i)).toBeTruthy();
       expect(screen.getByText(/Naka-save na Kaalaman/i)).toBeTruthy();
-      expect(screen.getByText(/Pangsuporta lamang sa desisyon/i)).toBeTruthy();
+      expect(screen.getByText(/Gabay sa pagpapasya lamang/i)).toBeTruthy();
       expect(screen.getByText(/\+ Bago/i)).toBeTruthy();
       expect(screen.getByText(/🌾 PrutasAI Bot/i)).toBeTruthy();
       expect(screen.getByText(/Paano sugpuin ang anthracnose\?/i)).toBeTruthy();

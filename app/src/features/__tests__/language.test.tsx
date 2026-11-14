@@ -74,19 +74,17 @@ test('no Filipino string was left as its English original', () => {
   expect(untranslated.sort()).toEqual([
     'assistantBotName',
     'brandName',
+    'diseaseRingSpot',
     'emailAddressLabel',
     'emailLabel',
     'englishLanguageName',
-    'filipinoLanguageName',
+    'filterPapaya',
     'fruitPapaya',
     'knowledgeBase',
     'languageFilipino',
     'passwordLabel',
-    'pipelineStage1Title',
-    'pipelineStage2Sub',
-    'pipelineStage2Title',
-    'pipelineStage3Sub',
-    'pipelineStage3Title',
+    'rainfallUnitMm',
+    'resultGradCamToggle',
     'tabHome',
     'titleScan',
   ]);
@@ -101,7 +99,7 @@ test('switching to Filipino changes the home screen', () => {
 
   expect(after).not.toBe(before);
   expect(after).toContain('Magandang araw!');
-  expect(after).toContain('Kumuha (Camera)');
+  expect(after).toContain(strings('FIL').prototypeCameraAction);
   expect(after).not.toContain('Take or Choose Photo');
 });
 
