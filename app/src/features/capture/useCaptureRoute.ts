@@ -163,15 +163,11 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
       });
       bumpData();
       applyAction({ type: 'SAVE_SCAN', scanId });
+      applyAction({ type: 'RESET' });
       replace({ name: 'captureResult', scanId, photoUri: stagedUri, view: 'summary' });
       return scanId;
     } catch {
-      try {
-        await photoStore.deleteOwned(stagedUri);
-      } catch {
-        // Ignore cleanup errors
-      }
-      applyAction({ type: 'DISCARD_SCAN' });
+      // Keep the staged photo and review state so the user can retry Save or explicitly Discard.
       throw new Error('Failed to save the captured photo.');
     }
   }, [accountId, applyAction, bumpData, db, photoStore, replace, savedLocation]);

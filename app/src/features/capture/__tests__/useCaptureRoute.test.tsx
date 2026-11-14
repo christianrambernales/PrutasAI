@@ -148,6 +148,11 @@ describe('baseline capture with explicit Save/Discard (P0-5)', () => {
     expect(rows[0].lon).toBe(121.24);
     expect(rows[0].manifest_version).toBe(manifest.manifest_version);
     expect(rows[0].fruit_key).toBe('mango');
+    // Post-save state must reset so re-entering capture starts at the viewfinder
+    expect(ref.current().scanState.phase).toBe('capturing');
+    expect(ref.current().stagedUri).toBeNull();
+    expect(ref.current().scanState.selectedFruit).toBeNull();
+    expect(ref.current().scanState.savedScanId).toBeNull();
   });
 
   test('a signed-in capture is owned by the active local account when saved', async () => {
@@ -164,7 +169,7 @@ describe('baseline capture with explicit Save/Discard (P0-5)', () => {
     expect(db.get<{ account_id: string | null }>('SELECT account_id FROM scan')?.account_id).toBe('account-a');
   });
 
-  test('saveScan insert failure removes only the owned file and does not navigate', async () => {
+  test('saveScan insert failure preserves staged photo in review state for retry or explicit Discard', async () => {
     const db = freshDb();
     const replace = jest.fn();
     const notify = jest.fn();
@@ -182,10 +187,19 @@ describe('baseline capture with explicit Save/Discard (P0-5)', () => {
     });
 
     expect(photoStore.copyToOwned).toHaveBeenCalledWith('file:///photo.jpg');
-    expect(photoStore.deleteOwned).toHaveBeenCalledWith('file:///owned/photo.jpg');
-    expect(photoStore.deleteOwned).not.toHaveBeenCalledWith('file:///pre-existing-photo.jpg');
+    expect(photoStore.deleteOwned).not.toHaveBeenCalled();
+    expect(ref.current().stagedUri).toBe('file:///owned/photo.jpg');
+    expect(ref.current().scanState.phase).toBe('no-model');
     expect(replace).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+
+    // User can still explicitly discard after a save failure
+    await act(async () => {
+      await ref.current().discardScan();
+    });
+    expect(photoStore.deleteOwned).toHaveBeenCalledWith('file:///owned/photo.jpg');
+    expect(ref.current().stagedUri).toBeNull();
+    expect(ref.current().scanState.phase).toBe('capturing');
   });
 });
 

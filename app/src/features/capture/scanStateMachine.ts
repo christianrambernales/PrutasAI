@@ -67,7 +67,8 @@ export type ScanMachineAction =
   | { type: 'SAVE_SCAN'; scanId: string }
   | { type: 'DISCARD_SCAN' }
   | { type: 'RETAKE' }
-  | { type: 'BACK' };
+  | { type: 'BACK' }
+  | { type: 'RESET' };
 
 export function initialScanMachineState(overrides: Partial<ScanMachineState> = {}): ScanMachineState {
   const phase: ScanPhase = overrides.phase ?? 'capturing';
@@ -282,6 +283,7 @@ export function transitionScanState(
     case 'DISCARD_SCAN':
     case 'RETAKE':
     case 'BACK':
+    case 'RESET':
       return resetToCapturing(state);
   }
 }

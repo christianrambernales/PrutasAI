@@ -340,8 +340,8 @@ describe('CameraCapture container with device interactions', () => {
     expect(onCaptured).toHaveBeenLastCalledWith('file:///captured-fail.jpg');
   });
 
-  it('renders staged review with explicit Save, Discard, and Retake controls', async () => {
-    const onSaveScan = jest.fn().mockResolvedValue(undefined);
+  it('renders staged review with pre-save headline, explicit Save/Discard/Retake, and surfaces save failure alert', async () => {
+    const onSaveScan = jest.fn().mockRejectedValueOnce(new Error('Failed to save')).mockResolvedValueOnce(undefined);
     const onDiscardScan = jest.fn().mockResolvedValue(undefined);
     const onRetake = jest.fn();
     const scanState = {
@@ -362,8 +362,47 @@ describe('CameraCapture container with device interactions', () => {
     );
 
     expect(screen.getByTestId('staged-review-screen')).toBeTruthy();
+    expect(screen.getByText(strings('EN').reviewBeforeSaveHeadline)).toBeTruthy();
+    expect(screen.queryByText(strings('EN').resultNoModelHeadline)).toBeNull();
+
     await fireEvent.press(screen.getByRole('button', { name: strings('EN').saveScan }));
     expect(onSaveScan).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByText(strings('EN').captureSavingFailed)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').saveScan }));
+    expect(onSaveScan).toHaveBeenCalledTimes(2);
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').discardScan }));
+    expect(onDiscardScan).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders ErrorState recovery card when scanState is error', async () => {
+    const onRetake = jest.fn();
+    const onDiscardScan = jest.fn().mockResolvedValue(undefined);
+    const scanState = {
+      ...initialScanMachineState(),
+      phase: 'error' as const,
+      stagedUri: 'file:///owned/broken.jpg',
+      errorMessage: 'Inference timed out',
+    };
+
+    await render(
+      <CameraCapture
+        onClose={jest.fn()}
+        onCaptured={jest.fn()}
+        scanState={scanState}
+        onRetake={onRetake}
+        onDiscardScan={onDiscardScan}
+      />,
+    );
+
+    expect(screen.getByTestId('scan-error-screen')).toBeTruthy();
+    expect(screen.getByText(strings('EN').localErrorGeneric)).toBeTruthy();
+    expect(screen.getByText('Inference timed out')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').retakePhoto }));
+    expect(onRetake).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: strings('EN').discardScan }));
     expect(onDiscardScan).toHaveBeenCalledTimes(1);

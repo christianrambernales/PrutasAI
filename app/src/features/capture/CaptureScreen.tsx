@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Button, Col, COLORS, Icon, type IconName, RADIUS, Row, SPACING, useLanguage, useT } from '../../ui';
+import { AppText, Button, Col, COLORS, Icon, type IconName, RADIUS, Row, SPACING, useT } from '../../ui';
 import type { BlurStatus, DistanceStatus, LightingStatus } from './scanStateMachine';
 
 export interface CaptureScreenProps {
@@ -50,8 +50,6 @@ interface PillTone {
  */
 export function CaptureScreen(props: CaptureScreenProps) {
   const t = useT();
-  const language = useLanguage();
-  const isFil = language === 'FIL';
   const insets = useSafeAreaInsets();
 
   const distanceStatus: DistanceStatus = props.distanceStatus ?? 'optimal';
@@ -78,9 +76,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
     }
   };
 
-  const frameHeading = isFil
-    ? 'Itapat ang prutas sa gitna ng frame'
-    : 'Center the fruit within the frame';
+  const frameHeading = t.captureFrameHeading;
   const frameSubtitle = t.captureFocusHint;
 
   const distancePill: PillTone =
@@ -156,12 +152,12 @@ export function CaptureScreen(props: CaptureScreenProps) {
       {/* Guidance & Distance/Lighting/Blur Feedback Pills ABOVE the viewfinder frame (P2-5) */}
       {!props.error ? (
         <View style={styles.guidanceSection} testID="camera-guidance-header" pointerEvents="none">
-          <AppText variant="smSemi" color={COLORS.surface} center style={styles.frameTitle} allowFontScaling>
+          <AppText variant="secondarySemi" color={COLORS.surface} center style={styles.frameTitle} allowFontScaling>
             {props.busy ? t.captureSavingLocally : frameHeading}
           </AppText>
           <AppText style={styles.srOnly}>{t.captureFrameHint}</AppText>
           {!props.busy ? (
-            <AppText variant="xs" color="#E2E8F0" center style={styles.frameSubtitle} allowFontScaling>
+            <AppText variant="secondary" color="#E2E8F0" center style={styles.frameSubtitle} allowFontScaling>
               {frameSubtitle}
             </AppText>
           ) : null}
@@ -378,16 +374,13 @@ const styles = StyleSheet.create({
   },
   frameTitle: {
     color: '#ffffff',
-    fontSize: 14,
     fontWeight: '700',
     textAlign: 'center',
   },
   frameSubtitle: {
     color: '#e2e8f0',
-    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
-    lineHeight: 17,
   },
   controls: {
     paddingHorizontal: SPACING.lg,

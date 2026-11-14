@@ -742,6 +742,9 @@ const EN = {
   aboutPlainSummary: 'PrutasAI is an offline-first decision-support tool for Banana, Mango, and Papaya growers. It stores photos and records on this phone.',
   aboutHowItWorksTitle: 'How Checks Work',
   aboutNoModelsReadyPlain: 'Automated fruit and disease models are not installed in this release. Crop guides, climate checks, monitoring, and offline assistant answers remain ready to use.',
+  captureFrameHeading: 'Center the fruit within the frame',
+  reviewBeforeSaveHeadline: 'Review photo before saving',
+  reviewNoModelBody: 'No detection model is installed in this release. Choose Save scan to keep this photo on your phone, or Discard to remove it.',
 };
 
 type Dictionary = typeof EN;
@@ -1463,6 +1466,9 @@ const FIL: Dictionary = {
   aboutPlainSummary: 'Ang PrutasAI ay offline-first na gabay sa pagpapasya para sa mga nagtatanim ng Saging, Mangga, at Papaya. Naka-save sa teleponong ito ang mga larawan at tala.',
   aboutHowItWorksTitle: 'Paano Gumagana ang Pagsusuri',
   aboutNoModelsReadyPlain: 'Hindi pa naka-install sa bersyong ito ang mga awtomatikong modelo sa pagkilala. Handa nang gamitin ang mga gabay sa pananim, pagsusuri ng klima, pagsubaybay, at offline na katuwang.',
+  captureFrameHeading: 'Itapat ang prutas sa gitna ng frame',
+  reviewBeforeSaveHeadline: 'Suriin ang larawan bago i-save',
+  reviewNoModelBody: 'Walang naka-install na modelo sa bersyong ito. Piliin ang I-save ang scan para itago ang larawan sa telepono, o Itapon para burahin.',
 };
 
 const DICTIONARIES: Record<Language, Dictionary> = { EN, FIL };

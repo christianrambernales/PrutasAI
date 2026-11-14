@@ -684,6 +684,9 @@
   "trendUnavailable": "Hindi available ang kabuuang pagbabago",
   "offlineSavedLocally": "Offline, naka-save sa device",
   "localErrorGeneric": "Hindi namin makumpleto ang aksyon. Nasa device pa rin ang iyong naka-save na data. Subukan muli o bumalik.",
+  "captureFrameHeading": "Itapat ang prutas sa gitna ng frame",
+  "reviewBeforeSaveHeadline": "Suriin ang larawan bago i-save",
+  "reviewNoModelBody": "Walang naka-install na modelo sa bersyong ito. Piliin ang I-save ang scan para itago ang larawan sa telepono, o Itapon para burahin.",
   "monthNames": [
     "Enero",
     "Pebrero",

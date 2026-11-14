@@ -15,6 +15,7 @@ import {
   Col,
   COLORS,
   CropIllustration,
+  ErrorState,
   Header,
   Icon,
   RADIUS,
@@ -226,6 +227,26 @@ export function CameraCapture({
     );
   }
 
+  if (scanState?.phase === 'error') {
+    return (
+      <View testID="scan-error-screen" style={[styles.reviewRoot, { paddingTop: insets.top }]}>
+        <Header
+          title={t.titleCapture}
+          onBack={handleRetake}
+          backLabel={t.a11yBack}
+        />
+        <ErrorState
+          title={t.localErrorGeneric}
+          description={scanState.errorMessage ?? undefined}
+          retryLabel={t.retakePhoto}
+          onRetry={handleRetake}
+          secondaryActionLabel={onDiscardScan ? t.discardScan : undefined}
+          onSecondaryAction={onDiscardScan ? () => void handleDiscard() : undefined}
+        />
+      </View>
+    );
+  }
+
   if (
     scanState &&
     (scanState.phase === 'reviewing' || scanState.phase === 'no-model') &&
@@ -254,14 +275,14 @@ export function CameraCapture({
               <Col gap={SPACING.xs}>
                 <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
                   <AppText variant="heading" accessibilityRole="header" allowFontScaling>
-                    {t.resultNoModelHeadline}
+                    {scanState.savedScanId ? t.resultNoModelHeadline : t.reviewBeforeSaveHeadline}
                   </AppText>
                   {scanState.selectedFruit ? (
                     <Badge label={cropLabel(scanState.selectedFruit)} variant="primary" />
                   ) : null}
                 </Row>
                 <AppText variant="body" color={COLORS.textSecondary} allowFontScaling>
-                  {t.resultNoModelBody}
+                  {scanState.savedScanId ? t.resultNoModelBody : t.reviewNoModelBody}
                 </AppText>
                 <AppText variant="secondary" color={COLORS.textSecondary} allowFontScaling>
                   {t.photoStaysHere}
@@ -438,7 +459,7 @@ function PermissionPrompt({
     return (
       <View style={styles.prompt}>
         <Col gap={SPACING.md} align="center">
-          <AppText variant="sm" color={COLORS.surface} center allowFontScaling>
+          <AppText variant="secondary" color={COLORS.surface} center allowFontScaling>
             {t.captureStartingCamera}
           </AppText>
           <Button
@@ -462,7 +483,7 @@ function PermissionPrompt({
         <AppText variant="secondary" color="#E2E8F0" center allowFontScaling>
           {t.cameraPermissionDeniedBody}
         </AppText>
-        <AppText variant="xs" color="rgba(255,255,255,0.75)" center allowFontScaling>
+        <AppText variant="secondary" color="rgba(255,255,255,0.75)" center allowFontScaling>
           {photoStaysHere}
         </AppText>
         <Col gap={SPACING.sm} align="center" style={styles.promptActions}>

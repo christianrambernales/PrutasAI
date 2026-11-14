@@ -333,6 +333,23 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     accountId: accountScope.activeAccountId,
     target: route?.name === 'capture' ? route.target : undefined,
   });
+  const captureRef = React.useRef(capture);
+  captureRef.current = capture;
+
+  useEffect(() => {
+    if (route?.name !== 'capture') return;
+    backInterceptorRef.current = () => {
+      if (captureRef.current.scanState.phase !== 'capturing') {
+        void captureRef.current.retake();
+        return true;
+      }
+      void captureRef.current.discardScan();
+      return false;
+    };
+    return () => {
+      backInterceptorRef.current = null;
+    };
+  }, [route?.name]);
 
   const shell: Shell = {
     t,
@@ -412,7 +429,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
         <CameraCapture
           onClose={() => {
             void capture.discardScan();
-            back();
+            dispatch({ type: 'back' });
           }}
           onCaptured={capture.onCaptured}
           scanState={capture.scanState}

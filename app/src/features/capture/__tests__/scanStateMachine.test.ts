@@ -179,4 +179,21 @@ describe('Scan state machine (P0-1, P0-2, P0-5)', () => {
       expect(backed.phase).toBe('capturing');
     }
   });
+
+  it('resets back to capturing and clears stagedUri, selectedFruit, and savedScanId on RESET', () => {
+    const saved = {
+      ...initialScanMachineState(),
+      phase: 'no-model' as const,
+      stagedUri: 'file:///owned/saved.jpg',
+      selectedFruit: 'mango' as const,
+      savedScanId: 'scan-123',
+      errorMessage: 'old error',
+    };
+    const reset = transitionScanState(saved, { type: 'RESET' });
+    expect(reset.phase).toBe('capturing');
+    expect(reset.stagedUri).toBeNull();
+    expect(reset.selectedFruit).toBeNull();
+    expect(reset.savedScanId).toBeNull();
+    expect(reset.errorMessage).toBeNull();
+  });
 });
