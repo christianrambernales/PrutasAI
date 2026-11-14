@@ -10,7 +10,12 @@ import type { RateLimitBinding } from '../limits.js';
 import { checkLimits, RETRY_AFTER_SECONDS } from '../limits.js';
 import type { ApiResult, RequestContext } from '../http.js';
 import { GENERAL_INSTRUCTION, REPHRASE_INSTRUCTION, RESTRICTED_INSTRUCTION } from '../instructions.js';
-import { classifyAssistantPolicy, isClearCropCareQuestion, validateAssistantReply } from '../validate.js';
+import {
+  classifyAssistantPolicy,
+  detectQuestionLanguage,
+  isClearCropCareQuestion,
+  validateAssistantReply,
+} from '../validate.js';
 
 export type AskResult = { ok: true; data: unknown } | { ok: false; status: number };
 export type Turn = { role: 'user' | 'model'; text: string };
@@ -42,9 +47,9 @@ const HISTORY_WINDOW = 10;
 const MAX_TURN_TEXT = 4000;
 
 function safeAwarenessFallback(question: string, language: unknown): string {
-  const filipino = language === 'FIL';
-  const visibleFruitRisk = /\b(?:harvest(?:ed)?|picked|naani|ani)\b/i.test(question)
-    && /\b(?:mold\w*|mould\w*|amag|rot|rott\w*|bulok)\b/i.test(question);
+  const filipino = detectQuestionLanguage(question, language) === 'FIL';
+  const visibleFruitRisk = /\b(?:harvest(?:ed)?|picked|naani|ani|eat\w*|kainin|makakain|sell\w*|ibenta|benta)\b/i.test(question)
+    && /\b(?:mold\w*|mould\w*|amag|inaamag|rot|rott\w*|bulok|nabubulok|puti[\s-]puti)\b/i.test(question);
   if (filipino) {
     const base = 'Maaaring maraming sanhi ang nakikitang sintomas at hindi nito natutukoy ang sakit. Ilarawan ito sa lokal na agriculturista o agricultural extension worker.';
     return visibleFruitRisk
@@ -95,7 +100,7 @@ export async function handleAssistant(
   const general = body.mode === 'general';
   const question = typeof body.question === 'string' ? body.question : '';
   const policy = general ? classifyAssistantPolicy(question) : null;
-  if (general && policy === 'general' && !isClearCropCareQuestion(question)) {
+  if (general && policy === 'general' && !isClearCropCareQuestion(question, body.history)) {
     return { status: 200, body: { on_topic: false, text: '', policy: 'general', warning: false } };
   }
   const instruction = general

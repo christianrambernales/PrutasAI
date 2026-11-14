@@ -184,7 +184,7 @@ test('restricted answers carry a per-answer awareness warning kind and survive c
 
   await sendMessage(h, 'Anong gamot sa sakit ng mangga?');
 
-  expect(answerGeneral.mock.calls[0][2]!).toMatchObject({ policy: 'restricted', language: 'EN' });
+  expect(answerGeneral.mock.calls[0][2]!).toMatchObject({ policy: 'restricted', language: 'FIL' });
   expect(h.current.messages[1].kind).toBe('restricted');
   const conversationId = listActiveConversations(db)[0].uuid;
   expect(listMessages(db, conversationId)[1].kind).toBe('restricted');
@@ -453,4 +453,100 @@ describe('titleFrom', () => {
   test('returns the original string if under 40 characters', () => {
     expect(titleFrom('Short question')).toBe('Short question');
   });
+});
+
+test('omits saved location climate from describeContext when the user asks about a different named place', async () => {
+  const db = freshDb();
+  const answerGeneral = jest.fn(async (_q: string, _c: string, _options?: GeneralRequestOptions) => ({
+    onTopic: true,
+    text: 'CAR has cool highland conditions.',
+    error: null,
+    errorKind: null,
+    policy: 'general' as const,
+    warning: true,
+  }));
+  const locatedContext: ChatContext = {
+    ...GROUNDED_CONTEXT,
+    location: { label: 'Bacoor, Calabarzon', latitude: 14.46, longitude: 120.94 },
+    climate: {
+      place: 'Bacoor, Calabarzon',
+      coordsLabel: '14.46, 120.94',
+      freshness: 'live',
+      freshnessLabel: 'Fresh',
+      temperatureC: 27.7,
+      condition: 'Partly cloudy',
+      feelsLikeLabel: '31°',
+      humidityPct: 78,
+      rainTodayMm: 0,
+      elevationM: null,
+    },
+    climateReady: true,
+  };
+  const h = harness(db, fakeProvider({ answerGeneral }), locatedContext);
+
+  await sendMessage(h, 'Is planting mango on CAR a good idea?');
+
+  expect(answerGeneral).toHaveBeenCalledTimes(1);
+  const sentContext = answerGeneral.mock.calls[0][1];
+  expect(sentContext).toContain('CAR');
+  expect(sentContext).not.toContain('Bacoor, Calabarzon');
+});
+
+test('routes named external location suitability to online general provider when available, and discloses offline when not', async () => {
+  const dbOnline = freshDb();
+  const answerGeneral = jest.fn(async () => ({
+    onTopic: true,
+    text: 'Baguio is too cool for optimal mango fruiting.',
+    error: null,
+    errorKind: null,
+    policy: 'general' as const,
+    warning: true,
+  }));
+  const locatedContext: ChatContext = {
+    ...GROUNDED_CONTEXT,
+    location: { label: 'Bacoor, Calabarzon', latitude: 14.46, longitude: 120.94 },
+    climateReady: true,
+  };
+  const online = harness(dbOnline, fakeProvider({ answerGeneral }), locatedContext);
+  await sendMessage(online, 'Can I grow mango in Baguio?');
+  expect(answerGeneral).toHaveBeenCalledTimes(1);
+  expect(online.current.messages[1].kind).toBe('general');
+  expect(online.current.messages[1].text).toContain('Baguio');
+
+  const dbOffline = freshDb();
+  const offline = harness(dbOffline, fakeProvider({ remote: false }), locatedContext);
+  await sendMessage(offline, 'Can I grow mango in Baguio?');
+  expect(offline.current.messages[1].kind).toBe('grounded');
+  expect(offline.current.messages[1].text).toContain('Bacoor, Calabarzon');
+  expect(offline.current.messages[1].text).toContain('Baguio');
+});
+
+test('carries multi-turn context for location follow-ups and Tagalog symptom warnings', async () => {
+  const db = freshDb();
+  const answerGeneral = jest.fn(async (_q: string, _c: string, _options?: GeneralRequestOptions) => ({
+    onTopic: true,
+    text: 'Batangas is well suited for papaya.',
+    error: null,
+    errorKind: null,
+    policy: 'general' as const,
+    warning: true,
+  }));
+  const locatedContext: ChatContext = {
+    ...GROUNDED_CONTEXT,
+    location: { label: 'Bacoor, Calabarzon', latitude: 14.46, longitude: 120.94 },
+    climateReady: true,
+  };
+  const h = harness(db, fakeProvider({ answerGeneral }), locatedContext);
+
+  await sendMessage(h, 'Can I grow papaya in Cavite?');
+  await sendMessage(h, 'What about in Batangas?');
+
+  expect(answerGeneral).toHaveBeenCalledTimes(2);
+  expect(answerGeneral.mock.calls[1][2]?.history).toHaveLength(2);
+
+  const dbOffline = freshDb();
+  const off = harness(dbOffline, fakeProvider({ remote: false }), GROUNDED_CONTEXT);
+  await sendMessage(off, 'May puti-puti sa bunga ng mangga, pwede pa ba kainin?');
+  expect(off.current.messages[1].kind).toBe('restricted');
+  expect(off.current.messages[1].text).toContain('huwag itong kainin o ibenta');
 });

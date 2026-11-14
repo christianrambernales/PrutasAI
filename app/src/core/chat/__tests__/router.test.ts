@@ -50,3 +50,28 @@ test.each([
 ])('unrecognized observed plant conditions are restricted: %s', question => {
   expect(routeQuestion(question).policy).toBe('restricted');
 });
+
+test('routes comparison, timing, spacing, drainage, field-identification, and short how-to questions to general', () => {
+  expect(routeQuestion('Where in the Philippines is best for Carabao mango?').tier).toBe('general');
+  expect(routeQuestion('Which mango variety is sweetest for selling?').tier).toBe('general');
+  expect(routeQuestion('Compare Lakatan and Latundan.').tier).toBe('general');
+  expect(routeQuestion('When is the best month to plant saba?').tier).toBe('general');
+  expect(routeQuestion('Does papaya survive heavy rain in Bicol?').tier).toBe('general');
+  expect(routeQuestion('How far apart should I plant them?').tier).toBe('general');
+  expect(routeQuestion('When to prune mango?').tier).toBe('general');
+  expect(routeQuestion('Best soil for papaya?').tier).toBe('general');
+  expect(routeQuestion('How do I identify male, female, and hermaphrodite papaya flowers?').tier).toBe('general');
+  expect(routeQuestion('My orchard gets flooded for 2 days during typhoons, what should I do for papaya drainage?').tier).toBe('general');
+  expect(routeQuestion('My mango has yellow ripe fruit, when do I harvest?')).toEqual({
+    tier: 'general',
+    policy: 'general',
+  });
+});
+
+test('routes Tagalog, tactile, and viral plant symptoms to restricted policy', () => {
+  expect(routeQuestion('Bakit naninilaw ang dahon ng saging ko?').policy).toBe('restricted');
+  expect(routeQuestion('May puti-puti sa bunga ng mangga, pwede pa ba kainin?').policy).toBe('restricted');
+  expect(routeQuestion('My papaya trunk feels soft and mushy near the base.').policy).toBe('restricted');
+  expect(routeQuestion('May dagta na lumalabas sa katawan ng puno ng mangga, ano kaya ito?').policy).toBe('restricted');
+  expect(routeQuestion('The young papaya leaves are curled, stunted, and have mosaic rings.').policy).toBe('restricted');
+});

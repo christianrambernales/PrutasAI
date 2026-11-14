@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { answerQuestion, ChatContext } from '../../core/chat/answer';
+import {
+  detectMessageLanguage,
+  isSameLocation,
+  matchIntent,
+  type IntentHistoryTurn,
+} from '../../core/chat/intent';
 import { routeQuestion } from '../../core/chat/router';
 import { guardRephrasing } from '../../core/chat/providers/guard';
 import type { ChatProvider, GeneralErrorKind, GeneralPolicy, GeneralRequestOptions, HistoryTurn } from '../../core/chat/providers/types';
@@ -41,8 +47,17 @@ const HISTORY_WINDOW = 10;
 const TITLE_LENGTH = 40;
 
 /** What the model is told about this user, so advice is locally relevant. */
-function describeContext(context: ChatContext): string {
+function describeContext(
+  context: ChatContext,
+  question: string,
+  history?: IntentHistoryTurn[],
+): string {
   const fruits = context.fruits.map(f => f.nameEn).join(', ');
+  const { slots } = matchIntent(question, history);
+  const differentPlace = slots.locationName && !isSameLocation(slots.locationName, context.location?.label);
+  if (differentPlace) {
+    return `This app covers: ${fruits}. Target location in question: ${slots.locationName}.`.trim();
+  }
   const place = context.location ? `The grower is in ${context.location.label}.` : '';
   const climate = context.climate
     ? `Current conditions: ${context.climate.temperatureC}°C, ${context.climate.condition}.`
@@ -64,9 +79,9 @@ function noticeFor(kind: GeneralErrorKind, t: ReturnType<typeof strings>): strin
 }
 
 function restrictedFallback(question: string, t: ReturnType<typeof strings>): string {
-  const includesMoldOrRot = /\b(?:mold\w*|mould\w*|amag|rot|rott\w*|bulok)\b/i.test(question);
-  const mentionsHarvest = /\b(?:harvest(?:ed)?|picked|naani|ani)\b/i.test(question);
-  return includesMoldOrRot && mentionsHarvest
+  const includesMoldOrRot = /\b(?:mold\w*|mould\w*|amag|inaamag|rot|rott\w*|bulok|nabubulok|puti[\s-]puti)\b/i.test(question);
+  const mentionsHarvestOrEating = /\b(?:harvest(?:ed)?|picked|naani|ani|eat\w*|kainin|makakain|sell\w*|ibenta|benta)\b/i.test(question);
+  return includesMoldOrRot && mentionsHarvestOrEating
     ? `${t.restrictedFallback} ${t.restrictedHarvestedFruitWarning}`
     : t.restrictedFallback;
 }
@@ -191,18 +206,23 @@ export function useChat(
     failedReplyIds: string[],
     replyId: string,
   ): Promise<{ message: ChatMessage; retryable: boolean }> => {
-    const t = strings(context.language);
+    const effectiveLanguage = detectMessageLanguage(question, context.language);
+    const t = strings(effectiveLanguage);
     const history: HistoryTurn[] = lastMessages(db, convId, HISTORY_WINDOW, scope)
       .filter(m => m.uuid !== userMessageId && !failedReplyIds.includes(m.uuid))
       .map(m => ({ role: m.role, text: m.text }));
     const options: GeneralRequestOptions = {
       policy,
-      language: context.language,
+      language: effectiveLanguage,
       ...(history.length > 0 ? { history } : {}),
     };
 
     try {
-      const result = await provider.answerGeneral(question, describeContext(context), options);
+      const result = await provider.answerGeneral(
+        question,
+        describeContext(context, question, history),
+        options,
+      );
       if (result.errorKind) {
         const message: ChatMessage = {
           id: replyId,
@@ -267,15 +287,26 @@ export function useChat(
       // ids already held locally.
       const userId = newMessageUuid();
       const replyId = newMessageUuid();
-      const t = strings(context.language);
+      const effectiveLanguage = detectMessageLanguage(text, context.language);
+      const t = strings(effectiveLanguage);
       setRetryRequest(null);
-      const { tier, policy } = routeQuestion(text);
       const convId = ensureConversation(text);
+      const priorHistory: HistoryTurn[] = lastMessages(db, convId, HISTORY_WINDOW, scope)
+        .map(m => ({ role: m.role, text: m.text }));
+      const { slots, intent } = matchIntent(text, priorHistory);
+      const { tier, policy } = routeQuestion(text, priorHistory);
       const userMessage: ChatMessage = { id: userId, role: 'user', text };
       persist(convId, userMessage);
 
-      if (tier === 'grounded') {
-        const answer = answerQuestion(text, context);
+      const needsOnlineGeneralForSuitability =
+        intent === 'crop_suitability' &&
+        provider.remote &&
+        provider.isAvailable() &&
+        ((Boolean(slots.locationName) && !isSameLocation(slots.locationName, context.location?.label)) ||
+          (Boolean(slots.unsupportedCrop) && !slots.fruitKey));
+
+      if (tier === 'grounded' && !needsOnlineGeneralForSuitability) {
+        const answer = answerQuestion(text, context, priorHistory);
         const replyMessage: ChatMessage = {
           id: replyId,
           role: 'assistant',
@@ -312,7 +343,7 @@ export function useChat(
               const notice: ChatMessage = {
                 id: newMessageUuid(),
                 role: 'assistant',
-                text: strings(context.language).rephraseFallbackNotice,
+                text: t.rephraseFallbackNotice,
                 kind: 'notice',
               };
               // A request can finish after the user has navigated away. Keep
@@ -333,7 +364,7 @@ export function useChat(
             const notice: ChatMessage = {
               id: newMessageUuid(),
               role: 'assistant',
-              text: strings(context.language).rephraseFallbackNotice,
+              text: t.rephraseFallbackNotice,
               kind: 'notice',
             };
             setMessages(previous =>

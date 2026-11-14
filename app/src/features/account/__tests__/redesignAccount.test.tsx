@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { LoginScreen } from '../LoginScreen';
 import { SignUpScreen } from '../SignUpScreen';
@@ -453,6 +453,7 @@ describe('AccountScreen', () => {
 
 describe('Screen 12-16 Prototype 1:1 Alignment', () => {
   it('renders AccountScreen in guest mode matching prototype', async () => {
+    const onToggleAiAssistant = jest.fn();
     await render(
       <AccountScreen
         isLoggedIn={false}
@@ -460,6 +461,9 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
         currentLanguage="EN"
         currentLocation="Davao City"
         trashedCount={1}
+        aiAssistant={false}
+        aiAssistantDetail="Grounded answers only, fully offline"
+        onToggleAiAssistant={onToggleAiAssistant}
         onLogin={jest.fn()}
         onCreateAccount={jest.fn()}
         onToggleLanguage={jest.fn()}
@@ -473,7 +477,11 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
     expect(screen.getByText(/Log In/i)).toBeTruthy();
     expect(screen.getByText(/Create Account/i)).toBeTruthy();
     expect(screen.getByText(/Cloud Synchronization \(Optional\)/i)).toBeTruthy();
+    expect(screen.getByText(/AI assistant/i)).toBeTruthy();
     expect(screen.getByText(/Trash \(15-Day Retention\)/i)).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText(/AI assistant/i));
+    expect(onToggleAiAssistant).toHaveBeenCalledTimes(1);
   });
 
   it('renders AccountScreen in authenticated mode matching prototype', async () => {

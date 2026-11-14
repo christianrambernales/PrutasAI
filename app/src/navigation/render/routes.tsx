@@ -318,6 +318,14 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
             climate.climate.refresh();
             notify('Refetching current conditions and the five-year historical mean…');
           }}
+          aiAssistant={app.aiAssistant}
+          aiAssistantDetail={
+            !aiAvailable
+              ? t.aiAssistantUnset
+              : app.aiAssistant
+                ? t.aiAssistantOn
+                : t.aiAssistantOff
+          }
           onToggleAiAssistant={() => {
             dispatchApp({ type: 'toggleAiAssistant' });
             if (!app.aiAssistant && !aiAvailable) {

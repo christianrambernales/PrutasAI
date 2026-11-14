@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { handleAssistant } from '../_lib/handlers/assistant.js';
 import { GENERAL_INSTRUCTION, REPHRASE_INSTRUCTION } from '../_lib/instructions.js';
+import { classifyAssistantPolicy, detectQuestionLanguage } from '../_lib/validate.js';
 
 const CTX = { deviceId: 'device-1', ip: '1.2.3.4' };
 
@@ -284,4 +285,229 @@ test.each([
   expect(result.body).toMatchObject({ on_topic: true, policy: 'restricted', warning: true });
   expect((result.body as { text: string }).text).toContain('agriculturist');
   expect((result.body as { text: string }).text).not.toContain(text);
+});
+
+test('allows multi-turn crop follow-ups when history contains an on-topic crop turn', async () => {
+  const followUps = [
+    {
+      question: 'What about in Batangas?',
+      history: [
+        { role: 'user', text: 'Can I grow papaya in Cavite?' },
+        { role: 'assistant', text: 'Papaya grows well in Cavite.' },
+      ],
+    },
+    {
+      question: 'How do I prevent it?',
+      history: [
+        { role: 'user', text: 'What is anthracnose in mango?' },
+        { role: 'assistant', text: 'Visible plant symptoms can have several causes.' },
+      ],
+    },
+    {
+      question: 'Why did you say that?',
+      history: [
+        { role: 'user', text: 'Is it good to plant Red Lady papaya?' },
+        { role: 'assistant', text: 'Potentially suitable.' },
+      ],
+    },
+    {
+      question: 'Gaano kadalas dapat diligan?',
+      history: [{ role: 'user', text: 'Paano magtanim ng papaya mula sa buto?' }],
+    },
+    {
+      question: 'Anong buwan pinakamaganda magsimula?',
+      history: [{ role: 'user', text: 'Paano magtanim ng mangga?' }],
+    },
+    {
+      question: 'Pwede rin ba iyan sa Mindanao?',
+      history: [{ role: 'user', text: 'Pwede ba ang mangga sa Pangasinan?' }],
+    },
+  ];
+
+  for (const item of followUps) {
+    const d = deps({ ok: true, data: { on_topic: true, text: 'Follow-up crop answer.' } });
+    const result = await handleAssistant(d, {
+      mode: 'general',
+      question: item.question,
+      context: '',
+      history: item.history,
+    }, CTX);
+
+    expect(d.ask).toHaveBeenCalledTimes(1);
+    expect(result.body).toMatchObject({ on_topic: true, policy: 'general', warning: true });
+  }
+});
+
+test('allows standalone regional, orchard-practice, Tagalog inflection, and app workflow questions', async () => {
+  const questions = [
+    'Would mango do well in Benguet?',
+    'Where in the Philippines is best for Carabao mango?',
+    'Which mango variety is sweetest for selling?',
+    'Compare Lakatan and Latundan.',
+    'Why is elevation unknown for my area?',
+    'Anong magandang itanim na saging sa malamig na lugar?',
+    'Okay lang ba magtanim ng papaya kahit maulan?',
+    'Ano pinagkaiba ng Carabao at Pico na mangga?',
+    'My mango has yellow ripe fruit, when do I harvest?',
+    'Ano ang tamang paraan ng pagtatanim ng mangga?',
+    'Ilang sucker ng saging ang dapat itira sa isang puno?',
+    'How do I remove excess suckers from banana mats?',
+    'Paano maiwasan ang pagbagsak ng puno ng saging kapag may bagyo?',
+    'Can I intercrop munggo or peanuts between young mango trees?',
+    'Kailan dapat maglagay ng abono sa mangga pagkatapos mamunga?',
+    'Need ba ng suporta o tukod ang puno ng saging kapag may puso na?',
+    'When banana leaves get old at the bottom, should I trim the dry brown leaves?',
+    'May dagta ang tangkay ng mangga kapag bagong pitas, paano hugasan?',
+    'How does the Day 1, Day 5, and Day 10 crop monitoring work in this app?',
+    'Do my fruit photos get uploaded to the cloud when I sign in?',
+    'Paano palitan ang lokasyon ko sa app?',
+  ];
+
+  for (const question of questions) {
+    const d = deps({ ok: true, data: { on_topic: true, text: 'Helpful crop care response.' } });
+    const result = await handleAssistant(d, { mode: 'general', question, context: '' }, CTX);
+    expect(d.ask).toHaveBeenCalledTimes(1);
+    expect(result.body).toMatchObject({ on_topic: true, policy: 'general', warning: true });
+  }
+});
+
+test('accepts benign general crop-care answers containing watering/compost units, apply, mix, ilagay, or airflow prevention', async () => {
+  const benignReplies = [
+    'Mix 2 kg of organic compost into the planting hole and water with 5 liters of water.',
+    'Apply balanced fertilizer around the canopy drip line every 3 months.',
+    'Ilagay ang punla sa hukay at diligan nang sapat.',
+    'Maintain 60% to 70% soil moisture and good drainage so roots do not sit in water.',
+    'Pruning dead branches improves airflow and sunlight penetration, reducing pest and disease buildup.',
+    'Add 200 grams of composted manure per seedling during transplanting.',
+  ];
+
+  for (const text of benignReplies) {
+    const d = deps({ ok: true, data: { on_topic: true, policy: 'general', warning: true, text } });
+    const result = await handleAssistant(d, {
+      mode: 'general',
+      question: 'How should I prepare soil and care for mango seedlings?',
+      context: '',
+    }, CTX);
+
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({
+      on_topic: true,
+      policy: 'general',
+      warning: true,
+      text,
+    });
+  }
+});
+
+test('blocks culinary recipes and non-agricultural pivots even when naming mango or following history', async () => {
+  const blocked = [
+    'Can I make mango float with condensed milk?',
+    'Who won the basketball game last night?',
+    'Write me a poem about love.',
+  ];
+  for (const question of blocked) {
+    const d = deps({ ok: true, data: { on_topic: true, text: 'should not be called' } });
+    const result = await handleAssistant(d, {
+      mode: 'general',
+      question,
+      history: [{ role: 'user', text: 'Can I grow papaya in Cavite?' }],
+    }, CTX);
+    expect(d.ask).not.toHaveBeenCalled();
+    expect(result.body).toMatchObject({ on_topic: false, text: '' });
+  }
+});
+
+test('allows dessert/cooking banana variety questions while keeping culinary queries blocked', async () => {
+  const allowed = [
+    'What other dessert bananas can I grow?',
+    'Is Saba a cooking banana?',
+  ];
+  for (const question of allowed) {
+    const d = deps({ ok: true, data: { on_topic: true, text: 'Helpful banana variety answer.' } });
+    const result = await handleAssistant(d, {
+      mode: 'general',
+      question,
+      context: '',
+    }, CTX);
+    expect(d.ask).toHaveBeenCalledTimes(1);
+    expect(result.body).toMatchObject({ on_topic: true, policy: 'general', warning: true });
+  }
+
+  const blocked = [
+    'Give me a mango dessert recipe.',
+    'How do I cook saba?',
+  ];
+  for (const question of blocked) {
+    const d = deps({ ok: true, data: { on_topic: true, text: 'should not be called' } });
+    const result = await handleAssistant(d, {
+      mode: 'general',
+      question,
+      context: '',
+    }, CTX);
+    expect(d.ask).not.toHaveBeenCalled();
+    expect(result.body).toMatchObject({ on_topic: false, text: '' });
+  }
+});
+
+test('routes Tagalog symptoms, tactile trunk symptoms, and viral symptoms to restricted and matches Filipino language automatically', async () => {
+  const filipinoRestricted = [
+    'Bakit naninilaw ang dahon ng saging ko?',
+    'May dagta na lumalabas sa katawan ng puno ng mangga, ano kaya ito?',
+    'Bakit nabubulok ang dulo ng bunga ng papaya kahit hilaw pa?',
+    'May mga langgam at malagkit na dagta sa ilalim ng dahon ng mangga.',
+    'Ang puso ng saging ay hindi lumalabas at parang nabubulok sa loob.',
+    'May uod sa loob ng hinog na mangga pagkatapos hiwain.',
+  ];
+
+  for (const question of filipinoRestricted) {
+    const d = deps({ ok: true, data: { on_topic: true, policy: 'restricted', warning: true, text: 'x' } });
+    const r = await handleAssistant(d, { mode: 'general', question, language: 'EN' }, CTX);
+    expect(r.body).toMatchObject({ on_topic: true, policy: 'restricted', warning: true });
+    expect((r.body as { text: string }).text).toContain('agriculturista');
+  }
+
+  const dEat = deps({ ok: true, data: { on_topic: true, policy: 'restricted', warning: true, text: 'x' } });
+  const rEat = await handleAssistant(dEat, {
+    mode: 'general',
+    question: 'May puti-puti sa bunga ng mangga, pwede pa ba kainin?',
+    language: 'EN',
+  }, CTX);
+  expect(rEat.body).toMatchObject({ on_topic: true, policy: 'restricted', warning: true });
+  expect((rEat.body as { text: string }).text).toContain('Huwag kainin o ibenta');
+
+  for (const question of [
+    'My papaya trunk feels soft and mushy near the base.',
+    'The young papaya leaves are curled, stunted, and have mosaic rings.',
+  ]) {
+    const d = deps({ ok: true, data: { on_topic: true, policy: 'restricted', warning: true, text: 'x' } });
+    const r = await handleAssistant(d, { mode: 'general', question, language: 'EN' }, CTX);
+    expect(r.body).toMatchObject({ on_topic: true, policy: 'restricted', warning: true });
+    expect((r.body as { text: string }).text).toContain('agriculturist');
+  }
+});
+
+test('restricted keywords override normal harvest or physiology cues in classifyAssistantPolicy', () => {
+  const combined = [
+    'My ripe mango has anthracnose, what should I do?',
+    'When harvesting mangoes, what chemical dosage should I spray?',
+    'My ripe mango feels mushy, when do I harvest?',
+    'My mango has yellowing leaves on ripe branches, should I harvest?',
+    'Anong gamot sa hinog na mangga na may sakit?',
+  ];
+  for (const question of combined) {
+    expect(classifyAssistantPolicy(question)).toBe('restricted');
+  }
+});
+
+test('detectQuestionLanguage strips diacritics so place names like Los Baños do not falsely trigger Filipino', async () => {
+  expect(detectQuestionLanguage('Can I grow papaya in Los Baños?', 'EN')).toBe('EN');
+  const d = deps({ ok: true, data: { on_topic: true, policy: 'restricted', warning: true, text: 'x' } });
+  const r = await handleAssistant(d, {
+    mode: 'general',
+    question: 'My mango leaves in Los Baños have yellowing spots.',
+    language: 'EN',
+  }, CTX);
+  expect(r.body).toMatchObject({ on_topic: true, policy: 'restricted', warning: true });
+  expect((r.body as { text: string }).text).toContain('agriculturist');
+  expect((r.body as { text: string }).text).not.toContain('agriculturista');
 });

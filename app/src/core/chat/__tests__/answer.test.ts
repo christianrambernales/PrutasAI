@@ -150,3 +150,49 @@ test('every fact stated in a suitability answer appears in the facts list', () =
     expect(factBlob).toContain(n);
   }
 });
+
+test('refuses to pass off saved location suitability as another named location', () => {
+  const baguio = ask('Can I grow bananas in Baguio?');
+  expect(baguio.verdict).toBe('insufficient_data');
+  expect(baguio.text).toContain('Baguio');
+  expect(baguio.text).toContain('Los Baños, Laguna');
+  expect(baguio.text).not.toContain('Potentially suitable');
+});
+
+test('answers Filipino named-location suitability in Filipino even when ctx.language is EN', () => {
+  const bukidnon = ask('Pwede ba ang saging sa Bukidnon?');
+  expect(bukidnon.verdict).toBe('insufficient_data');
+  expect(bukidnon.text).toContain('Bukidnon');
+  expect(bukidnon.text.toLowerCase()).toMatch(/lokasyon|datos/);
+});
+
+test('refuses to pass off saved location weather as another named place in climate_now', () => {
+  const ilocos = ask('How is the weather for mango in Ilocos Norte right now?');
+  expect(ilocos.verdict).toBeNull();
+  expect(ilocos.text).toContain('Ilocos Norte');
+  expect(ilocos.text).not.toContain('31°C');
+});
+
+test('discloses when a requested crop is outside the offline knowledge base', () => {
+  const durian = ask('Can I grow durian in Cavite?');
+  expect(durian.verdict).toBe('insufficient_data');
+  expect(durian.text.toLowerCase()).toContain('durian');
+  expect(durian.text).not.toContain('Which fruit did you mean');
+
+  const calamansi = ask('Pwede bang magtanim ng calamansi sa bakuran?');
+  expect(calamansi.verdict).toBe('insufficient_data');
+  expect(calamansi.text.toLowerCase()).toContain('calamansi');
+  expect(calamansi.text).toMatch(/saging, mangga, at papaya/i);
+});
+
+test('single variety lookup includes a useful horticultural description without adding unverified numbers', () => {
+  const lakatan = ask('Tell me about Lakatan banana.');
+  expect(lakatan.intent).toBe('variety_info');
+  expect(lakatan.text).toContain('Lakatan');
+  expect(lakatan.text.toLowerCase()).toContain('dessert');
+  const numbersInText = lakatan.text.match(/\d[\d,.]*/g) ?? [];
+  const factBlob = lakatan.facts.join(' ');
+  for (const n of numbersInText) {
+    expect(factBlob).toContain(n);
+  }
+});

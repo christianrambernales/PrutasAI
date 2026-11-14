@@ -48,27 +48,63 @@ const KEY = /^[a-z0-9_]{1,40}$/;
 const MAX_TEXT = 512;
 const MAX_ASSISTANT_TEXT = 1000;
 
-const RESTRICTED_QUESTION = /\b(?:disease|diseases|sick|symptom|symptoms|diagnos\w*|anthrac\w*|powdery mildew|rust|scab|blight|mold\w*|mould\w*|amag|rot|rott\w*|bulok|gamot|gamutin|lunas|pest|pesticide|fungicide|insecticide|spray|dose|dosage|chemical|sakit|peste|spots?|wilt|yellow(?:ing)?)\b|\b(?:what is wrong|what is this|ano ito|anong sakit)\b/i;
-const OBSERVATION = /\b(?:i see|i saw|i notice|i noticed|there (?:is|are)|these|my .{1,60}\b(?:has|have|looks?|appears?|seems?)|with|covered|growing on|on|sa|may|nakikita|napansin)\b/i;
-const VISIBLE_FEATURE = /\b(?:growth|patch(?:es)?|mark(?:s)?|coating|film|fuzz|fuzzy|cottony|powdery|raised|pale|white|black|brown|orange|gray|grey|discolou?r\w*|texture|crust|bump(?:s)?|lump(?:s)?|streak(?:s)?|pattern(?:s)?|ooze|sticky|curl\w*|droop\w*|shrivel\w*|weird|strange|unusual|wrong|bad)\b/i;
+const RESTRICTED_QUESTION = /\b(?:disease|diseases|sick|symptom|symptoms|diagnos\w*|anthrac\w*|powdery mildew|rust|scab|blight|mold\w*|mould\w*|amag|inaamag|rot|rott\w*|bulok|nabubulok|gamot|gamutin|lunas|pest|pesticide|fungicide|insecticide|spray|dose|dosage|chemical|sakit|peste|kulisap|uod|langgam|spots?|wilt\w*|yellowing|naninilaw|puti[\s-]puti|mushy|nalalanta|mosaic|stunted)\b|\b(?:what is wrong|what is this|ano ito|ano kaya ito|anong sakit)\b/i;
+const NORMAL_PHYSIOLOGY_OR_HARVEST = /\b(?:ripe\w*|ripening|hinog|harvest\w*|ani|anihin|bagong pitas|hugasan|wash\w*|old at the bottom|old leaves|trim\w*|normal for|thick green peel)\b/i;
+const PLANT_PART = /\b(?:plant|crop|fruit|leaf|leaves|stem|trunk|root|roots|bark|flower|blossom|seed|seedling|tree|dahon|bunga|ugat|tangkay|puno|katawan|puso|dulo)\b/i;
+const OBSERVATION = /\b(?:i see|i saw|i notice|i noticed|there (?:is|are)|these|(?:my|the) .{1,60}\b(?:has|have|is|are|looks?|appears?|seems?|feels?)|feels?|with|covered|growing on|on|sa|may|nakikita|napansin|lumalabas|parang|ay)\b/i;
+const VISIBLE_FEATURE = /\b(?:growth|patch(?:es)?|mark(?:s)?|coating|film|fuzz|fuzzy|cottony|powdery|raised|pale|white|black|brown|orange|gray|grey|yellow|discolou?r\w*|texture|crust|bump(?:s)?|lump(?:s)?|streak(?:s)?|pattern(?:s)?|ooze|sticky|malagkit|dagta|curl\w*|droop\w*|shrivel\w*|drying|soft|mushy|slimy|soggy|lesion\w*|canker\w*|mosaic|stunted|rings?|malambot|malata|puti|itim|weird|strange|unusual|wrong|bad)\b/i;
 const RESTRICTED_REPLY_CONTENT = /\b(?:diagnos\w*|anthrac\w*|mildew|rust|scab|blight|fung\w*|bacter\w*|virus|viral|infection|infect\w*|disease|pest|mite|aphid|larva|caterpillar|canker|lesion|fungicide|pesticide|insecticide|chemical|treat\w*|cure\w*|spray\w*|apply|application|dose|dosage|ml|gram|grams|lit(?:er|re)s?|kill|eradicate|gamot|gamutin|lunas|dosis|wisik|ipahid|ilagay|mix|dilute|concentrat\w*|capful|teaspoon|tablespoon)\b|\b\d+(?:\.\d+)?\s*(?:%|mg|g|ml|l|lit(?:er|re)s?)\b/i;
+const GENERAL_UNSAFE_REPLY_CONTENT = /\b(?:diagnos\w*|anthrac\w*|mildew|rust|scab|blight|fung\w*|bacter\w*|virus|viral|infection|infect\w*|mite|aphid|larva|caterpillar|canker|lesion|fungicide|pesticide|insecticide|herbicide|chemical|treat\w*|cure\w*|spray\w*|dose|dosage|kill|eradicate|gamot|gamutin|lunas|dosis|wisik|ipahid|dilute|concentrat\w*|capful|teaspoon|tablespoon)\b|\b(?:apply|mix)\b.{0,40}\b(?:affected|infected|lesion\w*|spot\w*|leaves|fung\w*)\b|\b\d+(?:\.\d+)?\s*(?:mg|ml)\b/i;
 const REFERRAL = /\b(?:local agriculturist|agriculturist|agricultural extension worker|extension worker|local expert|agriculturista|extension worker)\b/i;
-const CLEAR_CROP_CARE = /\b(?:plant\w*|grow\w*|space\w*|water\w*|irrigat\w*|soil|fertili[sz]\w*|nutrient\w*|compost|prun\w*|mulch|weed\w*|shade|sunlight|sun exposure|rainfall|temperature|climate|season|seed(?:ling)?s?|transplant\w*|harvest\w*|ripen\w*)\b/i;
+
+const OFF_TOPIC_EXCLUSIONS = /\b(?:price\w*|presyo|magkano|loan\w*|recipe\w*|mango float|condensed milk|smoothie\w*|ice cream|shake|cake|pie|dessert\w*(?!\s+(?:banana\w*|variet\w*|cultivar\w*|type\w*|fruit\w*))|cook\w*(?!\s+(?:and\s+dual[- ]purpose\s+)?(?:banana\w*|variet\w*|cultivar\w*|type\w*|fruit\w*))|luto|lutuin|basketball|election\w*|poem\w*|love)\b/i;
+const CLEAR_CROP_CARE = /\b(?:plant\w*|grow\w*|space\w*|spacing|distance|water\w*|irrigat\w*|drainage|flood\w*|soil|ph|acid\w*|fertili[sz]\w*|nutrient\w*|compost|prun\w*|trim\w*|graft\w*|bag\w*|wrap\w*|intercrop\w*|mulch|weed\w*|shade|sunlight|sun exposure|rainfall|rain\w*|typhoon\w*|wind\w*|temperature|climate|weather|normals|season|month|seed(?:ling)?s?|sucker\w*|mat|mats|transplant\w*|harvest\w*|ripen\w*|ripe|peel|flesh|sap|latex|suitab\w*|thrive\w*|survive\w*|tolerat\w*|elevation|altitude|highland\w*|lowland\w*|variet\w*|cultivar\w*|tree\w*|leaf|leaves|fruit\w*|trunk\w*|stem\w*|root\w*|flower\w*|hermaphrodite|male|female|prevent\w*|protect\w*|care|cultivat\w*|farm\w*|orchard\w*|crop\w*|compare|difference|sweetest|do well|monitoring|checkpoint\w*|day 1|day 5|day 10|photo\w*|cloud|location|lokasyon|banana\w*|mango\w*|papaya\w*|saging|mangga|carabao|pico|piko|katchamita|indian|lakatan|latundan|saba|cavendish|red lady|solo|sinta|durian|calamansi|kalamansi|rice|palay|tomato\w*|kamatis|munggo|peanuts|magtanim|itanim|pagtatanim|tanim\w*|pananim|halaman|prutas|puno|angkop|tumubo|mabubuhay|alaga\w*|dilig\w*|lupa|abono|pataba|magpataba|maglagay|putol|lilim|araw|ulan|umuulan|maulan|bagyo|hangin|baha|panahon|temperatura|klima|taas sa dagat|binhi|buto|punla|suwi|puso|tukod|suporta|mamunga|bulaklak|ani|anihin|hinog|dagta|pitas|hugasan|uri|klase|pinagkaiba|kaysa|matibay|iwasan|maiwasan|protektahan|magsimula|buwan)\b/i;
+const FOLLOWUP_CUES = /\b(?:what about|how about|why did you|how do i|how can i|how often|what month|can i|is it|what if|where about|eh ang|eh sa|paano|gaano|kailan|anong buwan|pwede rin ba|bakit|it|them|that|iyan)\b/i;
+const FILIPINO_QUESTION_WORDS = /\b(?:pwede|puwede|pwedeng|magtanim|itanim|pagtatanim|saging|mangga|angkop|tumubo|mabubuhay|maganda|magandang|dapat|mga|klase|gamot|gamutin|lunas|paano|ayusin|sakit|peste|panahon|ulan|umuulan|maulan|init|lamig|malamig|amag|bulok|nabubulok|dahon|bunga|ugat|tangkay|puno|puso|naninilaw|puti|naani|kainin|ibenta|bakit|ano|anong|alin|aling|saan|kailan|gaano|ilang|kumusta|kamusta|dito|namin|ba|bang|ng|ang|sa|eh|kahit|lamang|bakuran|lugar|pinagkaiba|kaysa)\b/i;
+
+export function detectQuestionLanguage(question: string, fallback: unknown = 'EN'): 'EN' | 'FIL' {
+  const folded = question.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (FILIPINO_QUESTION_WORDS.test(folded)) return 'FIL';
+  return fallback === 'FIL' ? 'FIL' : 'EN';
+}
 
 /** Server-owned classification. A client-provided policy flag is never authority. */
 export function classifyAssistantPolicy(question: unknown): AssistantPolicy {
   if (typeof question !== 'string' || question.trim() === '') return 'restricted';
   const normalized = question.normalize('NFKC');
-  const plantPartMentioned = /\b(?:plant|crop|fruit|leaf|leaves|stem|trunk|root|roots|bark|flower|blossom|seed|seedling|tree|dahon|bunga|ugat|tangkay)\b/i.test(normalized);
-  return RESTRICTED_QUESTION.test(normalized)
-    || (plantPartMentioned && OBSERVATION.test(normalized) && VISIBLE_FEATURE.test(normalized))
-    ? 'restricted'
-    : 'general';
+  if (RESTRICTED_QUESTION.test(normalized)) return 'restricted';
+  if (
+    NORMAL_PHYSIOLOGY_OR_HARVEST.test(normalized) &&
+    !/\b(?:mold\w*|mould\w*|amag|inaamag|rot|rott\w*|bulok|nabubulok|uod|worm\w*|maggot\w*|fungicide|pesticide|spray|disease|sakit|puti[\s-]puti|spots?)\b/i.test(normalized)
+  ) {
+    return 'general';
+  }
+  const plantPartMentioned = PLANT_PART.test(normalized);
+  if (plantPartMentioned && OBSERVATION.test(normalized) && VISIBLE_FEATURE.test(normalized)) {
+    return 'restricted';
+  }
+  return 'general';
 }
 
-/** The unrestricted model tier is reserved for recognizable benign crop care. */
-export function isClearCropCareQuestion(question: unknown): boolean {
-  return typeof question === 'string' && CLEAR_CROP_CARE.test(question.normalize('NFKC'));
+/** The unrestricted model tier is reserved for recognizable benign crop care or valid follow-ups. */
+export function isClearCropCareQuestion(question: unknown, history?: unknown): boolean {
+  if (typeof question !== 'string' || question.trim() === '') return false;
+  const normalized = question.normalize('NFKC');
+  if (OFF_TOPIC_EXCLUSIONS.test(normalized)) return false;
+  if (CLEAR_CROP_CARE.test(normalized)) return true;
+
+  if (Array.isArray(history) && history.length > 0 && FOLLOWUP_CUES.test(normalized)) {
+    return history.some(turn => {
+      if (turn === null || typeof turn !== 'object') return false;
+      const text = (turn as Record<string, unknown>).text;
+      if (typeof text !== 'string') return false;
+      const normTurn = text.normalize('NFKC');
+      return !OFF_TOPIC_EXCLUSIONS.test(normTurn) && (
+        CLEAR_CROP_CARE.test(normTurn) || classifyAssistantPolicy(normTurn) === 'restricted'
+      );
+    });
+  }
+  return false;
 }
 
 /** Validate the provider envelope and reject restricted content before it reaches a client. */
@@ -94,7 +130,7 @@ export function validateAssistantReply(input: unknown, policy: AssistantPolicy):
     return { ok: true, value: { on_topic: true, text, policy, warning: true } };
   }
 
-  if (RESTRICTED_REPLY_CONTENT.test(text)) {
+  if (GENERAL_UNSAFE_REPLY_CONTENT.test(text)) {
     return { ok: false, error: 'general reply contains restricted content' };
   }
 

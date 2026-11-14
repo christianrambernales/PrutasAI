@@ -7,6 +7,7 @@ import {
   FrostedCard,
   GreenTopCell,
   StatusBadge,
+  Toggle,
   useT,
 } from '../../ui';
 import { EmailConfirmationScreen } from './EmailConfirmationScreen';
@@ -272,6 +273,21 @@ export function AccountScreen(props: AccountScreenProps) {
             </View>
             <StatusBadge variant="offline" label="Offline" />
           </Pressable>
+
+          {/* AI Assistant Row */}
+          <View style={styles.prefRow}>
+            <View style={styles.prefRowLeft}>
+              <Text style={styles.prefRowTitle}>✨ {t.aiAssistant}</Text>
+              <Text style={styles.prefRowSubtitle} numberOfLines={2}>
+                {props.aiAssistantDetail || (props.aiAssistant ? t.aiAssistantOn : t.aiAssistantOff)}
+              </Text>
+            </View>
+            <Toggle
+              on={Boolean(props.aiAssistant)}
+              onPress={props.onToggleAiAssistant}
+              accessibilityLabel={t.aiAssistant}
+            />
+          </View>
 
           {/* Trash Row */}
           <Pressable
