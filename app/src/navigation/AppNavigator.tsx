@@ -409,7 +409,26 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   if (route?.name === 'capture') {
     return (
       <LanguageProvider language={app.language}>
-        <CameraCapture onClose={back} onCaptured={capture.onCaptured} />
+        <CameraCapture
+          onClose={() => {
+            void capture.discardScan();
+            back();
+          }}
+          onCaptured={capture.onCaptured}
+          scanState={capture.scanState}
+          onSaveScan={async () => {
+            await capture.saveScan();
+            notify(t.scanSavedNotice);
+          }}
+          onDiscardScan={async () => {
+            await capture.discardScan();
+            notify(t.scanDiscardedNotice);
+          }}
+          onSelectManualFruit={capture.selectManualFruit}
+          onRetake={() => {
+            void capture.retake();
+          }}
+        />
       </LanguageProvider>
     );
   }

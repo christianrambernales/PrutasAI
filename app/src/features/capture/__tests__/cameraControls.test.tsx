@@ -1,7 +1,10 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { CaptureScreen, CaptureScreenProps } from '../CaptureScreen';
 import { CameraCapture } from '../CameraCapture';
+import { UnsupportedFruitScreen } from '../UnsupportedFruitScreen';
+import { initialScanMachineState } from '../scanStateMachine';
 import { LanguageProvider, strings } from '../../../ui';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -46,7 +49,7 @@ function defaultProps(overrides?: Partial<CaptureScreenProps>): CaptureScreenPro
 }
 
 describe('CaptureScreen camera controls', () => {
-  it('renders viewfinder with top controls, dashed reticle, and shutter bar', async () => {
+  it('renders viewfinder with top controls, guidance above reticle, and shutter bar', async () => {
     const onClose = jest.fn();
     const onCapture = jest.fn();
     const onPickGallery = jest.fn();
@@ -69,6 +72,11 @@ describe('CaptureScreen camera controls', () => {
     expect(screen.getByText(/On-Device Only|Lokal na Device Lamang/i)).toBeTruthy();
     expect(screen.getByText(/Center the fruit within the frame|Itapat ang prutas/i)).toBeTruthy();
     expect(screen.getByText(/Ensure natural lighting and steady focus on lesions/i)).toBeTruthy();
+    expect(screen.getByTestId('camera-guidance-header')).toBeTruthy();
+    expect(screen.getByTestId('camera-target-frame')).toBeTruthy();
+    // Target frame has no overlaid guidance text inside it (P2-5)
+    expect(screen.getByTestId('camera-target-frame').props.children).toBeUndefined();
+    expect(screen.getByText(strings('EN').cameraDistanceOptimal)).toBeTruthy();
   });
 
   it('triggers onFlipCamera and onPickGallery when provided', async () => {
@@ -95,6 +103,21 @@ describe('CaptureScreen camera controls', () => {
 
     await fireEvent.press(shutter);
     expect(props.onCapture).not.toHaveBeenCalled();
+  });
+
+  it('blocks shutter and shows distance, lighting, and blur feedback pills', async () => {
+    const props = defaultProps({
+      distanceStatus: 'too-close',
+      lightingStatus: 'low-light',
+      blurStatus: 'blurry',
+    });
+    await render(<CaptureScreen {...props} />);
+
+    const shutter = screen.getByRole('button', { name: strings('EN').captureTakePhoto });
+    expect(shutter.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByText(strings('EN').cameraDistanceTooClose)).toBeTruthy();
+    expect(screen.getByText(strings('EN').cameraLightingHint)).toBeTruthy();
+    expect(screen.getByText(strings('EN').cameraBlurWarning)).toBeTruthy();
   });
 
   it('enables the shutter and triggers onCapture when canCapture is true', async () => {
@@ -168,8 +191,12 @@ describe('CaptureScreen camera controls', () => {
     expect(props.onToggleFlash).toHaveBeenCalledTimes(1);
   });
 
-  it('renders localized controls and labels in Filipino', async () => {
-    const props = defaultProps();
+  it('renders localized controls and feedback pills in Filipino', async () => {
+    const props = defaultProps({
+      distanceStatus: 'too-far',
+      lightingStatus: 'harsh',
+      blurStatus: 'blurry',
+    });
     await render(
       <LanguageProvider language="FIL">
         <CaptureScreen {...props} />
@@ -181,7 +208,10 @@ describe('CaptureScreen camera controls', () => {
     expect(screen.getByRole('button', { name: strings('FIL').captureChoosePhoto })).toBeTruthy();
     expect(screen.getByRole('button', { name: strings('FIL').captureFlipCamera })).toBeTruthy();
     expect(screen.getByText(/Itapat ang prutas sa gitna ng frame/i)).toBeTruthy();
-    expect(screen.getByText(/Siguraduhing maliwanag at kitang-kita ang balat o sugat/i)).toBeTruthy();
+    expect(screen.getByText(strings('FIL').captureFocusHint)).toBeTruthy();
+    expect(screen.getByText(strings('FIL').cameraDistanceTooFar)).toBeTruthy();
+    expect(screen.getByText(strings('FIL').cameraLightingHint)).toBeTruthy();
+    expect(screen.getByText(strings('FIL').cameraBlurWarning)).toBeTruthy();
   });
 });
 
@@ -190,7 +220,7 @@ describe('CameraCapture container with device interactions', () => {
     jest.clearAllMocks();
   });
 
-  it('shows permission prompt when camera permission is not granted', async () => {
+  it('shows permission prompt and gallery fallback when camera permission is not granted', async () => {
     mockPermissionState = { granted: false, canAskAgain: true };
     const onClose = jest.fn();
     const onCaptured = jest.fn();
@@ -198,9 +228,46 @@ describe('CameraCapture container with device interactions', () => {
     await render(<CameraCapture onClose={onClose} onCaptured={onCaptured} />);
 
     expect(screen.getByText(strings('EN').captureCameraAccessNeeded)).toBeTruthy();
+    expect(screen.getByText(strings('EN').cameraPermissionDeniedBody)).toBeTruthy();
     const allowBtn = screen.getByRole('button', { name: strings('EN').captureAllowCameraAccess });
     await fireEvent.press(allowBtn);
     expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+
+    expect(screen.getByRole('button', { name: strings('EN').cameraGalleryFallback })).toBeTruthy();
+  });
+
+  it('offers Open settings and gallery fallback when permission cannot be asked again', async () => {
+    mockPermissionState = { granted: false, canAskAgain: false };
+    const openSettingsSpy = jest.spyOn(Linking, 'openSettings').mockResolvedValueOnce(undefined);
+
+    await render(<CameraCapture onClose={jest.fn()} onCaptured={jest.fn()} />);
+
+    const settingsBtn = screen.getByRole('button', { name: strings('EN').openSettings });
+    await fireEvent.press(settingsBtn);
+    expect(openSettingsSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: strings('EN').cameraGalleryFallback })).toBeTruthy();
+    openSettingsSpy.mockRestore();
+  });
+
+  it('shows camera unavailable state with gallery fallback when camera hardware is unavailable', async () => {
+    mockPermissionState = { granted: true, canAskAgain: true };
+    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({ granted: true });
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'file:///fallback.jpg' }],
+    });
+    const onCaptured = jest.fn().mockResolvedValue(undefined);
+
+    await render(<CameraCapture onClose={jest.fn()} onCaptured={onCaptured} cameraAvailable={false} />);
+
+    expect(screen.getByText(strings('EN').cameraUnavailableTitle)).toBeTruthy();
+    expect(screen.getByText(strings('EN').cameraUnavailableBody)).toBeTruthy();
+    const shutter = screen.getByRole('button', { name: strings('EN').captureTakePhoto });
+    expect(shutter.props.accessibilityState).toMatchObject({ disabled: true });
+
+    const fallbackBtn = screen.getByRole('button', { name: strings('EN').cameraGalleryFallback });
+    await fireEvent.press(fallbackBtn);
+    expect(onCaptured).toHaveBeenCalledWith('file:///fallback.jpg');
   });
 
   it('takes picture through camera ref and delivers uri to onCaptured', async () => {
@@ -271,5 +338,90 @@ describe('CameraCapture container with device interactions', () => {
     // onCaptured called second time with the saved attempt URI
     expect(onCaptured).toHaveBeenCalledTimes(2);
     expect(onCaptured).toHaveBeenLastCalledWith('file:///captured-fail.jpg');
+  });
+
+  it('renders staged review with explicit Save, Discard, and Retake controls', async () => {
+    const onSaveScan = jest.fn().mockResolvedValue(undefined);
+    const onDiscardScan = jest.fn().mockResolvedValue(undefined);
+    const onRetake = jest.fn();
+    const scanState = {
+      ...initialScanMachineState(),
+      phase: 'no-model' as const,
+      stagedUri: 'file:///owned/staged.jpg',
+    };
+
+    await render(
+      <CameraCapture
+        onClose={jest.fn()}
+        onCaptured={jest.fn()}
+        scanState={scanState}
+        onSaveScan={onSaveScan}
+        onDiscardScan={onDiscardScan}
+        onRetake={onRetake}
+      />,
+    );
+
+    expect(screen.getByTestId('staged-review-screen')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').saveScan }));
+    expect(onSaveScan).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').discardScan }));
+    expect(onDiscardScan).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders UnsupportedFruitScreen when scanState is unsupported-fruit', async () => {
+    const onRetake = jest.fn();
+    const onSelectManualFruit = jest.fn();
+    const scanState = {
+      ...initialScanMachineState(),
+      phase: 'unsupported-fruit' as const,
+      stagedUri: 'file:///owned/unknown.jpg',
+    };
+
+    await render(
+      <CameraCapture
+        onClose={jest.fn()}
+        onCaptured={jest.fn()}
+        scanState={scanState}
+        onRetake={onRetake}
+        onSelectManualFruit={onSelectManualFruit}
+      />,
+    );
+
+    expect(screen.getByText(strings('EN').unsupportedFruitTitle)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').fruitPapaya }));
+    expect(onSelectManualFruit).toHaveBeenCalledWith('papaya');
+  });
+});
+
+describe('UnsupportedFruitScreen', () => {
+  it('offers Retake and ONLY Banana, Mango, and Papaya (no varieties) in EN and FIL', async () => {
+    const onRetake = jest.fn();
+    const onSelectFruit = jest.fn();
+
+    await render(
+      <LanguageProvider language="FIL">
+        <UnsupportedFruitScreen
+          photoUri="file:///owned/blurry.jpg"
+          onRetake={onRetake}
+          onSelectFruit={onSelectFruit}
+        />
+      </LanguageProvider>,
+    );
+
+    expect(screen.getByText(strings('FIL').unsupportedFruitTitle)).toBeTruthy();
+    expect(screen.getByText(strings('FIL').unsupportedFruitBody)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('FIL').retakePhoto }));
+    expect(onRetake).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('FIL').fruitBanana }));
+    expect(onSelectFruit).toHaveBeenCalledWith('banana');
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('FIL').fruitMango }));
+    expect(onSelectFruit).toHaveBeenCalledWith('mango');
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('FIL').fruitPapaya }));
+    expect(onSelectFruit).toHaveBeenCalledWith('papaya');
   });
 });

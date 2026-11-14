@@ -1,34 +1,91 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CameraType, CameraView, FlashMode, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { AppText, Button, Col, COLORS, Icon, SPACING, useT } from '../../ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  SUPPORTED_CROPS,
+  type SupportedCrop,
+} from '../../core/config/cropMatrix';
+import {
+  AppText,
+  Badge,
+  Button,
+  Card,
+  Col,
+  COLORS,
+  CropIllustration,
+  Header,
+  Icon,
+  RADIUS,
+  Row,
+  SPACING,
+  useT,
+} from '../../ui';
 import { CaptureScreen } from './CaptureScreen';
+import type {
+  BlurStatus,
+  DistanceStatus,
+  LightingStatus,
+  ScanMachineState,
+} from './scanStateMachine';
+import { UnsupportedFruitScreen } from './UnsupportedFruitScreen';
 
 export interface CameraCaptureProps {
   onClose: () => void;
   /** Receives the local file URI of the photo the user took or chose. */
   onCaptured: (uri: string) => void | Promise<void>;
+  /** Optional scan state machine snapshot for staged review / unsupported-fruit flows. */
+  scanState?: ScanMachineState;
+  onSaveScan?: () => void | Promise<void>;
+  onDiscardScan?: () => void | Promise<void>;
+  onSelectManualFruit?: (fruit: SupportedCrop) => void;
+  onRetake?: () => void;
+  /** Distance, lighting, and blur feedback overrides (default to optimal/good/sharp). */
+  distanceStatus?: DistanceStatus;
+  lightingStatus?: LightingStatus;
+  blurStatus?: BlurStatus;
+  /** Set false when live camera hardware is unavailable on the device/browser. */
+  cameraAvailable?: boolean;
 }
 
-/**
- * Owns the camera hardware, permissions, photo capture, and gallery selection.
- * The presentational screen handles chrome and controls.
- */
 type PhotoAttempt = { uri: string } | { error: string } | null;
 
-export function CameraCapture({ onClose, onCaptured }: CameraCaptureProps) {
+/**
+ * Owns the camera hardware, permissions, unavailable-camera fallback, photo capture,
+ * gallery selection, and staged review / explicit save-or-discard actions.
+ */
+export function CameraCapture({
+  onClose,
+  onCaptured,
+  scanState,
+  onSaveScan,
+  onDiscardScan,
+  onSelectManualFruit,
+  onRetake,
+  distanceStatus,
+  lightingStatus,
+  blurStatus,
+  cameraAvailable = true,
+}: CameraCaptureProps) {
   const t = useT();
+  const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('back');
   const [flash, setFlash] = useState<FlashMode>('auto');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [mountFailed, setMountFailed] = useState(false);
   const camera = useRef<CameraView | null>(null);
   const inFlight = useRef(false);
   const retryPhotoUri = useRef<string | null>(null);
 
   const granted = permission?.granted === true;
+  const effectiveCameraAvailable = cameraAvailable && !mountFailed;
+  const resolvedDistance = scanState?.distance ?? distanceStatus ?? 'optimal';
+  const resolvedLighting = scanState?.lighting ?? lightingStatus ?? 'good';
+  const resolvedBlur = scanState?.blur ?? blurStatus ?? 'sharp';
 
   const runPhotoAttempt = useCallback(async (operation: () => Promise<PhotoAttempt>) => {
     if (inFlight.current) return;
@@ -36,6 +93,7 @@ export function CameraCapture({ onClose, onCaptured }: CameraCaptureProps) {
     retryPhotoUri.current = null;
     setBusy(true);
     setError(null);
+    setReviewError(null);
     try {
       const attempt = await operation();
       if (attempt === null) return;
@@ -58,7 +116,7 @@ export function CameraCapture({ onClose, onCaptured }: CameraCaptureProps) {
   }, [onCaptured, t.captureSavingFailed]);
 
   const capture = useCallback(async () => {
-    if (!camera.current || inFlight.current) return;
+    if (!camera.current || inFlight.current || resolvedDistance !== 'optimal') return;
     await runPhotoAttempt(async () => {
       try {
         const photo = await camera.current?.takePictureAsync({ quality: 0.8 });
@@ -67,7 +125,7 @@ export function CameraCapture({ onClose, onCaptured }: CameraCaptureProps) {
         return { error: t.capturePhotoCaptureFailed };
       }
     });
-  }, [runPhotoAttempt, t.captureNoImage, t.capturePhotoCaptureFailed]);
+  }, [resolvedDistance, runPhotoAttempt, t.captureNoImage, t.capturePhotoCaptureFailed]);
 
   const pickImage = useCallback(async () => {
     await runPhotoAttempt(async () => {
@@ -108,6 +166,193 @@ export function CameraCapture({ onClose, onCaptured }: CameraCaptureProps) {
     });
   }, []);
 
+  const handleSave = useCallback(async () => {
+    if (!onSaveScan || busy) return;
+    setBusy(true);
+    setReviewError(null);
+    try {
+      await onSaveScan();
+    } catch {
+      setReviewError(t.captureSavingFailed);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, onSaveScan, t.captureSavingFailed]);
+
+  const handleDiscard = useCallback(async () => {
+    if (!onDiscardScan || busy) return;
+    setBusy(true);
+    setReviewError(null);
+    try {
+      await onDiscardScan();
+    } catch {
+      setReviewError(t.localErrorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, onDiscardScan, t.localErrorGeneric]);
+
+  const handleRetake = useCallback(() => {
+    setReviewError(null);
+    if (onRetake) {
+      onRetake();
+      return;
+    }
+    if (onDiscardScan) {
+      void handleDiscard();
+    }
+  }, [handleDiscard, onDiscardScan, onRetake]);
+
+  const cropLabel = (crop: SupportedCrop): string => {
+    switch (crop) {
+      case 'banana':
+        return t.fruitBanana;
+      case 'mango':
+        return t.fruitMango;
+      case 'papaya':
+        return t.fruitPapaya;
+    }
+  };
+
+  if (scanState?.phase === 'unsupported-fruit') {
+    return (
+      <UnsupportedFruitScreen
+        photoUri={scanState.stagedUri}
+        onRetake={handleRetake}
+        onSelectFruit={(fruit) => onSelectManualFruit?.(fruit)}
+        onDiscard={onDiscardScan ? () => void handleDiscard() : undefined}
+        onBack={handleRetake}
+      />
+    );
+  }
+
+  if (
+    scanState &&
+    (scanState.phase === 'reviewing' || scanState.phase === 'no-model') &&
+    scanState.stagedUri
+  ) {
+    return (
+      <View testID="staged-review-screen" style={[styles.reviewRoot, { paddingTop: insets.top }]}>
+        <Header
+          title={t.titleCapture}
+          onBack={handleRetake}
+          backLabel={t.a11yBack}
+        />
+        <ScrollView
+          contentContainerStyle={[styles.reviewContent, { paddingBottom: insets.bottom + SPACING.lg }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <Card>
+            <Col gap={SPACING.md}>
+              <Image
+                source={{ uri: scanState.stagedUri }}
+                style={styles.stagedImage}
+                resizeMode="cover"
+                accessible
+                accessibilityLabel={t.resultActionReviewPhoto}
+              />
+              <Col gap={SPACING.xs}>
+                <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+                  <AppText variant="heading" accessibilityRole="header" allowFontScaling>
+                    {t.resultNoModelHeadline}
+                  </AppText>
+                  {scanState.selectedFruit ? (
+                    <Badge label={cropLabel(scanState.selectedFruit)} variant="primary" />
+                  ) : null}
+                </Row>
+                <AppText variant="body" color={COLORS.textSecondary} allowFontScaling>
+                  {t.resultNoModelBody}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary} allowFontScaling>
+                  {t.photoStaysHere}
+                </AppText>
+              </Col>
+            </Col>
+          </Card>
+
+          {onSelectManualFruit ? (
+            <Card>
+              <Col gap={SPACING.sm}>
+                <AppText variant="bodySemi" accessibilityRole="header" allowFontScaling>
+                  {t.selectFruitLabel}
+                </AppText>
+                <Row gap={SPACING.sm} wrap>
+                  {SUPPORTED_CROPS.map((crop) => {
+                    const selected = scanState.selectedFruit === crop;
+                    const label = cropLabel(crop);
+                    return (
+                      <Pressable
+                        key={crop}
+                        testID={`review-crop-${crop}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        accessibilityState={{ selected }}
+                        onPress={() => onSelectManualFruit(crop)}
+                        style={[
+                          styles.cropPill,
+                          selected && styles.cropPillSelected,
+                        ]}
+                      >
+                        <CropIllustration crop={crop} size={24} decorative />
+                        <AppText
+                          variant="secondarySemi"
+                          color={selected ? COLORS.surface : COLORS.text}
+                          allowFontScaling
+                        >
+                          {label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </Row>
+              </Col>
+            </Card>
+          ) : null}
+
+          {reviewError ? (
+            <AppText accessibilityRole="alert" variant="bodySemi" color={COLORS.error} allowFontScaling>
+              {reviewError}
+            </AppText>
+          ) : null}
+
+          <Col gap={SPACING.sm}>
+            {onSaveScan ? (
+              <Button
+                label={t.saveScan}
+                variant="primary"
+                icon="check"
+                onPress={() => void handleSave()}
+                disabled={busy}
+                fullWidth
+                testID="save-scan-button"
+              />
+            ) : null}
+            {onDiscardScan ? (
+              <Button
+                label={t.discardScan}
+                variant="outline"
+                icon="trash"
+                onPress={() => void handleDiscard()}
+                disabled={busy}
+                fullWidth
+                testID="discard-scan-button"
+              />
+            ) : null}
+            <Button
+              label={t.retakePhoto}
+              variant="ghost"
+              icon="camera"
+              onPress={handleRetake}
+              disabled={busy}
+              fullWidth
+              testID="retake-scan-button"
+            />
+          </Col>
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <CaptureScreen
       onClose={onClose}
@@ -119,18 +364,30 @@ export function CameraCapture({ onClose, onCaptured }: CameraCaptureProps) {
       activeCamera={facing}
       onToggleFlash={toggleFlash}
       flashMode={flash}
-      canCapture={granted}
+      canCapture={granted && effectiveCameraAvailable}
+      distanceStatus={resolvedDistance}
+      lightingStatus={resolvedLighting}
+      blurStatus={resolvedBlur}
       busy={busy}
       error={error}
       onRetry={retry}
       preview={
-        granted ? (
-          <CameraView ref={camera} facing={facing} flash={flash} style={StyleSheet.absoluteFill} />
+        !effectiveCameraAvailable ? (
+          <UnavailablePrompt onPickGallery={pickImage} />
+        ) : granted ? (
+          <CameraView
+            ref={camera}
+            facing={facing}
+            flash={flash}
+            onMountError={() => setMountFailed(true)}
+            style={StyleSheet.absoluteFill}
+          />
         ) : (
           <PermissionPrompt
             asked={permission != null}
             canAskAgain={permission?.canAskAgain !== false}
             onRequest={requestPermission}
+            onPickGallery={pickImage}
             photoStaysHere={t.photoStaysHere}
           />
         )
@@ -139,15 +396,40 @@ export function CameraCapture({ onClose, onCaptured }: CameraCaptureProps) {
   );
 }
 
+function UnavailablePrompt({ onPickGallery }: { onPickGallery: () => void }) {
+  const t = useT();
+  return (
+    <View style={styles.prompt} testID="camera-unavailable-prompt">
+      <Col gap={SPACING.md} align="center">
+        <Icon name="camera" size={40} color={COLORS.surface} />
+        <AppText variant="heading" color={COLORS.surface} center accessibilityRole="header" allowFontScaling>
+          {t.cameraUnavailableTitle}
+        </AppText>
+        <AppText variant="body" color="#E2E8F0" center allowFontScaling>
+          {t.cameraUnavailableBody}
+        </AppText>
+        <Button
+          label={t.cameraGalleryFallback}
+          variant="accent"
+          icon="image"
+          onPress={onPickGallery}
+        />
+      </Col>
+    </View>
+  );
+}
+
 function PermissionPrompt({
   asked,
   canAskAgain,
   onRequest,
+  onPickGallery,
   photoStaysHere,
 }: {
   asked: boolean;
   canAskAgain: boolean;
   onRequest: () => void;
+  onPickGallery: () => void;
   photoStaysHere: string;
 }) {
   const t = useT();
@@ -155,34 +437,57 @@ function PermissionPrompt({
   if (!asked) {
     return (
       <View style={styles.prompt}>
-        <AppText variant="sm" color={COLORS.surface} center>
-          {t.captureStartingCamera}
-        </AppText>
+        <Col gap={SPACING.md} align="center">
+          <AppText variant="sm" color={COLORS.surface} center allowFontScaling>
+            {t.captureStartingCamera}
+          </AppText>
+          <Button
+            label={t.cameraGalleryFallback}
+            variant="secondary"
+            icon="image"
+            onPress={onPickGallery}
+          />
+        </Col>
       </View>
     );
   }
 
   return (
-    <View style={styles.prompt}>
+    <View style={styles.prompt} testID="camera-permission-denied">
       <Col gap={SPACING.md} align="center">
         <Icon name="camera" size={40} color={COLORS.surface} />
-        <AppText variant="mdSemi" color={COLORS.surface} center>
+        <AppText variant="mdSemi" color={COLORS.surface} center accessibilityRole="header" allowFontScaling>
           {t.captureCameraAccessNeeded}
         </AppText>
-        <AppText variant="xs" color="rgba(255,255,255,0.7)" center>
+        <AppText variant="secondary" color="#E2E8F0" center allowFontScaling>
+          {t.cameraPermissionDeniedBody}
+        </AppText>
+        <AppText variant="xs" color="rgba(255,255,255,0.75)" center allowFontScaling>
           {photoStaysHere}
         </AppText>
-        {canAskAgain ? (
-          <Button label={t.captureAllowCameraAccess} variant="accent" onPress={onRequest} />
-        ) : (
+        <Col gap={SPACING.sm} align="center" style={styles.promptActions}>
+          {canAskAgain ? (
+            <Button
+              label={t.captureAllowCameraAccess}
+              variant="accent"
+              onPress={onRequest}
+            />
+          ) : (
+            <Button
+              label={t.openSettings}
+              variant="accent"
+              onPress={() => {
+                void Linking.openSettings();
+              }}
+            />
+          )}
           <Button
-            label={t.openSettings}
-            variant="accent"
-            onPress={() => {
-              void Linking.openSettings();
-            }}
+            label={t.cameraGalleryFallback}
+            variant="secondary"
+            icon="image"
+            onPress={onPickGallery}
           />
-        )}
+        </Col>
       </Col>
     </View>
   );
@@ -195,5 +500,40 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
     backgroundColor: '#0c140e',
+  },
+  promptActions: {
+    marginTop: SPACING.xs,
+    width: '100%',
+  },
+  reviewRoot: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  reviewContent: {
+    padding: SPACING.md,
+    gap: SPACING.md,
+  },
+  stagedImage: {
+    width: '100%',
+    height: 220,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.darkBg,
+  },
+  cropPill: {
+    minHeight: 48,
+    minWidth: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.button,
+    borderWidth: 1,
+    borderColor: COLORS.leafBorder,
+    backgroundColor: COLORS.surface,
+  },
+  cropPillSelected: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
 });
