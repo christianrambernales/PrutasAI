@@ -15,7 +15,8 @@ export type IconName =
   | 'refresh' | 'trash' | 'download' | 'pin' | 'droplet' | 'mountain' | 'sun'
   | 'leaf' | 'thermometer' | 'trendingDown' | 'wifi' | 'wifiOff' | 'globe'
   | 'shield' | 'package' | 'file' | 'calendar' | 'image' | 'menu' | 'moreHorizontal'
-  | 'monitoring' | 'account' | 'user' | 'logout' | 'mail' | 'lock' | 'flip' | 'flash';
+  | 'monitoring' | 'account' | 'user' | 'logout' | 'mail' | 'lock' | 'flip' | 'flash'
+  | 'eye' | 'eyeOff' | 'records' | 'table' | 'chart' | 'layers';
 
 interface IconProps {
   name: IconName;
@@ -403,6 +404,80 @@ function draw(name: IconName, s: number, c: string): React.ReactElement[] {
         disc('a', c, t * 1.3, { left: s * 0.16, top: mid - t * 0.65 }),
         disc('b', c, t * 1.3, { left: mid - t * 0.65, top: mid - t * 0.65 }),
         disc('c', c, t * 1.3, { left: s * 0.84 - t * 1.3, top: mid - t * 0.65 }),
+      ];
+    case 'eye':
+    case 'eyeOff':
+      return [
+        S({
+          position: 'absolute',
+          left: s * 0.08,
+          top: s * 0.24,
+          width: s * 0.84,
+          height: s * 0.52,
+          borderWidth: t,
+          borderColor: c,
+          borderRadius: s * 0.36,
+        }, 'outer'),
+        ring('pupil', c, s * 0.28, t, { left: s * 0.36, top: s * 0.36 }),
+        ...(name === 'eyeOff'
+          ? [bar('slash', c, s * 0.88, t, { left: s * 0.06, top: mid - t / 2, transform: [{ rotate: '-35deg' }] })]
+          : []),
+      ];
+    case 'records':
+      return [
+        S({
+          position: 'absolute',
+          left: s * 0.16,
+          top: s * 0.12,
+          width: s * 0.68,
+          height: s * 0.78,
+          borderWidth: t,
+          borderColor: c,
+          borderRadius: t * 1.5,
+        }, 'sheet'),
+        bar('r1', c, s * 0.36, t, { left: s * 0.32, top: s * 0.34 }),
+        bar('r2', c, s * 0.36, t, { left: s * 0.32, top: s * 0.52 }),
+        bar('r3', c, s * 0.24, t, { left: s * 0.32, top: s * 0.7 }),
+      ];
+    case 'table':
+      return [
+        S({
+          position: 'absolute',
+          left: s * 0.1,
+          top: s * 0.14,
+          width: s * 0.8,
+          height: s * 0.72,
+          borderWidth: t,
+          borderColor: c,
+          borderRadius: t * 1.4,
+        }, 'grid'),
+        bar('h1', c, s * 0.8, t, { left: s * 0.1, top: s * 0.38 }),
+        bar('h2', c, s * 0.8, t, { left: s * 0.1, top: s * 0.62 }),
+        bar('v1', c, t, s * 0.48, { left: s * 0.44, top: s * 0.38 }),
+      ];
+    case 'chart':
+      return [
+        bar('axisY', c, t, s * 0.74, { left: s * 0.14, top: s * 0.12 }),
+        bar('axisX', c, s * 0.76, t, { left: s * 0.14, top: s * 0.84 }),
+        bar('b1', c, s * 0.14, s * 0.28, { left: s * 0.28, top: s * 0.52 }),
+        bar('b2', c, s * 0.14, s * 0.48, { left: s * 0.48, top: s * 0.32 }),
+        bar('b3', c, s * 0.14, s * 0.38, { left: s * 0.68, top: s * 0.42 }),
+      ];
+    case 'layers':
+      return [
+        S({
+          position: 'absolute',
+          left: s * 0.22,
+          top: s * 0.14,
+          width: s * 0.56,
+          height: s * 0.32,
+          borderWidth: t,
+          borderColor: c,
+          borderRadius: t,
+          transform: [{ rotate: '45deg' }, { scaleY: 0.65 }],
+        }, 'top'),
+        bar('mid', c, s * 0.66, t, { left: s * 0.17, top: s * 0.58 }),
+        bar('bot', c, s * 0.66, t, { left: s * 0.17, top: s * 0.76 }),
       ];
     default:
       return [ring('r', c, s * 0.8, t, { left: s * 0.1, top: s * 0.1 })];

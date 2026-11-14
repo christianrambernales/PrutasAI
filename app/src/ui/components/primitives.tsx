@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import { StyleSheet, Text, TextProps, View, ViewProps, ViewStyle } from 'react-native';
-import { COLORS, FONTS, RADIUS, SHADOWS, SPACING, TEXT, TextVariant } from '../tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TEXT, TextVariant } from '../tokens';
 
 const FontsLoaded = createContext(false);
 export const FontProvider = FontsLoaded.Provider;
@@ -104,12 +104,16 @@ export function SectionHeader({ title, meta, metaColor }: { title: string; meta?
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.cardSurface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: COLORS.leafBorder,
     borderRadius: RADIUS.card,
     padding: SPACING.md,
-    ...SHADOWS.sm,
+    shadowColor: '#0f2316',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
   tile: {
     backgroundColor: COLORS.surfaceAlt,

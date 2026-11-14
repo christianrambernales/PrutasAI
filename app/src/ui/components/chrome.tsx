@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, ViewProps } from 'react-native';
+import { Pressable, ScrollView, StyleProp, StyleSheet, View, ViewProps, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS, RADIUS, SHADOWS, SPACING } from '../tokens';
+import { COLORS, FONTS, RADIUS, SPACING } from '../tokens';
 import { Icon, IconName } from './Icon';
 import { AppText, Col, Row } from './primitives';
 import { useT } from '../i18n/LanguageContext';
@@ -28,6 +28,86 @@ export function ScreenBody({ children }: { children: React.ReactNode }) {
     >
       {children}
     </ScrollView>
+  );
+}
+
+export interface HeaderProps {
+  title: string;
+  subtitle?: string;
+  onBack?: () => void;
+  backLabel?: string;
+  action?: IconName;
+  actionLabel?: string;
+  onAction?: () => void;
+  right?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}
+
+/**
+ * Accessible 56dp top header with optional 48x48dp back button, semantic header
+ * title, and optional single 48x48dp right action.
+ */
+export function Header({
+  title,
+  subtitle,
+  onBack,
+  backLabel,
+  action,
+  actionLabel,
+  onAction,
+  right,
+  style,
+  testID,
+}: HeaderProps) {
+  const t = useT();
+  const [focused, setFocused] = useState<'back' | 'action' | null>(null);
+  return (
+    <Row testID={testID ?? 'header'} gap={SPACING.sm} style={[styles.header, style]}>
+      {onBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={backLabel ?? t.goBack}
+          onPress={onBack}
+          onFocus={() => setFocused('back')}
+          onBlur={() => setFocused(null)}
+          style={({ pressed }) => [
+            styles.chromeAction,
+            pressed && styles.chromeActionPressed,
+            focused === 'back' && styles.headerFocus,
+          ]}
+        >
+          <Icon name="arrowLeft" size={24} color={COLORS.surface} />
+        </Pressable>
+      ) : null}
+      <Col gap={2} style={[styles.headerTitleCol, !onBack && { paddingLeft: SPACING.sm }]}>
+        <AppText variant="heading" color={COLORS.surface} accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="secondary" color={COLORS.primarySurface} numberOfLines={1}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </Col>
+      {right}
+      {!right && action && onAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel ?? t.moreOptions}
+          onPress={onAction}
+          onFocus={() => setFocused('action')}
+          onBlur={() => setFocused(null)}
+          style={({ pressed }) => [
+            styles.chromeAction,
+            pressed && styles.chromeActionPressed,
+            focused === 'action' && styles.headerFocus,
+          ]}
+        >
+          <Icon name={action} size={22} color={COLORS.surface} />
+        </Pressable>
+      ) : null}
+    </Row>
   );
 }
 
@@ -126,7 +206,7 @@ export function BottomNav({
   onSelect,
   onScan,
 }: {
-  tabs: TabItem[];
+  tabs?: TabItem[];
   active: string;
   onSelect: (key: string) => void;
   onScan: () => void;
@@ -134,8 +214,14 @@ export function BottomNav({
   const t = useT();
   const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState<string | null>(null);
-  const left = tabs.slice(0, 2);
-  const right = tabs.slice(2);
+  const resolvedTabs: TabItem[] = tabs ?? [
+    { key: 'home', label: t.tabHome, icon: 'home' },
+    { key: 'records', label: t.tabRecords, icon: 'records' },
+    { key: 'chat', label: t.tabAssistant, icon: 'chat' },
+    { key: 'account', label: t.tabAccount, icon: 'account' },
+  ];
+  const left = resolvedTabs.slice(0, 2);
+  const right = resolvedTabs.slice(2);
 
   const item = (tab: TabItem) => {
     const on = tab.key === active;
@@ -152,11 +238,11 @@ export function BottomNav({
         style={[styles.navItem, focused === tab.key && styles.navFocus]}
       >
         <View style={[styles.navPill, on && styles.navPillOn]}>
-          <Icon name={tab.icon} size={22} color={on ? COLORS.primary : '#64748b'} />
+          <Icon name={tab.icon} size={22} color={on ? COLORS.primary : COLORS.textSecondary} />
         </View>
         <AppText
-          variant={on ? 'xsSemi' : 'xs'}
-          color={on ? COLORS.primary : '#64748b'}
+          variant={on ? 'badge' : 'badge'}
+          color={on ? COLORS.primary : COLORS.textSecondary}
           center
           style={[styles.navLabel, on && styles.navLabelActive]}
         >
@@ -190,8 +276,8 @@ export function BottomNav({
             <Icon name="camera" size={25} color="#ffffff" />
           </LinearGradient>
           <AppText
-            variant="xsSemi"
-            color={active === 'scan' ? '#c2410c' : '#64748b'}
+            variant="badge"
+            color={active === 'scan' ? '#c2410c' : COLORS.textSecondary}
             center
             style={[
               styles.navLabel,
@@ -212,6 +298,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   body: { flex: 1 },
   bodyContent: { paddingBottom: SPACING.lg, backgroundColor: COLORS.background, flexGrow: 1 },
+  header: {
+    minHeight: 56,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+  },
+  headerTitleCol: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
   appBar: {
     backgroundColor: COLORS.primary,
     paddingHorizontal: SPACING.md,
@@ -219,6 +316,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.lg,
   },
   chromeAction: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent', borderRadius: RADIUS.button },
+  chromeActionPressed: { backgroundColor: COLORS.primaryDark },
   headerFocus: { borderColor: COLORS.surface },
   navFocus: { borderColor: COLORS.focus },
   nav: {
@@ -251,10 +349,10 @@ const styles = StyleSheet.create({
   navLabel: {
     alignSelf: 'stretch',
     flexShrink: 1,
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: FONTS.sizes.badge,
+    lineHeight: 15,
     fontWeight: '600',
-    color: '#64748b',
+    color: COLORS.textSecondary,
   },
   navLabelActive: {
     fontWeight: '800',
@@ -263,7 +361,7 @@ const styles = StyleSheet.create({
   centerScanContainer: { minHeight: 48 },
   centerScanLabel: {
     fontWeight: '700',
-    color: '#64748b',
+    color: COLORS.textSecondary,
     marginTop: 3,
   },
   centerScanLabelActive: {
