@@ -1,6 +1,6 @@
 // app/src/ui/__tests__/sharedComponents.test.tsx
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import {
   LanguageProvider,
@@ -183,6 +183,50 @@ describe('Shared accessible components (Deliverable 4)', () => {
     expect(screen.getByTestId('password-input').props.secureTextEntry).toBe(false);
     expect(screen.getByTestId('password-input').props.value).toBe('secret123');
     expect(screen.getByRole('button', { name: 'Hide password' })).toBeTruthy();
+  });
+
+  it('focuses ErrorSummary on error appearance and focusNonce without stealing focus on unrelated re-renders', async () => {
+    const focusSpy = jest.fn();
+    const viewProto = (View as unknown as { prototype?: { focus?: () => void } }).prototype;
+    expect(viewProto).toBeDefined();
+    const prevFocus = viewProto!.focus;
+    viewProto!.focus = focusSpy;
+
+    const renderWith = (errors: Array<{ field: string; message: string }>, focusNonce = 0) => (
+      <LanguageProvider language="EN">
+        <ErrorSummary errors={errors} focusNonce={focusNonce} />
+      </LanguageProvider>
+    );
+
+    try {
+      const { rerender } = await render(
+        renderWith([{ field: 'password', message: 'Password is too short' }], 0),
+      );
+      expect(focusSpy).toHaveBeenCalledTimes(1);
+
+      // Fresh array literal with identical errors must NOT re-focus (e.g. parent typing re-render)
+      await rerender(
+        renderWith([{ field: 'password', message: 'Password is too short' }], 0),
+      );
+      expect(focusSpy).toHaveBeenCalledTimes(1);
+
+      // Explicit submit bump (focusNonce) or changed error message MUST re-focus
+      await rerender(
+        renderWith([{ field: 'password', message: 'Password is too short' }], 1),
+      );
+      expect(focusSpy).toHaveBeenCalledTimes(2);
+
+      await rerender(
+        renderWith([{ field: 'email', message: 'Email is required' }], 1),
+      );
+      expect(focusSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      if (prevFocus === undefined) {
+        delete viewProto!.focus;
+      } else {
+        viewProto!.focus = prevFocus;
+      }
+    }
   });
 
   it('renders Toast, Snackbar with Undo, and modal Dialog for destructive confirmation', async () => {

@@ -160,17 +160,18 @@ export function ErrorSummary({
 }: ErrorSummaryProps) {
   const t = useT();
   const containerRef = useRef<View & { focus?: () => void }>(null);
+  const hasErrors = errors.length > 0;
   const errorSignature = errors
     .map(item => (typeof item === 'string' ? item : `${item.field ?? ''}:${item.message}`))
     .join('|');
 
   useEffect(() => {
-    if (errors.length > 0 && typeof containerRef.current?.focus === 'function') {
+    if (hasErrors && typeof containerRef.current?.focus === 'function') {
       containerRef.current.focus();
     }
-  }, [errors, errorSignature, focusNonce]);
+  }, [hasErrors, errorSignature, focusNonce]);
 
-  if (errors.length === 0) return null;
+  if (!hasErrors) return null;
 
   const normalized = errors.map(item =>
     typeof item === 'string' ? { message: item } : item,
