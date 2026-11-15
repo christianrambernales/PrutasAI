@@ -73,17 +73,6 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   const db = useMemo(() => preparedDb ?? openAppDatabase(), [preparedDb]);
   const photoStore = useMemo(() => new ExpoPhotoStore(), []);
 
-  // Once per day: sweep conversations past the Trash retention period. Any
-  // device may run this — every other device's own sweep or next restore
-  // simply finds the row already gone.
-  useEffect(() => {
-    const last = getSetting(db, SETTING_KEYS.lastPurgeSweep);
-    const today = new Date().toISOString().slice(0, 10);
-    if (last === today) return;
-    void purgeTrash({ db, photoStore }).finally(() => saveSetting(db, SETTING_KEYS.lastPurgeSweep, today));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Bumped after a write; it is the only thing that invalidates the read below.
   const [dataVersion, setDataVersion] = useState(0);
   const bumpData = useCallback(() => setDataVersion(v => v + 1), []);
@@ -201,6 +190,18 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     () => ({ activeAccountId: accountSync.account.userId }),
     [accountSync.account.userId],
   );
+
+  // Once per day per active account scope: sweep expired Trash rows older than 15 days
+  // without touching another local account's trashed items.
+  useEffect(() => {
+    const scopeKey = `${SETTING_KEYS.lastPurgeSweep}:${accountScope.activeAccountId ?? 'local'}`;
+    const last = getSetting(db, scopeKey);
+    const today = new Date().toISOString().slice(0, 10);
+    if (last === today) return;
+    void purgeTrash({ db, photoStore, scope: accountScope }).finally(() =>
+      saveSetting(db, scopeKey, today),
+    );
+  }, [db, photoStore, accountScope]);
   const scanGroups = useMemo(
     () => localizeScanGroups(listScanGroups(db, accountScope), app.language, t),
     [db, dataVersion, accountScope, app.language, t],

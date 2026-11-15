@@ -26,7 +26,6 @@ import {
   Row,
   Screen,
   SPACING,
-  useLanguage,
   useT,
 } from '../../ui';
 import type { ChatMessage, Suitability } from '../viewModels';
@@ -193,16 +192,12 @@ export function ChatScreen(props: ChatScreenProps) {
   const newConversation = onNewConversation ?? onNewChat;
 
   const t = useT();
-  const language = useLanguage();
-  const isFil = language === 'FIL';
   const scrollRef = useRef<ScrollView>(null);
   const [composerFocused, setComposerFocused] = useState(false);
   const [focusedChip, setFocusedChip] = useState<string | null>(null);
 
   const canSend = !pending && draft.trim().length > 0;
-  const greetingText = isFil
-    ? 'Magandang araw! Ako ang iyong offline agro-assistant para sa Mangga, Saging, at Papaya. Paano kita matutulungan sa iyong pananim?'
-    : 'Good day! I am your offline agro-decision support assistant for Mango, Banana, and Papaya. How can I help your crops today?';
+  const greetingText = curatedWording ? t.chatGreetingOffline : t.chatGreetingOnline;
 
   return (
     <Screen testID="chat-screen" style={style}>
@@ -216,7 +211,6 @@ export function ChatScreen(props: ChatScreenProps) {
                   icon="menu"
                   accessibilityLabel={t.chatConversations}
                   onPress={openConversations}
-                  size={48}
                 />
               ) : null}
               {newConversation ? (

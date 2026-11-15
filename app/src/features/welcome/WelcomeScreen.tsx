@@ -84,12 +84,8 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
     }
   };
 
-  const offlineLabel = isFil
-    ? 'Magpatuloy nang Ganap na Offline (Rekomendado)'
-    : 'Continue Fully Offline (Recommended)';
-  const accountLabel = isFil
-    ? 'Gumawa ng Account (Opsyonal na Cloud Sync)'
-    : 'Create Account (Optional Sync)';
+  const offlineLabel = t.welcomePathOfflineTitle;
+  const accountLabel = t.welcomePathAccountTitle;
 
   return (
     <Screen testID="welcome-screen">
@@ -119,7 +115,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
               <Col style={styles.flexText} gap={2}>
                 <AppText variant="bodySemi">{t.welcomeSelectLanguage}</AppText>
                 <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {isFil ? 'Filipino' : 'English'}
+                  {t.welcomeLanguageHint}
                 </AppText>
               </Col>
 
@@ -196,9 +192,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                   {offlineLabel}
                 </AppText>
                 <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {isFil
-                    ? 'Walang account o internet na kailangan. Lahat ng litrato at tala ay mananatili lamang sa telepono.'
-                    : 'No registration needed. Photographs and records remain completely on-device.'}
+                  {t.welcomePathOfflineDetail}
                 </AppText>
               </Col>
             </Row>
@@ -226,9 +220,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
               <Col style={styles.flexText} gap={4}>
                 <AppText variant="bodySemi">{accountLabel}</AppText>
                 <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {isFil
-                    ? 'I-sync ang mga tala ng pagsubaybay sa pagitan ng mga telepono gamit ang iyong email.'
-                    : 'Sync monitoring checkpoints across devices using your email.'}
+                  {t.welcomePathAccountDetail}
                 </AppText>
               </Col>
             </Row>

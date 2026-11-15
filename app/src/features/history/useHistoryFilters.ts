@@ -13,10 +13,20 @@ const DISEASED = ['mild', 'early', 'moderate', 'severe'];
 export const FILTER_KEYS = ['All', 'Banana', 'Mango', 'Papaya', 'Diseased'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
+const CROP_TITLE_ALIASES: Record<string, readonly string[]> = {
+  banana: ['banana', 'saging'],
+  mango: ['mango', 'mangga'],
+  papaya: ['papaya'],
+};
+
 export function matchesFilter(scan: ScanSummary, key: string): boolean {
-  if (key === 'All') return true;
-  if (key === 'Diseased') return DISEASED.includes(scan.status);
-  return scan.title.toLowerCase().startsWith(key.toLowerCase());
+  const normalized = key.toLowerCase();
+  if (normalized === 'all') return true;
+  if (normalized === 'diseased') return DISEASED.includes(scan.status);
+  if (scan.fruitKey) return scan.fruitKey.toLowerCase() === normalized;
+  const prefixes = CROP_TITLE_ALIASES[normalized] ?? [normalized];
+  const lowerTitle = scan.title.toLowerCase();
+  return prefixes.some(prefix => lowerTitle.startsWith(prefix));
 }
 
 export function matchesQuery(scan: ScanSummary, query: string): boolean {

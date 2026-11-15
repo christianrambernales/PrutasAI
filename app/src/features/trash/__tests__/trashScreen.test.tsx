@@ -105,6 +105,7 @@ test('delete forever opens an in-app confirmation Dialog before permanent purge'
   press(tree, `${t.deleteForever} Mango`);
   expect(onDeleteScanForever).not.toHaveBeenCalled();
   expect(textOf(tree.root)).toContain(t.deleteForever);
+  expect(textOf(tree.root)).toContain(`Mango: ${t.trashDeleteConfirmBody}`);
 
   await pressAsync(tree, t.deleteForever);
   expect(onDeleteScanForever).toHaveBeenCalledWith(['scan-trash-1']);

@@ -37,6 +37,9 @@ function run(historyFilter: string, historyQuery: string | null) {
 test('a filter key selects scans regardless of the translated label', () => {
   expect(matchesFilter(scan({ title: 'Mango · Carabao' }), 'Mango')).toBe(true);
   expect(matchesFilter(scan({ title: 'Banana · Lakatan' }), 'Mango')).toBe(false);
+  expect(matchesFilter(scan({ fruitKey: 'mango', title: 'Mangga' }), 'Mango')).toBe(true);
+  expect(matchesFilter(scan({ fruitKey: 'banana', title: 'Saging' }), 'Banana')).toBe(true);
+  expect(matchesFilter(scan({ fruitKey: 'papaya', title: 'Papaya' }), 'Mango')).toBe(false);
   expect(matchesFilter(scan({ status: 'severe' }), 'Diseased')).toBe(true);
   expect(matchesFilter(scan({ status: 'mild' }), 'Diseased')).toBe(true);
   expect(matchesFilter(scan({ status: 'early' }), 'Diseased')).toBe(true);

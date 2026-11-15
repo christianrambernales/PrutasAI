@@ -286,8 +286,8 @@ export function TrashScreen({
         title={t.deleteForever}
         body={
           pendingDelete
-            ? `${pendingDelete.title}: ${t.trashRetentionNotice}`
-            : t.trashRetentionNotice
+            ? `${pendingDelete.title}: ${t.trashDeleteConfirmBody}`
+            : t.trashDeleteConfirmBody
         }
         confirmLabel={t.deleteForever}
         cancelLabel={t.cancel}

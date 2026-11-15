@@ -28,20 +28,13 @@ export interface ForgotPasswordScreenProps {
 export function ForgotPasswordScreen(props: ForgotPasswordScreenProps) {
   const t = useT();
   const [email, setEmail] = useState('');
-  const isFil = t.logInTitle === 'Mag-log in';
 
   const handleSubmit = () => {
     if (props.busy) return;
     props.onSubmit(email.trim());
   };
 
-  const submitLabel = props.busy
-    ? isFil
-      ? 'Ipinapadala ang recovery link…'
-      : 'Sending reset link…'
-    : isFil
-      ? 'Ipadala ang Recovery Link'
-      : 'Send Reset Link';
+  const submitLabel = props.busy ? t.sendingResetLink : t.sendResetLink;
 
   return (
     <Screen testID="forgot-password-screen">
@@ -60,7 +53,7 @@ export function ForgotPasswordScreen(props: ForgotPasswordScreenProps) {
           <Card>
             <Col gap={SPACING.md}>
               <FormField
-                label={isFil ? 'Rehistradong Email' : 'Registered Email'}
+                label={t.registeredEmailLabel}
                 value={email}
                 onChangeText={setEmail}
                 placeholder="magsasaka@halimbawa.ph"
@@ -70,11 +63,7 @@ export function ForgotPasswordScreen(props: ForgotPasswordScreenProps) {
                 returnKeyType="done"
                 onSubmitEditing={handleSubmit}
                 editable={!props.busy}
-                helperText={
-                  isFil
-                    ? 'Kung may umiiral na account sa email na ito, makakatanggap ka ng recovery link.'
-                    : 'If an account exists for this address, you will receive recovery instructions.'
-                }
+                helperText={t.recoveryInstructionsHint}
               />
 
               {props.message ? (

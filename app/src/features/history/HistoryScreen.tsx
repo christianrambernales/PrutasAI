@@ -219,7 +219,6 @@ export function HistoryScreen(props: HistoryScreenProps) {
             icon="close"
             accessibilityLabel={t.a11yClose}
             onPress={() => props.onChangeQuery('')}
-            size={48}
             color={COLORS.textSecondary}
           />
         ) : null}
@@ -369,7 +368,6 @@ export function HistoryScreen(props: HistoryScreenProps) {
                             icon="trash"
                             accessibilityLabel={`${t.delete} ${title}`}
                             onPress={() => setPendingDeleteScan(scan)}
-                            size={48}
                             color={COLORS.error}
                           />
                         ) : null}

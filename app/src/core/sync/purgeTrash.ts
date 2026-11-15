@@ -31,6 +31,8 @@ export interface PurgeTrashOptions {
   photoStore?: PhotoStore;
   /** Deletes the remote row for a permanently-purged scan, if it was ever synced. */
   deleteRemoteScan?: (uuid: string) => Promise<void>;
+  /** Limits the retention sweep to the active account (or local unowned scope). */
+  scope?: LocalAccountScope;
 }
 
 /**
@@ -105,7 +107,7 @@ export async function deleteScanEverywhere(
     return false;
   }
   try {
-    await purgeScanTrash(uuid, { db, photoStore });
+    await purgeScanTrash(uuid, { db, photoStore, scope });
     return true;
   } catch {
     return false;
@@ -119,18 +121,19 @@ export async function purgeTrash(options: PurgeTrashOptions): Promise<{ purged: 
     deleteRemote = deleteConversationRemote,
     photoStore = new ExpoPhotoStore(),
     deleteRemoteScan = deleteScanRemote,
+    scope,
   } = options;
   const cutoff = new Date(now().getTime() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-  const dueConversations = conversationsPastRetention(db, cutoff);
-  const dueScans = scansPastRetention(db, cutoff);
+  const dueConversations = conversationsPastRetention(db, cutoff, scope);
+  const dueScans = scansPastRetention(db, cutoff, scope);
   let purged = 0;
 
   for (const uuid of dueConversations) {
-    if (await deleteConversationEverywhere(db, uuid, deleteRemote)) purged += 1;
+    if (await deleteConversationEverywhere(db, uuid, deleteRemote, scope)) purged += 1;
   }
   for (const uuid of dueScans) {
-    if (await deleteScanEverywhere(db, uuid, { photoStore, deleteRemote: deleteRemoteScan })) {
+    if (await deleteScanEverywhere(db, uuid, { photoStore, deleteRemote: deleteRemoteScan, scope })) {
       purged += 1;
     }
   }

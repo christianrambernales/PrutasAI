@@ -36,7 +36,6 @@ export function SignUpScreen(props: SignUpScreenProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
-  const isFil = t.logInTitle === 'Mag-log in';
 
   if (props.confirmationPendingEmail) {
     return (
@@ -108,7 +107,7 @@ export function SignUpScreen(props: SignUpScreenProps) {
                 accessibilityLabel="Email"
                 returnKeyType="next"
                 editable={!props.busy}
-                helperText={isFil ? 'Magpapadala ng confirmation link' : 'We will send a confirmation link'}
+                helperText={t.sendConfirmationLinkHint}
                 testID="signup-email-input"
               />
 
@@ -123,12 +122,12 @@ export function SignUpScreen(props: SignUpScreenProps) {
                 accessibilityLabel="Password"
                 returnKeyType="next"
                 editable={!props.busy}
-                helperText={isFil ? 'Hindi bababa sa 8 karakter' : 'At least 8 characters'}
+                helperText={t.passwordLengthHint}
                 testID="signup-password-input"
               />
 
               <FormField
-                label={isFil ? 'Ulitin ang Password' : 'Confirm Password'}
+                label={t.confirmPasswordLabel}
                 value={confirmPassword}
                 onChangeText={text => {
                   setConfirmPassword(text);

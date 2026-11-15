@@ -291,3 +291,38 @@ test('activeNavKey maps active routes to BottomNav keys', () => {
   expect(activeNavKey('account', { name: 'locationPicker' })).toBe('home');
   expect(activeNavKey('account', { name: 'varietyInfo', fruitKey: 'mango' })).toBe('home');
 });
+
+test('varietyInfo route renders distinct Banana and Papaya crop profiles in EN and FIL without Mango override', () => {
+  const { LanguageProvider } = require('../../ui');
+
+  for (const lang of ['EN', 'FIL'] as const) {
+    let bananaTree!: ReactTestRenderer;
+    act(() => {
+      bananaTree = renderer.create(
+        <LanguageProvider language={lang}>
+          <RouteBody route={{ name: 'varietyInfo', fruitKey: 'banana' }} shell={makeShell()} />
+        </LanguageProvider>,
+      );
+    });
+    const bananaText = textOf(bananaTree.root);
+    expect(bananaText).toContain('26–30 °C');
+    expect(bananaText).toContain('1,800–2,500 mm');
+    expect(bananaText).toContain('5.5–7.0');
+    expect(bananaText).toContain('pH');
+    expect(bananaText).not.toContain('1,000–2,000 mm');
+
+    let papayaTree!: ReactTestRenderer;
+    act(() => {
+      papayaTree = renderer.create(
+        <LanguageProvider language={lang}>
+          <RouteBody route={{ name: 'varietyInfo', fruitKey: 'papaya' }} shell={makeShell()} />
+        </LanguageProvider>,
+      );
+    });
+    const papayaText = textOf(papayaTree.root);
+    expect(papayaText).toContain('1,200–1,800 mm');
+    expect(papayaText).toContain('6.0–6.8');
+    expect(papayaText).toContain('pH');
+    expect(papayaText).not.toContain('1,000–2,000 mm');
+  }
+});

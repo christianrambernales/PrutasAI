@@ -58,12 +58,15 @@ describe('Redesign Assistant and Chat flows', () => {
       expect(screen.getByText(t.chatDecisionSupportBanner)).toBeTruthy();
 
       // Prototype v2 initial bot greeting bubble replaces legacy welcome card & starters
-      const expectedGreeting =
-        language === 'FIL'
-          ? 'Magandang araw! Ako ang iyong offline agro-assistant para sa Mangga, Saging, at Papaya. Paano kita matutulungan sa iyong pananim?'
-          : 'Good day! I am your offline agro-decision support assistant for Mango, Banana, and Papaya. How can I help your crops today?';
       expect(screen.getByText(`🌾 ${t.assistantBotName}`)).toBeTruthy();
-      expect(screen.getByText(expectedGreeting)).toBeTruthy();
+      expect(screen.getByText(t.chatGreetingOffline)).toBeTruthy();
+
+      await render(
+        <LanguageProvider language={language}>
+          <ChatScreen {...defaultProps({ curatedWording: false, messages: [], draft: '' })} />
+        </LanguageProvider>,
+      );
+      expect(screen.getByText(t.chatGreetingOnline)).toBeTruthy();
 
       // Legacy welcome card, curatedBanner, and starter questions are removed
       expect(screen.queryByText(t.welcomeAssistantTitle)).toBeNull();

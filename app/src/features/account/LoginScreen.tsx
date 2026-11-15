@@ -31,24 +31,15 @@ export function LoginScreen(props: LoginScreenProps) {
   const t = useT();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const isFil = t.logInTitle === 'Mag-log in';
 
   const handleSubmit = () => {
     if (props.busy) return;
     props.onSignIn(email.trim(), password);
   };
 
-  const submitLabel = props.busy
-    ? t.signingIn
-    : t.logInTitle;
-
-  const createAccountLabel = isFil
-    ? 'Wala pang account? Gumawa rito'
-    : 'Don’t have an account? Create one';
-
-  const continueOfflineLabel = isFil
-    ? 'Magpatuloy nang Offline (Walang Account)'
-    : 'Continue Offline (No Account)';
+  const submitLabel = props.busy ? t.signingIn : t.logInTitle;
+  const createAccountLabel = t.noAccountCreateOne;
+  const continueOfflineLabel = t.continueOfflineNoAccount;
 
   return (
     <Screen testID="login-screen">
@@ -83,7 +74,7 @@ export function LoginScreen(props: LoginScreenProps) {
                 accessibilityLabel={t.emailLabel}
                 returnKeyType="next"
                 editable={!props.busy}
-                helperText={isFil ? 'Ginamit noong pagpaparehistro' : 'Used during registration'}
+                helperText={t.usedDuringRegistration}
                 testID="login-email-input"
               />
 

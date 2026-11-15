@@ -46,7 +46,11 @@ export function ModelStatusView({
   const t = propT ?? (language ? strings(language) : hookT);
 
   const stage1Ready = models.some(m => m.id === 'fruit_detector' && m.state === 'ready');
-  const stage2Ready = models.some(m => m.id.startsWith('variety_') && m.state === 'ready');
+  const stage2Ready = models.some(
+    m =>
+      (m.id === 'crop_detector' || m.id.startsWith('crop_') || m.id.startsWith('variety_')) &&
+      m.state === 'ready',
+  );
   const stage3Ready = models.some(m => m.id === 'disease_detector' && m.state === 'ready');
   const anyReady = stage1Ready || stage2Ready || stage3Ready;
 

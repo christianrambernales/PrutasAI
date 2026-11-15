@@ -13,7 +13,9 @@ import {
   Row,
   Screen,
   SPACING,
+  strings,
   Toggle,
+  useLanguage,
   useT,
 } from '../../ui';
 import { EmailConfirmationScreen } from './EmailConfirmationScreen';
@@ -88,7 +90,8 @@ export interface AccountScreenProps {
 }
 
 export function AccountScreen(props: AccountScreenProps) {
-  const t = useT();
+  const hookT = useT();
+  const hookLanguage = useLanguage();
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   if (props.confirmationPendingEmail) {
@@ -108,11 +111,8 @@ export function AccountScreen(props: AccountScreenProps) {
   const effectiveEmail = props.userEmail !== undefined ? props.userEmail : props.email;
   const isUserLoggedIn =
     props.isLoggedIn !== undefined ? props.isLoggedIn : Boolean(effectiveEmail);
-  const effectiveLanguage =
-    props.currentLanguage ??
-    props.language ??
-    (t.logInTitle === 'Mag-log in' ? 'FIL' : 'EN');
-  const isFil = effectiveLanguage === 'FIL';
+  const effectiveLanguage = props.currentLanguage ?? props.language ?? hookLanguage;
+  const t = props.currentLanguage || props.language ? strings(effectiveLanguage) : hookT;
   const effectiveLocation = props.currentLocation ?? props.savedLocationLabel;
 
   const handleLogin =
@@ -152,20 +152,10 @@ export function AccountScreen(props: AccountScreenProps) {
                 </View>
                 <Col style={styles.flexText} gap={2}>
                   <AppText variant="bodySemi" numberOfLines={1}>
-                    {isUserLoggedIn
-                      ? effectiveEmail
-                      : isFil
-                        ? 'Bisitang Magsasaka'
-                        : 'Guest Farmer'}
+                    {isUserLoggedIn ? effectiveEmail : t.guestFarmer}
                   </AppText>
                   <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {isUserLoggedIn
-                      ? isFil
-                        ? 'Naka-log in para sa opsyonal na sync'
-                        : 'Signed in for optional sync'
-                      : isFil
-                        ? 'Gumagamit nang offline sa device na ito'
-                        : 'Operating offline on this device'}
+                    {isUserLoggedIn ? t.signedInOptionalSync : t.operatingOfflineDetail}
                   </AppText>
                 </Col>
               </Row>
@@ -213,19 +203,18 @@ export function AccountScreen(props: AccountScreenProps) {
             <Card>
               <Col gap={SPACING.sm}>
                 <AppText variant="bodySemi">
-                  {isFil
-                    ? 'Mga tala na na-save bago mag-sign in'
-                    : 'Local records saved before sign-in'}
+                  {t.localRecordsBeforeSignInTitle}
                 </AppText>
                 <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {isFil
-                    ? `May ${props.unownedClaimPending.scans} pagsusuri at ${props.unownedClaimPending.conversations} usapan sa device na ito.`
-                    : `There are ${props.unownedClaimPending.scans} scans and ${props.unownedClaimPending.conversations} chats on this device.`}
+                  {t.localRecordsBeforeSignInDetail(
+                    props.unownedClaimPending.scans,
+                    props.unownedClaimPending.conversations,
+                  )}
                 </AppText>
                 <Row gap={SPACING.sm} wrap>
                   {props.onClaimUnowned ? (
                     <Button
-                      label={isFil ? 'Iugnay sa Account' : 'Link to Account'}
+                      label={t.linkToAccount}
                       variant="primary"
                       onPress={props.onClaimUnowned}
                       style={styles.flexBtn}
@@ -233,7 +222,7 @@ export function AccountScreen(props: AccountScreenProps) {
                   ) : null}
                   {props.onDeclineUnowned ? (
                     <Button
-                      label={isFil ? 'Iwan sa Device' : 'Keep Local Only'}
+                      label={t.keepLocalOnlyButton}
                       variant="secondary"
                       onPress={props.onDeclineUnowned}
                       style={styles.flexBtn}
@@ -250,7 +239,7 @@ export function AccountScreen(props: AccountScreenProps) {
               <Row gap={SPACING.xs} align="center">
                 <Icon name="cloud" size={20} color={COLORS.info} />
                 <AppText variant="heading" accessibilityRole="header">
-                  {isFil ? 'Opsyonal na Cloud Sync' : 'Cloud Synchronization (Optional)'}
+                  {t.cloudSyncOptionalTitle}
                 </AppText>
               </Row>
 

@@ -293,8 +293,10 @@ test('opening two different scans shows two different results', () => {
   const second = screenText(tree);
 
   expect(second).not.toBe(first);
-  expect(first).toContain('Banana · Lakatan');
-  expect(second).toContain('Mango · Carabao');
+  expect(first).toContain('Banana');
+  expect(first).not.toContain('Lakatan');
+  expect(second).toContain('Mango');
+  expect(second).not.toContain('Carabao');
 });
 
 test('opening a stored scan reports what was stored and nothing more', () => {
@@ -308,7 +310,8 @@ test('opening a stored scan reports what was stored and nothing more', () => {
   // The same honest state a fresh capture shows: the row carries a photo and a
   // time, and no model has ever run over it.
   expect(content).toContain('Photo saved. Automated detection unavailable.');
-  expect(content).toContain('Banana · Lakatan');
+  expect(content).toContain('Banana');
+  expect(content).not.toContain('Lakatan');
   // A stored confidence is not a diagnosis and must never be shown as one.
   expect(content).not.toContain('Anthracnose');
   expect(content).not.toContain('0.96');

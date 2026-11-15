@@ -29,20 +29,11 @@ export interface EmailConfirmationScreenProps {
 
 export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
   const t = useT();
-  const isFil = t.logInTitle === 'Mag-log in';
 
-  const title = isFil ? 'Tingnan ang Iyong Email' : 'Check your email';
-  const resendLabel = props.busy
-    ? isFil
-      ? 'Muling ipinapadala…'
-      : 'Resending…'
-    : isFil
-      ? 'Muling Ipadala ang Link'
-      : 'Resend Email';
-  const backSignInLabel = isFil ? 'Bumalik sa Log In' : 'Back to Log In';
-  const offlineLabel = isFil
-    ? 'Magpatuloy sa Paggamit nang Offline'
-    : 'Continue Using Offline';
+  const title = t.checkYourEmail;
+  const resendLabel = props.busy ? t.resendingConfirmation : t.resendEmail;
+  const backSignInLabel = t.backToLogIn;
+  const offlineLabel = t.continueUsingOffline;
 
   return (
     <Screen testID="email-confirmation-screen">
@@ -65,15 +56,13 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
               </View>
 
               <AppText variant="body" color={COLORS.textSecondary} style={styles.centered}>
-                {isFil ? 'Nagpadala kami ng email sa:' : 'We sent a confirmation link to:'}
+                {t.sentConfirmationLinkTo}
               </AppText>
 
               <Badge variant="info" icon="mail" label={props.email} />
 
               <AppText variant="secondary" color={COLORS.textSecondary} style={styles.centered}>
-                {isFil
-                  ? 'I-click ang link sa loob ng mensahe upang mapagana ang cloud sync. Maaari mo pa ring gamitin ang app nang offline.'
-                  : 'Click the verification link to activate optional cloud sync. You can continue using offline features anytime.'}
+                {t.clickVerificationLinkHint}
               </AppText>
             </Col>
           </Card>

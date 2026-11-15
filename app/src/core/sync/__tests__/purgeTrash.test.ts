@@ -168,3 +168,53 @@ test('the retention sweep also hard-deletes trashed scans older than 15 days and
   expect(deletedFiles).toEqual(['file:///app/photos/old.jpg']);
   expect(listTrashedScans(db).map(s => s.id)).toEqual(['new-scan']);
 });
+
+test('scoped purgeTrash only sweeps active account rows and leaves other account trashed rows untouched', async () => {
+  const db = freshDb();
+  insertConversation(db, {
+    uuid: 'conv-a', title: 'Chat A', deviceId: 'dev-1',
+    createdAt: CREATED, updatedAt: CREATED, accountId: 'acct-a',
+  });
+  insertConversation(db, {
+    uuid: 'conv-b', title: 'Chat B', deviceId: 'dev-1',
+    createdAt: CREATED, updatedAt: CREATED, accountId: 'acct-b',
+  });
+  softDeleteConversation(db, 'conv-a', '2026-08-01T00:00:00.000Z', { activeAccountId: 'acct-a' });
+  softDeleteConversation(db, 'conv-b', '2026-08-01T00:00:00.000Z', { activeAccountId: 'acct-b' });
+
+  insertScan(db, sampleScan({
+    uuid: 'scan-a', imageUri: 'file:///app/photos/a.jpg', isOwnedPhoto: true, accountId: 'acct-a',
+  }));
+  insertScan(db, sampleScan({
+    uuid: 'scan-b', imageUri: 'file:///app/photos/b.jpg', isOwnedPhoto: true, accountId: 'acct-b',
+  }));
+  softDeleteScan(db, 'scan-a', '2026-08-01T00:00:00.000Z', { activeAccountId: 'acct-a' });
+  softDeleteScan(db, 'scan-b', '2026-08-01T00:00:00.000Z', { activeAccountId: 'acct-b' });
+
+  const deletedConversations: string[] = [];
+  const deletedScans: string[] = [];
+  const deletedFiles: string[] = [];
+
+  const result = await purgeTrash({
+    db,
+    scope: { activeAccountId: 'acct-a' },
+    now: () => new Date('2026-08-30T00:00:00.000Z'),
+    deleteRemote: async uuid => { deletedConversations.push(uuid); },
+    deleteRemoteScan: async uuid => { deletedScans.push(uuid); },
+    photoStore: {
+      copyToOwned: async () => '',
+      deleteOwned: async uri => { deletedFiles.push(uri); },
+      cleanupOrphans: async () => 0,
+    },
+  });
+
+  expect(result.purged).toBe(2);
+  expect(deletedConversations).toEqual(['conv-a']);
+  expect(deletedScans).toEqual(['scan-a']);
+  expect(deletedFiles).toEqual(['file:///app/photos/a.jpg']);
+
+  expect(listTrashedConversations(db, { activeAccountId: 'acct-a' })).toHaveLength(0);
+  expect(listTrashedScans(db, { activeAccountId: 'acct-a' })).toHaveLength(0);
+  expect(listTrashedConversations(db, { activeAccountId: 'acct-b' }).map(c => c.uuid)).toEqual(['conv-b']);
+  expect(listTrashedScans(db, { activeAccountId: 'acct-b' }).map(s => s.id)).toEqual(['scan-b']);
+});

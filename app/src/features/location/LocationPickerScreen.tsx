@@ -25,7 +25,6 @@ import {
   Row,
   Screen,
   SPACING,
-  useLanguage,
   useT,
 } from '../../ui';
 import { useDeviceLocation } from './useDeviceLocation';
@@ -175,7 +174,6 @@ export function LocationPickerScreen({
   style,
 }: LocationPickerScreenProps) {
   const t = useT();
-  const isFil = useLanguage() === 'FIL';
   const device = useDeviceLocation();
   const [query, setQuery] = useState('');
   const [remoteResults, setRemoteResults] = useState<Place[]>([]);
@@ -317,7 +315,7 @@ export function LocationPickerScreen({
 
               {combinedResults.length === 0 ? (
                 <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {isFil ? 'Walang katugmang lugar na nahanap.' : 'No matching locations found.'}
+                  {t.locationNoMatches}
                 </AppText>
               ) : (
                 <Col gap={SPACING.xs} accessibilityRole="list">

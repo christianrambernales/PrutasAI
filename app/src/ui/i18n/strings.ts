@@ -250,7 +250,7 @@ const EN = {
   noModelsDeclared: 'No models declared',
   noModelsDeclaredDetail: 'No model files are declared. Scan analysis stays unavailable; browsing, climate guidance, and the assistant remain available.',
   howToImportModels: 'How to import models',
-  howToImportModelsDetail: 'After owner approval of the .tflite files and exact tensor and label contract, place the files in models/, record them in the source manifest and approval registry, run npm run sync:models, then rebuild the app. This app has no in-app model-file importer.',
+  howToImportModelsDetail: 'After owner approval of the model files and exact label configuration, place the approved files in the build model folder and rebuild the app. This app has no in-app model-file importer.',
   modelManifestVersion: (version: number) => `Manifest version ${version}`,
   modelStatusSubtitle: 'On-Device Neural Pipeline Health',
   thesisPhaseDisclosure: 'Thesis Phase Disclosure',
@@ -791,6 +791,19 @@ const EN = {
   diseaseFruitRotPrevention: 'Handle fruit gently to prevent bruising, avoid placing harvested fruit on damp soil, and remove decaying fruit immediately.',
   diseaseStemEndRotCause: 'Rot starting near the stem end after harvest, often entering through fresh stem cuts or surface injuries.',
   diseaseStemEndRotPrevention: 'Harvest carefully with clean tools, keep stems dry, and separate bruised or rotting fruit from clean harvest.',
+  locationClearedNotice: 'Saved location and cached weather data cleared.',
+  locationRequiredForNormals: 'Choose a location first before fetching five-year rainfall averages.',
+  refreshingWeatherNotice: 'Refreshing current weather and five-year rainfall averages…',
+  chatGreetingOffline: 'Good day! I am your offline decision-support assistant for Mango, Banana, and Papaya. How can I help your crops today?',
+  chatGreetingOnline: 'Good day! I am your decision-support assistant for Mango, Banana, and Papaya. Ask about crop care, symptoms, or weather suitability.',
+  climateRainfallLabel: 'Rainfall',
+  locationNoMatches: 'No matching locations found.',
+  signedInOptionalSync: 'Signed in for optional sync',
+  localRecordsBeforeSignInTitle: 'Local records saved before sign-in',
+  localRecordsBeforeSignInDetail: (scans: number, chats: number) =>
+    `There are ${scans} scans and ${chats} chats on this device.`,
+  linkToAccount: 'Link to Account',
+  keepLocalOnlyButton: 'Keep Local Only',
 };
 
 type Dictionary = typeof EN;
@@ -1021,7 +1034,7 @@ const FIL: Dictionary = {
   noModelsDeclared: 'Walang modelong nakasaad',
   noModelsDeclaredDetail: 'Walang nakasaad na model file. Hindi available ang pagsusuri ng scan; magagamit pa rin ang pag-browse, gabay sa klima, at katuwang.',
   howToImportModels: 'Paano mag-import ng mga modelo',
-  howToImportModelsDetail: 'Kapag inaprubahan na ng may-ari ang mga .tflite file at eksaktong tensor at label contract, ilagay ang mga file sa models/, itala sa source manifest at approval registry, patakbuhin ang npm run sync:models, at buuing muli ang app. Walang pang-import ng model file sa loob ng app na ito.',
+  howToImportModelsDetail: 'Kapag inaprubahan na ng may-ari ang mga model file at eksaktong ayos ng label, ilagay ang mga aprubadong file sa folder ng modelo sa build at buuing muli ang app. Walang pang-import ng model file sa loob ng app na ito.',
   modelManifestVersion: (version: number) => `Bersyon ng manifest ${version}`,
   modelStatusSubtitle: 'Kalusugan ng On-Device Neural Pipeline',
   thesisPhaseDisclosure: 'Yugto ng Thesis Prototype',
@@ -1561,6 +1574,19 @@ const FIL: Dictionary = {
   diseaseFruitRotPrevention: 'Ingatan ang paghawak sa bunga upang hindi magpasa, huwag ilapag sa basang lupa, at alisin agad ang mga nabubulok na prutas.',
   diseaseStemEndRotCause: 'Pagkabulok na nagsisimula malapit sa tangkay pagkatapos anihin, na madalas pumasok sa sariwang putol o sugat.',
   diseaseStemEndRotPrevention: 'Mag-ani nang maingat gamit ang malinis na kagamitan, panatilihing tuyo ang tangkay, at ihiwalay ang mga may pasa o bulok na prutas.',
+  locationClearedNotice: 'Nabura na ang naka-save na lokasyon at naka-cache na datos ng panahon.',
+  locationRequiredForNormals: 'Pumili muna ng lokasyon bago kuhanin ang limang-taong karaniwang ulan.',
+  refreshingWeatherNotice: 'Sinasariwa ang kasalukuyang panahon at limang-taong karaniwang ulan…',
+  chatGreetingOffline: 'Magandang araw! Ako ang iyong offline na katuwang para sa Mangga, Saging, at Papaya. Paano kita matutulungan sa iyong pananim?',
+  chatGreetingOnline: 'Magandang araw! Ako ang iyong katuwang para sa Mangga, Saging, at Papaya. Magtanong tungkol sa pangangalaga ng pananim, sintomas, o panahon.',
+  climateRainfallLabel: 'Ulan',
+  locationNoMatches: 'Walang katugmang lugar na nahanap.',
+  signedInOptionalSync: 'Naka-log in para sa opsyonal na sync',
+  localRecordsBeforeSignInTitle: 'Mga tala na na-save bago mag-sign in',
+  localRecordsBeforeSignInDetail: (scans: number, chats: number) =>
+    `May ${scans} pagsusuri at ${chats} usapan sa device na ito.`,
+  linkToAccount: 'Iugnay sa Account',
+  keepLocalOnlyButton: 'Iwan sa Device',
 };
 
 const DICTIONARIES: Record<Language, Dictionary> = { EN, FIL };
@@ -1708,6 +1734,8 @@ const AGRONOMIC_KEYS = new Set<StringKey>([
   'diseaseFruitRotPrevention',
   'diseaseStemEndRotCause',
   'diseaseStemEndRotPrevention',
+  'chatGreetingOffline',
+  'chatGreetingOnline',
 ]);
 
 export const STRING_REVIEW_STATUS: Record<keyof typeof EN, StringReviewEntry> = Object.fromEntries(

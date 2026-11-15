@@ -397,7 +397,7 @@ export function ClimateScreen(props: ClimateScreenProps) {
                           (climate ? `${climate.humidityPct}%` : t.climateMissingElevation)}
                       </AppText>
                       <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {isFil ? 'Halumigmig' : 'Humidity'}
+                        {t.humidity}
                       </AppText>
                     </Col>
                     <Col style={styles.metricBox} gap={2}>
@@ -407,7 +407,7 @@ export function ClimateScreen(props: ClimateScreenProps) {
                           (climate ? `${climate.rainTodayMm} mm` : t.climateMissingElevation)}
                       </AppText>
                       <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {isFil ? 'Ulan' : 'Rainfall'}
+                        {t.climateRainfallLabel}
                       </AppText>
                     </Col>
                     <Col style={styles.metricBox} gap={2}>
@@ -419,7 +419,7 @@ export function ClimateScreen(props: ClimateScreenProps) {
                             : t.climateMissingElevation)}
                       </AppText>
                       <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {isFil ? 'Taas' : 'Elevation'}
+                        {t.elevation}
                       </AppText>
                     </Col>
                   </Row>

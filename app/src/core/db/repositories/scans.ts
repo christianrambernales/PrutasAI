@@ -717,13 +717,22 @@ export function hardDeleteScan(
 }
 
 /** Returns UUIDs of trashed scans whose `deleted_at` is strictly older than `cutoffIso`. */
-export function scansPastRetention(db: SqlDriver, cutoffIso: string): string[] {
+export function scansPastRetention(
+  db: SqlDriver,
+  cutoffIso: string,
+  scope?: LocalAccountScope,
+): string[] {
+  let where = 'deleted_at IS NOT NULL AND deleted_at < ?';
+  const params: unknown[] = [cutoffIso];
+  if (scope) {
+    const { clause, params: scopeParams } = buildScopeCondition(scope, 'scan');
+    where += ` AND ${clause}`;
+    params.push(...scopeParams);
+  }
   return db
     .all<{ uuid: string }>(
-      `SELECT uuid FROM scan
-       WHERE deleted_at IS NOT NULL
-         AND deleted_at < ?`,
-      [cutoffIso],
+      `SELECT uuid FROM scan WHERE ${where}`,
+      params,
     )
     .map(r => r.uuid);
 }

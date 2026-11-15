@@ -1,6 +1,7 @@
 import React from 'react';
 import { CONTENT_VERSION } from '../../core/db/appDatabase';
 import { findScan, restoreScan } from '../../core/db/repositories/scans';
+import { localizeStoredScan } from '../../features/history/localizeScan';
 import { deleteMonitoringSession } from '../../core/db/repositories/monitoring';
 import { restoreConversation } from '../../core/db/repositories/conversations';
 import { deleteConversationEverywhere, deleteScanEverywhere } from '../../core/sync/purgeTrash';
@@ -115,10 +116,11 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           />
         );
       }
+      const localized = localizeStoredScan(record, app.language, t);
       return (
         <CaptureResultScreen
-          photoUri={record.imageUri ?? ''}
-          record={{ title: record.title, detail: record.detail, timeLabel: record.timeLabel }}
+          photoUri={localized.imageUri ?? ''}
+          record={{ title: localized.title, detail: localized.detail, timeLabel: localized.timeLabel }}
           onRetake={() => replace({ name: 'capture' })}
           onBrowseKnowledge={() =>
             push({ name: 'varietyInfo', fruitKey: record.fruitKey ?? 'mango' })
@@ -146,12 +148,6 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           modelVarieties={r.fruitKey ? varietiesByFruit[r.fruitKey] ?? [] : []}
           informationOnly={r.fruitKey ? strainsByFruit[r.fruitKey] ?? [] : []}
           diseases={r.fruitKey ? diseasesByFruit[r.fruitKey] ?? [] : []}
-          requirementsVerified={false}
-          requirements={[
-            { label: 'Temperature', value: '24\u201330 \u00B0C', icon: 'thermometer' },
-            { label: 'Annual rainfall', value: '1,000\u20132,000 mm', icon: 'cloudRain' },
-            { label: 'Elevation', value: 'below 600 m', icon: 'mountain' },
-          ]}
           sources={r.fruitKey ? sourcesByFruit[r.fruitKey] ?? [] : []}
           expandedVarietyKey={openVariety}
           onOpenVariety={key => setOpenVariety(current => (current === key ? null : key))}
@@ -213,15 +209,15 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onChangeLocation={() => push({ name: 'locationPicker' })}
           onForgetLocation={() => {
             dispatchApp({ type: 'forgetLocation' });
-            notify('Saved location and cached climate rows cleared.');
+            notify(t.locationClearedNotice);
           }}
           onRefreshNormals={() => {
             if (!app.savedLocation) {
-              notify('Choose a location first — normals are fetched for a place.');
+              notify(t.locationRequiredForNormals);
               return;
             }
             climate.climate.refresh();
-            notify('Refetching current conditions and the five-year historical mean…');
+            notify(t.refreshingWeatherNotice);
           }}
           onToggleAiAssistant={() => {
             dispatchApp({ type: 'toggleAiAssistant' });
@@ -323,15 +319,15 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onChangeLocation={() => push({ name: 'locationPicker' })}
           onForgetLocation={() => {
             dispatchApp({ type: 'forgetLocation' });
-            notify('Saved location and cached climate rows cleared.');
+            notify(t.locationClearedNotice);
           }}
           onRefreshNormals={() => {
             if (!app.savedLocation) {
-              notify('Choose a location first — normals are fetched for a place.');
+              notify(t.locationRequiredForNormals);
               return;
             }
             climate.climate.refresh();
-            notify('Refetching current conditions and the five-year historical mean…');
+            notify(t.refreshingWeatherNotice);
           }}
           aiAssistant={app.aiAssistant}
           aiAssistantDetail={
