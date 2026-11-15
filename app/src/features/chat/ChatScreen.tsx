@@ -1,445 +1,472 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
+  StyleProp,
   StyleSheet,
-  Text,
   TextInput,
   View,
+  ViewStyle,
   type GestureResponderHandlers,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { EDGE_WIDTH } from './ConversationSidebar';
 import {
   AppText,
+  Badge,
+  type BadgeVariant,
+  Button,
   Card,
-  Chip,
   Col,
   COLORS,
   Divider,
-  EmojiBadge,
-  EvidencePill,
-  FrostedCard,
-  GreenTopCell,
+  type EvidenceStatus,
+  Header,
   Icon,
+  IconButton,
   RADIUS,
   Row,
+  Screen,
   SPACING,
   useLanguage,
   useT,
 } from '../../ui';
 import type { ChatMessage, Suitability } from '../viewModels';
+import { EDGE_WIDTH } from './ConversationSidebar';
 import { TypingIndicator } from './TypingIndicator';
 
-export type ChatScreenMessage = ChatMessage | {
-  id: string;
-  sender?: 'bot' | 'user' | 'assistant';
-  role?: 'user' | 'assistant';
-  text: string;
-  kind?: 'grounded' | 'general' | 'restricted' | 'refusal' | 'notice';
-  verdict?: Suitability | null;
-};
-
 export interface ChatScreenProps {
-  messages: ChatScreenMessage[];
-  suggestions?: string[];
-  /**
-   * True when answers are rendered from curated templates rather than reworded
-   * online. This is NOT a connectivity claim — it used to be labelled "No
-   * connection", which told every user with working internet that they were
-   * offline, because the AI assistant is off by default.
-   */
-  curatedWording?: boolean;
-  /** Current input contents; owned by the caller so sending can clear it. */
-  draft?: string;
-  draftText?: string;
+  messages: ChatMessage[];
+  suggestions: string[];
+  curatedWording: boolean;
+  draft: string;
   onChangeDraft: (text: string) => void;
   onSend: () => void;
-  onSuggestion?: (text: string) => void;
-  /** True while an online provider is rewording the grounded answer. */
+  onSuggestion: (text: string) => void;
   pending?: boolean;
-  /** Present only after a retryable provider failure. */
   onRetry?: () => void;
-  /**
-   * Pan handlers for the left-edge swipe that opens the conversation sidebar.
-   *
-   * They are applied to a narrow strip laid over the transcript rather than to
-   * an ancestor, because on web the transcript is a natively scrolling element
-   * and the responder negotiation never reaches a wrapper above it — in either
-   * phase. Over the message list, which is nearly the whole screen, the gesture
-   * never arrived at all. The strip stops short of the input bar, so nothing
-   * there is covered.
-   */
   edgeSwipeHandlers?: GestureResponderHandlers;
-  /** Handler to open the conversation drawer. */
   onOpenConversations?: () => void;
-  onOpenDrawer?: () => void;
-  /** Handler to start a new conversation. */
   onNewConversation?: () => void;
+  onOpenDrawer?: () => void;
   onNewChat?: () => void;
-  /** Conversation title. */
-  conversationTitle?: string;
   activeTitle?: string;
-  placeholder?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function ChatScreen(props: ChatScreenProps) {
-  const t = useT();
-  const language = useLanguage();
-  const isFil = language === 'FIL';
-  const {
-    messages,
-    pending,
-  } = props;
-  const draft = props.draft ?? props.draftText ?? '';
-  const onOpenDrawer = props.onOpenDrawer ?? props.onOpenConversations;
-  const onNewChat = props.onNewChat ?? props.onNewConversation;
-  const activeTitle = props.activeTitle ?? props.conversationTitle ?? (isFil ? 'Katuwang sa Pananim' : 'Agro-Assistant');
-  const subtitle = isFil ? 'Naka-save na Kaalaman' : 'Curated Offline Knowledge';
-  const scroller = useRef<ScrollView | null>(null);
+function evidenceBadgeVariant(status: EvidenceStatus): BadgeVariant {
+  switch (status) {
+    case 'optimal':
+      return 'healthy';
+    case 'tolerated':
+      return 'mild';
+    case 'outside':
+      return 'severe';
+    default:
+      return 'neutral';
+  }
+}
 
-  const toEnd = useCallback(() => {
-    scroller.current?.scrollToEnd({ animated: true });
-  }, []);
-
-  const canSend = draft.trim().length > 0 && !pending;
-
-  const displayMessages: ChatScreenMessage[] =
-    messages.length > 0
-      ? messages
-      : [
-          {
-            id: 'initial-greeting',
-            role: 'assistant',
-            kind: 'grounded',
-            text: isFil
-              ? 'Magandang araw! Ako ang iyong offline agro-assistant para sa Mangga, Saging, at Papaya. Paano kita matutulungan sa iyong pananim?'
-              : 'Good day! I am your offline agro-decision support assistant for Mango, Banana, and Papaya. How can I help your crops today?',
-          },
-        ];
-
-  return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: COLORS.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={styles.screenContent}>
-        {/* 1. GreenTopCell Header */}
-        <GreenTopCell
-          title={activeTitle}
-          subtitle={subtitle}
-          leftAction={
-            onOpenDrawer ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t.chatConversations}
-                onPress={onOpenDrawer}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={styles.drawerButton}
-              >
-                <Text style={styles.drawerButtonIcon}>☰</Text>
-              </Pressable>
-            ) : null
-          }
-          rightAction={
-            onNewChat ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t.newConversation}
-                onPress={onNewChat}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={styles.headerNewPill}
-              >
-                <Text style={styles.headerNewPillText}>+ {isFil ? 'Bago' : 'New'}</Text>
-              </Pressable>
-            ) : null
-          }
-        />
-
-        {/* 2. Safety Disclaimer Banner */}
-        <View style={styles.safetyBanner}>
-          <Text style={styles.safetyIcon}>🛡️</Text>
-          <AppText variant="xs" color="#0369a1" style={{ flex: 1, lineHeight: 17 }}>
-            {t.chatDecisionSupportBanner}
-          </AppText>
-        </View>
-
-        {/* 3. Transcript Messages List */}
-        <ScrollView
-          ref={scroller}
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingVertical: 2, gap: 8 }}
-          showsVerticalScrollIndicator={false}
-          onContentSizeChange={toEnd}
-        >
-          {displayMessages.map((msg, index) => {
-            if (msg.kind === 'notice' && displayMessages[index - 1]?.kind === 'grounded') return null;
-            const rephraseNotice = msg.kind === 'grounded' && displayMessages[index + 1]?.kind === 'notice'
-              ? displayMessages[index + 1]
-              : null;
-            const isUser = msg.role === 'user' || (msg as any).sender === 'user';
-
-            if (isUser) {
-              return (
-                <View key={msg.id} style={styles.userBubble}>
-                  <Text style={styles.userBubbleText}>{msg.text}</Text>
-                </View>
-              );
-            }
-
-            return (
-              <React.Fragment key={msg.id}>
-                <FrostedCard
-                  surfaceColor="#ffffff"
-                  style={styles.botCard}
-                >
-                  <View style={styles.botCardHeader}>
-                    <Text style={styles.botCardTitle}>🌾 {t.assistantBotName}</Text>
-                  </View>
-                  {msg.kind === 'restricted' ? (
-                    <View style={styles.restrictedNotice}>
-                      <Row gap={SPACING.xs + 2} style={{ paddingBottom: 4 }}>
-                        <Icon name="shield" size={13} color={GENERAL_INK} />
-                        <AppText variant="xsSemi" color={GENERAL_INK}>{t.restrictedGuidance}</AppText>
-                      </Row>
-                      <AppText variant="xs" color={GENERAL_INK} style={{ paddingBottom: 6 }}>
-                        {t.restrictedWarning}
-                      </AppText>
-                    </View>
-                  ) : msg.kind === 'general' ? (
-                    <View style={styles.generalNotice}>
-                      <Row gap={SPACING.xs + 2} style={{ paddingBottom: 4 }}>
-                        <Icon name="sparkle" size={13} color={GENERAL_INK} />
-                        <AppText variant="xsSemi" color={GENERAL_INK}>{t.generalGuidance}</AppText>
-                      </Row>
-                      <AppText variant="xs" color={GENERAL_INK} style={{ paddingBottom: 6 }}>
-                        {t.notFromKnowledgeBase}
-                      </AppText>
-                    </View>
-                  ) : null}
-                  <Text style={styles.botCardText}>{msg.text}</Text>
-                </FrostedCard>
-
-                {msg.verdict ? <VerdictCard verdict={msg.verdict} /> : null}
-
-                {rephraseNotice ? (
-                  <View testID={`rephrase-notice-${msg.id}`} style={styles.rephraseNotice}>
-                    <Row gap={SPACING.xs + 2} align="flex-start">
-                      <Icon name="info" size={14} color={GENERAL_INK} />
-                      <AppText variant="xs" color={GENERAL_INK} style={{ flex: 1 }}>
-                        {rephraseNotice.text}
-                      </AppText>
-                    </Row>
-                  </View>
-                ) : null}
-              </React.Fragment>
-            );
-          })}
-
-          {pending ? (
-            <View
-              style={styles.botCard}
-              accessible
-              accessibilityRole="progressbar"
-              accessibilityLabel={t.titleAssistant}
-              accessibilityState={{ busy: true }}
-              accessibilityLiveRegion="polite"
-              testID="typing-indicator"
-            >
-              <View style={styles.botCardHeader}>
-                <Text style={styles.botCardTitle}>🌾 {t.assistantBotName}</Text>
-              </View>
-              <TypingIndicator />
-            </View>
-          ) : null}
-
-          {props.onRetry ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.retry}
-              onPress={props.onRetry}
-              style={styles.retry}
-            >
-              <Chip label={t.retry} tone="outline" icon="refresh" />
-            </Pressable>
-          ) : null}
-        </ScrollView>
-
-        {/* 4. Composer Input Bar */}
-        <View style={styles.inputBar}>
-          <TextInput
-            accessibilityRole={'textbox' as any}
-            accessibilityLabel={t.message}
-            style={styles.field}
-            value={draft}
-            onChangeText={props.onChangeDraft}
-            placeholder={props.placeholder ?? (props.activeTitle ? (isFil ? 'Magtanong ukol sa pananim...' : 'Ask crop question...') : t.askPlaceholder)}
-            placeholderTextColor={COLORS.textLight}
-            multiline
-            returnKeyType="send"
-            onSubmitEditing={() => { if (canSend) props.onSend(); }}
-            blurOnSubmit={false}
-            onKeyPress={(e: any) => {
-              const native = e.nativeEvent;
-              if (native?.key === 'Enter' && !native.shiftKey) {
-                e.preventDefault?.();
-                if (canSend) props.onSend();
-              }
-            }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t.send}
-            onPress={props.onSend}
-            disabled={!canSend}
-            accessibilityState={{ disabled: !canSend }}
-            style={styles.sendTarget}
-          >
-            <LinearGradient
-              colors={['#c2410c', '#ea580c']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.sendGradient, !canSend && styles.sendOff]}
-            >
-              <Text style={styles.sendArrow}>➔</Text>
-            </LinearGradient>
-          </Pressable>
-        </View>
-      </View>
-
-      {props.edgeSwipeHandlers ? (
-        <View style={styles.edgeCatcher} {...props.edgeSwipeHandlers} />
-      ) : null}
-    </KeyboardAvoidingView>
-  );
+function evidenceStatusLabel(status: EvidenceStatus, t: ReturnType<typeof useT>): string {
+  switch (status) {
+    case 'optimal':
+      return t.evidenceOptimal;
+    case 'tolerated':
+      return t.evidenceTolerated;
+    case 'outside':
+      return t.evidenceOutside;
+    default:
+      return t.evidenceUnknown;
+  }
 }
 
 function VerdictCard({ verdict }: { verdict: Suitability }) {
   const t = useT();
   return (
-    <Card style={{ gap: SPACING.sm + 2 }}>
-      <Row gap={SPACING.sm}>
-        <EmojiBadge emoji={verdict.fruitEmoji} size={34} />
-        <Col gap={2} style={{ flex: 1 }}>
-          <AppText variant="smSemi" color="#8a4b00">{verdict.headline}</AppText>
-          <AppText variant="xs" color={COLORS.textSecondary}>
+    <Card style={styles.verdictCard}>
+      <Col gap={SPACING.sm}>
+        <Col gap={2}>
+          <AppText variant="bodySemi" color={COLORS.warningText}>
+            {verdict.headline}
+          </AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary}>
             {verdict.fruitName}
           </AppText>
         </Col>
-      </Row>
-      <AppText testID="suitability-provisional-warning" variant="xs" color={GENERAL_INK}>
-        {verdict.provisional !== false ? t.climateProvisionalWarning : t.climateNoCropRequirements}
-      </AppText>
-      {(verdict.missingFields?.length ?? 0) > 0 ? (
-        <AppText variant="xs" color={GENERAL_INK}>
-          {t.climateMissingEvidence((verdict.missingFields ?? []).map(field =>
-            field === 'elevation' ? t.elevation
-              : field === 'temperature' ? t.meanAnnualTemperature
-                : field === 'rainfall' ? t.annualTotal
-                  : field === 'crop requirements' ? t.climateCropRequirements
-                    : t.climateHistoricalData,
-          ).join(', '))}
+
+        <AppText testID="suitability-provisional-warning" variant="secondary" color={COLORS.warningText}>
+          {verdict.provisional !== false ? t.climateProvisionalWarning : t.climateNoCropRequirements}
         </AppText>
-      ) : null}
-      <Divider />
-      <Col>
-        {verdict.evidence.map((ev, i) => (
-          <Col key={ev.label}>
-            {i > 0 ? <Divider /> : null}
-            <Row gap={SPACING.sm} style={{ paddingVertical: 7 }}>
-              <AppText variant="xs" color={COLORS.textSecondary} style={{ flex: 1 }}>{ev.label}</AppText>
-              <AppText variant="xsSemi">{ev.value}</AppText>
-              <EvidencePill status={ev.status} />
-            </Row>
-          </Col>
-        ))}
+
+        {(verdict.missingFields?.length ?? 0) > 0 ? (
+          <AppText variant="secondary" color={COLORS.warningText}>
+            {t.climateMissingEvidence(
+              (verdict.missingFields ?? [])
+                .map(field =>
+                  field === 'elevation'
+                    ? t.elevation
+                    : field === 'temperature'
+                      ? t.meanAnnualTemperature
+                      : field === 'rainfall'
+                        ? t.annualTotal
+                        : field === 'crop requirements'
+                          ? t.climateCropRequirements
+                          : t.climateHistoricalData,
+                )
+                .join(', '),
+            )}
+          </AppText>
+        ) : null}
+
+        <Divider />
+
+        <Col gap={SPACING.xs}>
+          {verdict.evidence.map((ev, i) => (
+            <Col key={ev.label}>
+              {i > 0 ? <Divider /> : null}
+              <Row justify="space-between" align="center" gap={SPACING.sm} style={styles.evidenceRow}>
+                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.flexText}>
+                  {ev.label}
+                </AppText>
+                <AppText variant="secondarySemi">{ev.value}</AppText>
+                <Badge
+                  variant={evidenceBadgeVariant(ev.status)}
+                  label={evidenceStatusLabel(ev.status, t)}
+                />
+              </Row>
+            </Col>
+          ))}
+        </Col>
+
+        <Divider />
+
+        <Col gap={SPACING.xs}>
+          <AppText variant="secondary" color={COLORS.textSecondary}>
+            {verdict.evidenceFetchedAt != null
+              ? verdict.evidenceCached
+                ? t.climateCachedEvidence(new Date(verdict.evidenceFetchedAt).toISOString().slice(0, 10))
+                : t.climateEvidenceUpdated(new Date(verdict.evidenceFetchedAt).toISOString().slice(0, 10))
+              : t.climateEvidenceDateUnavailable}
+          </AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary}>
+            {verdict.evidencePeriod
+              ? t.climateEvidencePeriod(verdict.evidencePeriod.fromYear, verdict.evidencePeriod.toYear)
+              : t.climateEvidencePeriodUnavailable}
+          </AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary}>
+            {verdict.evidenceSource
+              ? t.climateHistoricalSource(verdict.evidenceSource)
+              : t.climateEvidenceSourceUnavailable}
+          </AppText>
+        </Col>
+
+        <AppText variant="secondary" color={COLORS.textLight}>
+          {verdict.basisLabel}
+        </AppText>
+        <AppText variant="secondary" color={COLORS.textLight}>
+          {verdict.sourceLabel}
+        </AppText>
       </Col>
-      <Divider />
-      <Col gap={SPACING.xs}>
-        <AppText variant="xs" color={COLORS.textSecondary}>
-          {verdict.evidenceFetchedAt != null
-            ? verdict.evidenceCached
-              ? t.climateCachedEvidence(new Date(verdict.evidenceFetchedAt).toISOString().slice(0, 10))
-              : t.climateEvidenceUpdated(new Date(verdict.evidenceFetchedAt).toISOString().slice(0, 10))
-            : t.climateEvidenceDateUnavailable}
-        </AppText>
-        <AppText variant="xs" color={COLORS.textSecondary}>
-          {verdict.evidencePeriod
-            ? t.climateEvidencePeriod(verdict.evidencePeriod.fromYear, verdict.evidencePeriod.toYear)
-            : t.climateEvidencePeriodUnavailable}
-        </AppText>
-        <AppText variant="xs" color={COLORS.textSecondary}>
-          {verdict.evidenceSource
-            ? t.climateHistoricalSource(verdict.evidenceSource)
-            : t.climateEvidenceSourceUnavailable}
-        </AppText>
-      </Col>
-      <AppText variant="xs" color={COLORS.textLight}>
-        {verdict.basisLabel}
-      </AppText>
-      <AppText variant="xs" color={COLORS.textLight}>
-        {verdict.sourceLabel}
-      </AppText>
     </Card>
   );
 }
 
-const GENERAL_INK = '#8a4b00';
+export function ChatScreen(props: ChatScreenProps) {
+  const {
+    messages,
+    suggestions,
+    curatedWording,
+    draft,
+    onChangeDraft,
+    onSend,
+    onSuggestion,
+    pending = false,
+    onRetry,
+    edgeSwipeHandlers,
+    onOpenConversations,
+    onNewConversation,
+    onOpenDrawer,
+    onNewChat,
+    activeTitle,
+    style,
+  } = props;
+
+  const openConversations = onOpenConversations ?? onOpenDrawer;
+  const newConversation = onNewConversation ?? onNewChat;
+
+  const t = useT();
+  const language = useLanguage();
+  const isFil = language === 'FIL';
+  const scrollRef = useRef<ScrollView>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [focusedChip, setFocusedChip] = useState<string | null>(null);
+
+  const canSend = !pending && draft.trim().length > 0;
+  const greetingText = isFil
+    ? 'Magandang araw! Ako ang iyong offline agro-assistant para sa Mangga, Saging, at Papaya. Paano kita matutulungan sa iyong pananim?'
+    : 'Good day! I am your offline agro-decision support assistant for Mango, Banana, and Papaya. How can I help your crops today?';
+
+  return (
+    <Screen testID="chat-screen" style={style}>
+      <Header
+        title={activeTitle ?? t.titleAssistant}
+        right={
+          openConversations || newConversation ? (
+            <Row gap={SPACING.xs} align="center">
+              {openConversations ? (
+                <IconButton
+                  icon="menu"
+                  accessibilityLabel={t.chatConversations}
+                  onPress={openConversations}
+                  size={48}
+                />
+              ) : null}
+              {newConversation ? (
+                <Button
+                  label={`+ ${t.newConversation}`}
+                  variant="ghost"
+                  onPress={newConversation}
+                  accessibilityLabel={t.newConversation}
+                />
+              ) : null}
+            </Row>
+          ) : undefined
+        }
+      />
+
+      <View style={styles.body} {...(edgeSwipeHandlers ?? {})}>
+        {edgeSwipeHandlers ? <View style={styles.edgeCatcher} pointerEvents="box-none" /> : null}
+
+        {/* Mode Badge + PII + Chemical Safety Notices */}
+        <Col gap={SPACING.xs} style={styles.bannerGroup}>
+          <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
+            <Badge
+              variant={curatedWording ? 'info' : 'healthy'}
+              icon={curatedWording ? 'wifiOff' : 'sparkle'}
+              label={curatedWording ? t.chatModeOffline : t.chatModeOnline}
+              testID="chat-mode-badge"
+            />
+          </Row>
+          <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
+            <Icon name="info" size={16} color={COLORS.info} />
+            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+              {t.chatDecisionSupportBanner}
+            </AppText>
+          </Row>
+          <Row gap={SPACING.xs} align="center" style={styles.warningBanner}>
+            <Icon name="warning" size={16} color={COLORS.warningText} />
+            <AppText variant="secondary" color={COLORS.warningText} style={styles.flexText}>
+              {t.chatPrivacyWarning}
+            </AppText>
+          </Row>
+        </Col>
+
+        <ScrollView
+          ref={scrollRef}
+          style={styles.scroll}
+          contentContainerStyle={styles.messagesContainer}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
+        >
+          <Col gap={SPACING.sm}>
+            {messages.length === 0 ? (
+              <Col gap={SPACING.sm}>
+                <Card style={styles.botCard}>
+                  <Col gap={SPACING.xs}>
+                    <AppText variant="secondarySemi" color={COLORS.primary}>
+                      {`🌾 ${t.assistantBotName}`}
+                    </AppText>
+                    <AppText variant="body" color={COLORS.text}>
+                      {greetingText}
+                    </AppText>
+                  </Col>
+                </Card>
+
+                {suggestions.length > 0 ? (
+                  <Row gap={SPACING.xs} wrap>
+                    {suggestions.map(item => (
+                      <Pressable
+                        key={item}
+                        accessibilityRole="button"
+                        accessibilityLabel={item}
+                        onPress={() => onSuggestion(item)}
+                        onFocus={() => setFocusedChip(item)}
+                        onBlur={() => setFocusedChip(cur => (cur === item ? null : cur))}
+                        style={({ pressed }) => [
+                          styles.suggestionChip,
+                          pressed && styles.pressed,
+                          focusedChip === item && styles.focused,
+                        ]}
+                      >
+                        <AppText variant="secondary" color={COLORS.primary}>
+                          {item}
+                        </AppText>
+                      </Pressable>
+                    ))}
+                  </Row>
+                ) : null}
+              </Col>
+            ) : (
+              messages.map((msg, index) => {
+                if (msg.role === 'user') {
+                  return (
+                    <View key={msg.id} style={styles.userBubble}>
+                      <AppText variant="body" color={COLORS.surface}>
+                        {msg.text}
+                      </AppText>
+                    </View>
+                  );
+                }
+
+                if (msg.kind === 'notice') {
+                  const prevAssistant = [...messages.slice(0, index)]
+                    .reverse()
+                    .find(m => m.role === 'assistant' && m.kind !== 'notice');
+                  const noticeTargetId = prevAssistant?.id ?? msg.id;
+                  return (
+                    <View
+                      key={msg.id}
+                      testID={`rephrase-notice-${noticeTargetId}`}
+                      style={styles.rephraseNotice}
+                    >
+                      <AppText variant="secondary" color={COLORS.warningText}>
+                        {msg.text}
+                      </AppText>
+                    </View>
+                  );
+                }
+
+                return (
+                  <Card key={msg.id} style={styles.botCard}>
+                    <Col gap={SPACING.xs}>
+                      {msg.kind === 'restricted' ? (
+                        <View style={styles.restrictedNotice}>
+                          <Col gap={2}>
+                            <AppText variant="secondarySemi" color={COLORS.warningText}>
+                              {t.restrictedGuidance}
+                            </AppText>
+                            <AppText variant="secondary" color={COLORS.warningText}>
+                              {t.restrictedWarning}
+                            </AppText>
+                          </Col>
+                        </View>
+                      ) : null}
+
+                      {msg.kind === 'general' ? (
+                        <View style={styles.generalNotice}>
+                          <Col gap={2}>
+                            <AppText variant="secondarySemi" color={COLORS.info}>
+                              {t.generalGuidance}
+                            </AppText>
+                            <AppText variant="secondary" color={COLORS.textSecondary}>
+                              {t.notFromKnowledgeBase}
+                            </AppText>
+                          </Col>
+                        </View>
+                      ) : null}
+
+                      <AppText variant="body" color={COLORS.text}>
+                        {msg.text}
+                      </AppText>
+
+                      {msg.kind === 'grounded' && msg.verdict?.sourceLabel ? (
+                        <AppText variant="secondary" color={COLORS.textLight}>
+                          {`${t.chatSourceCitation}: ${msg.verdict.sourceLabel}`}
+                        </AppText>
+                      ) : null}
+
+                      {msg.verdict ? <VerdictCard verdict={msg.verdict} /> : null}
+                    </Col>
+                  </Card>
+                );
+              })
+            )}
+
+            {pending ? (
+              <View
+                testID="typing-indicator"
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityLabel={t.titleAssistant}
+                accessibilityState={{ busy: true }}
+                accessibilityLiveRegion="polite"
+                style={styles.botCard}
+              >
+                <TypingIndicator />
+              </View>
+            ) : null}
+
+            {onRetry ? (
+              <View style={styles.retryWrap}>
+                <Button
+                  label={t.retry}
+                  variant="ghost"
+                  icon="refresh"
+                  onPress={onRetry}
+                />
+              </View>
+            ) : null}
+          </Col>
+        </ScrollView>
+
+        <View style={styles.inputBar}>
+          <TextInput
+            value={draft}
+            onChangeText={onChangeDraft}
+            placeholder={t.askPlaceholder}
+            placeholderTextColor={COLORS.textLight}
+            accessibilityLabel={t.askPlaceholder}
+            onFocus={() => setComposerFocused(true)}
+            onBlur={() => setComposerFocused(false)}
+            onSubmitEditing={() => {
+              if (canSend) onSend();
+            }}
+            onKeyPress={e => {
+              const native = e.nativeEvent as { key?: string; shiftKey?: boolean };
+              if (native.key === 'Enter' && !native.shiftKey) {
+                e.preventDefault?.();
+                if (canSend) onSend();
+              }
+            }}
+            multiline
+            style={[styles.field, composerFocused && styles.fieldFocused]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.send}
+            accessibilityState={{ disabled: !canSend }}
+            disabled={!canSend}
+            onPress={() => {
+              if (canSend) onSend();
+            }}
+            style={({ pressed }) => [
+              styles.sendButton,
+              !canSend && styles.sendDisabled,
+              pressed && canSend && styles.pressed,
+            ]}
+          >
+            <Icon name="send" size={20} color={COLORS.surface} />
+          </Pressable>
+        </View>
+      </View>
+    </Screen>
+  );
+}
 
 const styles = StyleSheet.create({
-  screenContent: {
+  body: {
     flex: 1,
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.sm,
   },
-  drawerButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    minWidth: 48,
-    minHeight: 48,
+  bannerGroup: {
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.xs,
   },
-  drawerButtonIcon: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '700',
+  scroll: {
+    flex: 1,
   },
-  headerNewPill: {
-    minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 999,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerNewPillText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  safetyBanner: {
-    backgroundColor: '#e0f2fe',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: '#bae6fd',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  safetyIcon: {
-    fontSize: 14,
+  messagesContainer: {
+    paddingVertical: SPACING.sm,
+    paddingBottom: SPACING.md,
   },
   edgeCatcher: {
     position: 'absolute',
@@ -451,114 +478,121 @@ const styles = StyleSheet.create({
   },
   botCard: {
     alignSelf: 'flex-start',
-    maxWidth: '90%',
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    borderBottomRightRadius: 14,
-    borderBottomLeftRadius: 4,
-    padding: 10,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-  },
-  botCardHeader: {
-    marginBottom: 4,
-  },
-  botCardTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#154d2e',
-  },
-  botCardText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#1f2937',
+    maxWidth: '92%',
   },
   userBubble: {
     alignSelf: 'flex-end',
-    maxWidth: '85%',
-    backgroundColor: '#154d2e',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    borderBottomLeftRadius: 14,
+    maxWidth: '86%',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderTopLeftRadius: RADIUS.lg,
+    borderTopRightRadius: RADIUS.lg,
+    borderBottomLeftRadius: RADIUS.lg,
     borderBottomRightRadius: 4,
   },
-  userBubbleText: {
-    color: '#ffffff',
-    fontSize: 14,
-    lineHeight: 20,
+  infoBanner: {
+    backgroundColor: COLORS.infoSurface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.xs,
+    borderWidth: 1,
+    borderColor: COLORS.info,
+  },
+  warningBanner: {
+    backgroundColor: COLORS.warningSurface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.xs,
+    borderWidth: 1,
+    borderColor: COLORS.warning,
   },
   restrictedNotice: {
-    borderColor: '#e8c99a',
-    backgroundColor: '#fffaf2',
+    backgroundColor: COLORS.warningSurface,
     borderWidth: 1,
-    borderRadius: 8,
-    padding: 8,
-    marginBottom: 6,
+    borderColor: COLORS.warning,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
   },
   generalNotice: {
-    borderColor: '#bae6fd',
-    backgroundColor: '#f0f9ff',
+    backgroundColor: COLORS.infoSurface,
     borderWidth: 1,
-    borderRadius: 8,
-    padding: 8,
-    marginBottom: 6,
+    borderColor: COLORS.info,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
   },
   rephraseNotice: {
     alignSelf: 'flex-start',
-    maxWidth: '86%',
+    maxWidth: '88%',
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
     borderRadius: RADIUS.md,
-    backgroundColor: '#fff7e9',
+    backgroundColor: COLORS.warningSurface,
     borderWidth: 1,
-    borderColor: '#e8c99a',
+    borderColor: COLORS.warning,
+  },
+  suggestionChip: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primarySurface,
+    borderWidth: 1,
+    borderColor: COLORS.leafBorder,
+  },
+  verdictCard: {
+    marginTop: SPACING.xs,
+    backgroundColor: COLORS.fieldParchment,
+  },
+  evidenceRow: {
+    paddingVertical: SPACING.xs,
+  },
+  flexText: {
+    flex: 1,
+  },
+  retryWrap: {
+    alignSelf: 'flex-start',
   },
   inputBar: {
-    paddingTop: 4,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    alignItems: 'flex-end',
+    gap: SPACING.xs,
+    paddingTop: SPACING.xs,
   },
   field: {
     flex: 1,
+    minHeight: 48,
     maxHeight: 120,
-    minHeight: 44,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
     color: COLORS.text,
-    fontSize: 14,
+    fontSize: 16,
+    lineHeight: 22,
     borderWidth: 1.5,
-    borderColor: '#cbd5e1',
+    borderColor: COLORS.leafBorder,
   },
-  sendTarget: {
+  fieldFocused: {
+    borderColor: COLORS.focus,
+  },
+  sendButton: {
+    width: 48,
+    height: 48,
     minWidth: 48,
     minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sendGradient: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendOff: {
+  sendDisabled: {
     opacity: 0.4,
   },
-  sendArrow: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '700',
+  pressed: {
+    opacity: 0.85,
   },
-  retry: {
-    alignSelf: 'flex-start',
-    minHeight: 48,
-    justifyContent: 'center',
+  focused: {
+    borderColor: COLORS.focus,
+    borderWidth: 2,
   },
 });

@@ -118,28 +118,27 @@ describe.each<Language>(['EN', 'FIL'])('ModelStatusView (%s)', language => {
   const t = strings(language);
 
   test.each<StatusFixture>(['empty', 'banana-partial', 'invalid', 'full'])(
-    'renders %s status matching prototype v2 without legacy sections or diagnostic claims', kind => {
+    'renders %s status in plain language without dev jargon or diagnostic claims', kind => {
       const content = renderedText(renderStatus(kind, language));
 
-      expect(content).toContain(language === 'FIL' ? 'Katayuan ng AI Model' : 'AI Model Registry');
-      expect(content).toContain(language === 'FIL' ? 'Yugto ng Thesis Prototype' : 'Thesis Phase Disclosure');
-      expect(content).toContain('Stage 1: Fruit Detector (YOLO)');
-      expect(content).toContain('Stage 2: Variety Classifier');
-      expect(content).toContain('Stage 3: Disease & Lesion Segmentation');
+      expect(content).toContain(t.aboutTitle);
+      expect(content).toContain(t.aboutHowItWorksTitle);
+      expect(content).toContain(t.pipelineStage1Title);
+      expect(content).toContain(t.pipelineStage2Title);
+      expect(content).toContain(t.pipelineStage3Title);
 
-      expect(content).not.toContain(t.howToImportModels);
-      expect(content).not.toContain(t.modelInferenceUnverified);
-      expect(content).not.toContain(t.noModelsDeclared);
+      expect(content).not.toMatch(/\b(YOLO|ONNX|TFLite|SQLite|MobileNet|manifest|weights)\b/i);
       expect(content).not.toMatch(/diagnos(?:is|tic)/i);
 
-      const readyLabel = language === 'FIL' ? 'Handa' : 'Ready';
-      const noWeightsLabel = language === 'FIL' ? 'Walang Weights' : 'No Weights';
+      const readyLabel = t.modelWeightsReady;
+      const notInstalledLabel = t.modelNoWeights;
 
       if (kind === 'empty' || kind === 'invalid') {
-        expect(content.match(new RegExp(noWeightsLabel, 'g'))).toHaveLength(3);
+        expect(content).toContain(t.aboutNoModelsReadyPlain);
+        expect(content.match(new RegExp(notInstalledLabel, 'g'))).toHaveLength(3);
       } else if (kind === 'banana-partial') {
         expect(content.match(new RegExp(readyLabel, 'g'))).toHaveLength(2);
-        expect(content.match(new RegExp(noWeightsLabel, 'g'))).toHaveLength(1);
+        expect(content.match(new RegExp(notInstalledLabel, 'g'))).toHaveLength(1);
       } else {
         expect(content.match(new RegExp(readyLabel, 'g'))).toHaveLength(3);
       }

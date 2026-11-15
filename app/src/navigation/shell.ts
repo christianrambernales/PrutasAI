@@ -59,6 +59,7 @@ export interface Shell {
     scanGroups: ScanGroup[];
     allScans: ScanSummary[];
     trashedConversations: ConversationSummary[];
+    trashedScans: ScanSummary[];
     statuses: ReturnType<typeof resolveModels>;
     capability: ReturnType<typeof describeDetectionCapability>;
     depth: ReturnType<typeof pipelineDepth>;

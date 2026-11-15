@@ -48,9 +48,9 @@ export function useHistoryFilters(input: HistoryFiltersInput): HistoryFilters {
   const filters = useMemo(() => {
     const label: Record<FilterKey, string> = {
       All: t.filterAll,
-      Banana: 'Banana',
-      Mango: 'Mango',
-      Papaya: 'Papaya',
+      Banana: t.filterBanana,
+      Mango: t.filterMango,
+      Papaya: t.filterPapaya,
       Diseased: t.filterDiseased,
     };
     return FILTER_KEYS.map(key => ({

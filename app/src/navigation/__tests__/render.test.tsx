@@ -25,8 +25,8 @@ function render(tab: TabKey) {
 
 test.each(['EN', 'FIL'] as const)('bottom tabs use the approved order and translated labels in %s', language => {
   const t = strings(language);
-  expect(tabItems(t).map(item => item.key)).toEqual(['home', 'monitoring', 'chat', 'account']);
-  expect(tabItems(t).map(item => item.label)).toEqual([t.tabHome, t.tabMonitoring, t.tabAssistant, t.tabAccount]);
+  expect(tabItems(t).map(item => item.key)).toEqual(['home', 'records', 'chat', 'account']);
+  expect(tabItems(t).map(item => item.label)).toEqual([t.tabHome, t.tabRecords, t.tabAssistant, t.tabAccount]);
 });
 
 test('Home opens History and Climate as detail destinations', () => {
@@ -39,10 +39,11 @@ test('Home opens History and Climate as detail destinations', () => {
   expect(shell.nav.push).toHaveBeenNthCalledWith(2, { name: 'history' });
 });
 
-test('Monitoring selection passes source scan ID to its detail controller', () => {
+test('Records Monitoring segment passes source scan ID to its detail controller', () => {
   const shell = makeShell();
   let tree!: ReactTestRenderer;
-  act(() => { tree = renderer.create(<TabBody shell={shell} tab="monitoring" />); });
+  act(() => { tree = renderer.create(<TabBody shell={shell} tab="records" />); });
+  act(() => { findPressable(tree, 'Monitoring').props.onPress(); });
   act(() => { tree.root.findAll(node => node.type === MonitoringListScreen)[0].props.onOpen('source-scan'); });
   expect(shell.nav.push).toHaveBeenCalledWith({ name: 'monitoring', sessionId: 'source-scan' });
 });
@@ -53,16 +54,16 @@ test('account, login, and forgotPassword render their dedicated real auth forms'
 });
 
 test('the home tab renders without mounting the navigator', () => {
-  expect(render('home')).toContain('Crop Profiles & Guidance');
+  expect(render('home')).toContain('Crop Encyclopedia');
 });
 
 test('the history route renders the empty state when nothing is stored', () => {
-  expect(renderRoute({ name: 'history' })).toContain('No scans match');
+  expect(renderRoute({ name: 'history' })).toContain('No scans yet');
 });
 
-test('the chat tab renders the decision-support and curated knowledge banner', () => {
+test('the chat tab renders the decision-support and offline mode badge', () => {
   const output = render('chat');
-  expect(output).toContain('Curated Offline Knowledge');
+  expect(output).toContain('Offline: stored remedies');
   expect(output).toContain('Decision support only');
 });
 
@@ -86,12 +87,14 @@ test('the trash route renders its empty state', () => {
   expect(renderRoute({ name: 'trash' })).toContain('Trash is empty');
 });
 
-test('Home screen renders all prominent actions', () => {
+test('Home screen renders prominent real actions without mock Carabao or #042', () => {
   const tree = render('home');
-  expect(tree).toContain('Take or Choose Photo');
-  expect(tree).toContain('View History');
-  expect(tree).toContain('Mangga Carabao #042');
-  expect(tree).toContain('Carabao Mango');
+  expect(tree).toContain('Open camera');
+  expect(tree).toContain('View all');
+  expect(tree).toContain('Choose a location');
+  expect(tree).toContain('Mango');
+  expect(tree).not.toContain('Carabao');
+  expect(tree).not.toContain('#042');
 });
 
 test('onOpenChat routes to the blank chat tab', () => {
@@ -105,28 +108,43 @@ test('onOpenChat routes to the blank chat tab', () => {
   expect(shell.nav.selectTab).toHaveBeenCalledWith('chat');
 });
 
-test('onOpenMonitoring routes to the persisted monitoring list', () => {
+test('onOpenMonitoring routes to the records tab when a monitoring session exists', () => {
   let tree!: ReactTestRenderer;
   const shell = makeShell();
   shell.nav.selectTab = jest.fn();
-  shell.data.allScans = [{ id: 'scan-1', emoji: '🍌', title: 'Banana', status: 'healthy', detail: 'test', timeLabel: 'Now' }];
+  shell.monitoringList.rows = [
+    {
+      id: 'm1',
+      sourceScanId: 'scan-1',
+      source: { id: 'scan-1', emoji: '🥭', title: 'Mango Plot A', status: 'healthy', detail: 'Active', timeLabel: 'Now', fruitKey: 'mango' },
+      checkpoints: [
+        {
+          id: 'cp-1',
+          dayNumber: 1,
+          scheduledDate: 0,
+          completedDate: 0,
+          observation: null,
+          note: null,
+          photoUri: null,
+        },
+      ],
+    },
+  ];
   
   act(() => { tree = renderer.create(<TabBody shell={shell} tab="home" />); });
   
-  act(() => { findPressable(tree, 'Mangga Carabao #042').props.onPress(); });
-  expect(shell.nav.selectTab).toHaveBeenCalledWith('monitoring');
+  act(() => { findPressable(tree, 'Mango Plot A').props.onPress(); });
+  expect(shell.nav.selectTab).toHaveBeenCalledWith('records');
 });
 
-test('onOpenMonitoring shows the list even when no scans exist', () => {
+test('home renders empty recent scans state when no scans exist', () => {
   let tree!: ReactTestRenderer;
   const shell = makeShell();
-  shell.nav.selectTab = jest.fn();
   shell.data.allScans = [];
   
   act(() => { tree = renderer.create(<TabBody shell={shell} tab="home" />); });
   
-  act(() => { findPressable(tree, 'Mangga Carabao #042').props.onPress(); });
-  expect(shell.nav.selectTab).toHaveBeenCalledWith('monitoring');
+  expect(textOf(tree.root)).toContain('No scans yet');
 });
 
 test('fresh truthful result adapters browse crop knowledge and start monitoring', () => {
@@ -229,7 +247,7 @@ test('result route with demo-sample renders honest no-model ResultScreen', () =>
 
 test('TabBar and RouteBar return null so no stacked legacy AppBar renders', () => {
   const shell = makeShell();
-  for (const tab of ['home', 'monitoring', 'chat', 'account'] as const) {
+  for (const tab of ['home', 'records', 'chat', 'account'] as const) {
     let tree!: ReactTestRenderer;
     act(() => {
       tree = renderer.create(<TabBar shell={shell} tab={tab} />);
@@ -240,6 +258,7 @@ test('TabBar and RouteBar return null so no stacked legacy AppBar renders', () =
     { name: 'history' as const },
     { name: 'climate' as const },
     { name: 'settings' as const },
+    { name: 'privacy' as const },
     { name: 'account' as const },
     { name: 'monitoring' as const, sessionId: 'scan-1' },
   ]) {
@@ -257,16 +276,17 @@ test('activeNavKey maps active routes to BottomNav keys', () => {
   expect(activeNavKey('home', { name: 'capture' })).toBe('scan');
   expect(activeNavKey('home', { name: 'captureResult', scanId: 's1', photoUri: 'file:///a.jpg', view: 'summary' })).toBe('scan');
   expect(activeNavKey('home', { name: 'result', scanId: 's1' })).toBe('scan');
-  expect(activeNavKey('home', { name: 'monitoring', sessionId: 's1' })).toBe('monitoring');
+  expect(activeNavKey('home', { name: 'monitoring', sessionId: 's1' })).toBe('records');
   expect(activeNavKey('home', { name: 'account' })).toBe('account');
   expect(activeNavKey('home', { name: 'login' })).toBe('account');
   expect(activeNavKey('home', { name: 'signup' })).toBe('account');
   expect(activeNavKey('home', { name: 'forgotPassword' })).toBe('account');
   expect(activeNavKey('home', { name: 'resetPassword' })).toBe('account');
   expect(activeNavKey('home', { name: 'modelStatus' })).toBe('account');
+  expect(activeNavKey('home', { name: 'privacy' })).toBe('account');
   expect(activeNavKey('home', { name: 'trash' })).toBe('account');
   expect(activeNavKey('home', { name: 'settings' })).toBe('account');
-  expect(activeNavKey('account', { name: 'history' })).toBe('home');
+  expect(activeNavKey('account', { name: 'history' })).toBe('records');
   expect(activeNavKey('account', { name: 'climate' })).toBe('home');
   expect(activeNavKey('account', { name: 'locationPicker' })).toBe('home');
   expect(activeNavKey('account', { name: 'varietyInfo', fruitKey: 'mango' })).toBe('home');

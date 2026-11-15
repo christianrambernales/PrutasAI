@@ -19,7 +19,7 @@ export function makeShell(over: Partial<Shell> = {}): Shell {
     data: {
       db, accountScope: { activeAccountId: null }, fruits: [], varietiesByFruit: {}, strainsByFruit: {}, sourcesByFruit: {},
       diseasesByFruit: {},
-      scanGroups: [], allScans: [], trashedConversations: [],
+      scanGroups: [], allScans: [], trashedConversations: [], trashedScans: [],
       statuses: [], capability: { headline: '', detail: '' } as never,
       depth: 0, readyCount: 0, aiAvailable: false, bumpData: jest.fn(),
     },

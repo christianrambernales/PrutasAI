@@ -1,9 +1,9 @@
 import React from 'react';
 import { CONTENT_VERSION } from '../../core/db/appDatabase';
-import { findScan } from '../../core/db/repositories/scans';
+import { findScan, restoreScan } from '../../core/db/repositories/scans';
 import { deleteMonitoringSession } from '../../core/db/repositories/monitoring';
 import { restoreConversation } from '../../core/db/repositories/conversations';
-import { deleteConversationEverywhere } from '../../core/sync/purgeTrash';
+import { deleteConversationEverywhere, deleteScanEverywhere } from '../../core/sync/purgeTrash';
 import { AccountScreen } from '../../features/account/AccountScreen';
 import { EmailConfirmationScreen } from '../../features/account/EmailConfirmationScreen';
 import { ForgotPasswordScreen } from '../../features/account/ForgotPasswordScreen';
@@ -17,6 +17,7 @@ import { MonitoringScreen } from '../../features/monitoring/MonitoringScreen';
 import type { MonitoringController } from '../../features/monitoring/useMonitoring';
 import { CaptureResultScreen } from '../../features/result/CaptureResultScreen';
 import { ResultScreen } from '../../features/result/ResultScreen';
+import { PrivacyScreen } from '../../features/settings/PrivacyScreen';
 import { SettingsScreen } from '../../features/settings/SettingsScreen';
 import { TrashScreen } from '../../features/trash/TrashScreen';
 import { VarietyInfoScreen } from '../../features/varietyInfo/VarietyInfoScreen';
@@ -53,8 +54,10 @@ export function routeTitle(route: Route, t: Strings, fruits: FruitSummary[], lan
       return t.titleMonitoring;
     case 'settings':
       return t.titleSettings;
+    case 'privacy':
+      return t.privacyScreenTitle;
     case 'modelStatus':
-      return t.titleModelStatus;
+      return t.aboutTitle;
     case 'locationPicker':
       return t.titleLocationPicker;
     case 'account':
@@ -80,7 +83,7 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
   } = shell.nav;
   const {
     db, fruits, varietiesByFruit, strainsByFruit, sourcesByFruit, diseasesByFruit, allScans,
-    trashedConversations, statuses, capability, depth, readyCount, aiAvailable, bumpData, accountScope,
+    trashedConversations, trashedScans, statuses, capability, depth, readyCount, aiAvailable, bumpData, accountScope,
   } = shell.data;
 
   switch (r.name) {
@@ -107,7 +110,7 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       if (r.scanId === 'demo-sample' || !record) {
         return (
           <ResultScreen
-            onStartMonitoring={() => selectTab('monitoring')}
+            onStartMonitoring={() => selectTab('records')}
             onAskAssistant={() => selectTab('chat')}
           />
         );
@@ -238,6 +241,8 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       );
     case 'modelStatus':
       return <ModelStatusScreen language={app.language} onBack={back} />;
+    case 'privacy':
+      return <PrivacyScreen onBack={back} />;
     case 'locationPicker':
       return (
         <LocationPickerScreen
@@ -343,13 +348,14 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
             }
           }}
           onOpenModels={() => push({ name: 'modelStatus' })}
+          onOpenPrivacy={() => push({ name: 'privacy' })}
           onOpenHistory={() => push({ name: 'history' })}
           onOpenAccount={account.openAccount}
           onOpenTrash={() => push({ name: 'trash' })}
           modelsLabel={`${t.modelsInstalled(readyCount, statuses.length)} · ${t.modelInferenceUnverified}`}
           historyLabel={`${allScans.length} scans stored on this device`}
           accountLabel={account.account.email ?? t.accountSignedOut}
-          trashedCount={trashedConversations.length}
+          trashedCount={trashedConversations.length + trashedScans.length}
           contentVersion={CONTENT_VERSION}
         />
       );
@@ -386,7 +392,24 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       return (
         <TrashScreen
           conversations={trashedConversations}
+          scans={trashedScans}
           onBack={back}
+          onRestoreScan={uuids => {
+            const restoredAt = new Date().toISOString();
+            db.transaction(() => {
+              uuids.forEach(uuid => {
+                restoreScan(db, uuid, restoredAt, accountScope);
+              });
+            });
+            bumpData();
+          }}
+          onDeleteScanForever={async uuids => {
+            for (const uuid of uuids) {
+              const deleted = await deleteScanEverywhere(db, uuid, { scope: accountScope });
+              if (!deleted) throw new Error('Permanent deletion unavailable');
+              bumpData();
+            }
+          }}
           onRestore={uuids => {
             const restoredAt = new Date().toISOString();
             db.transaction(() => {

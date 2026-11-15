@@ -9,7 +9,7 @@ import { ConsentScreen } from '../consent/ConsentScreen';
 import { ErrorBoundary } from '../../ui/components/ErrorBoundary';
 import { LanguageProvider, strings } from '../../ui';
 import { RETENTION_DAYS } from '../../core/sync/purgeTrash';
-import { press, pressAsync, textOf } from '../../testing/interaction';
+import { findPressable, press, pressAsync, textOf } from '../../testing/interaction';
 import type { ConversationSummary } from '../../core/db/repositories/conversations';
 import type { Language } from '../../ui';
 
@@ -28,8 +28,8 @@ const emptyFruits = {
 };
 
 describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', () => {
-  describe('ModelStatusScreen & ModelStatusView (Screen 17)', () => {
-    it('truthfully displays no-weights status and thesis phase disclosure without claiming ready to diagnose', () => {
+  describe('ModelStatusScreen & ModelStatusView (About PrutasAI)', () => {
+    it('truthfully displays plain-language About screen without claiming ready to diagnose or dev jargon', () => {
       const onBack = jest.fn();
       const t = strings('EN');
       const tree = render(
@@ -39,19 +39,23 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('Thesis Phase Disclosure');
-      expect(text).toContain('No Weights');
+      expect(text).toContain(t.aboutTitle);
+      expect(text).toContain(t.aboutPlainSummary);
+      expect(text).toContain(t.aboutNoModelsReadyPlain);
+      expect(text).toContain(t.aboutHowItWorksTitle);
+      expect(text).toContain(t.pipelineStage1Title);
+      expect(text).toContain(t.pipelineStage2Title);
+      expect(text).toContain(t.pipelineStage3Title);
+      expect(text).toContain(t.modelNoWeights);
       expect(text).not.toContain('Ready to diagnose');
-      expect(text).toContain('Pipeline Stages');
-      expect(text).toContain('Stage 1: Fruit Detector (YOLO)');
-      expect(text).toContain('Stage 2: Variety Classifier');
-      expect(text).toContain('Stage 3: Disease & Lesion Segmentation');
+      expect(text).not.toMatch(/\b(YOLO|ONNX|TFLite|SQLite|MobileNet|manifest|weights)\b/i);
 
       press(tree, t.goBack);
       expect(onBack).toHaveBeenCalledTimes(1);
     });
 
-    it('renders truthful model status view in Filipino', () => {
+    it('renders truthful plain-language About screen in Filipino', () => {
+      const t = strings('FIL');
       const tree = render(
         <LanguageProvider language="FIL">
           <ModelStatusScreen language="FIL" />
@@ -59,10 +63,10 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('Katayuan ng AI Model');
-      expect(text).toContain('Yugto ng Thesis Prototype');
-      expect(text).toContain('Mga Yugto ng Pipeline (Pipeline Stages)');
-      expect(text).toContain('Walang Weights');
+      expect(text).toContain(t.aboutTitle);
+      expect(text).toContain(t.aboutPlainSummary);
+      expect(text).toContain(t.aboutHowItWorksTitle);
+      expect(text).toContain(t.modelNoWeights);
     });
 
     it('renders empty declared models truthfully in ModelStatusView fixture', () => {
@@ -80,50 +84,10 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('AI Model Registry');
-      expect(text).toContain('Thesis Phase Disclosure');
-      expect(text).toContain('No Weights');
+      expect(text).toContain(t.aboutTitle);
+      expect(text).toContain(t.aboutNoModelsReadyPlain);
+      expect(text).toContain(t.modelNoWeights);
       expect(text).not.toContain('Ready to diagnose');
-    });
-
-    it('renders ModelStatusScreen matching prototype stages 1:1', () => {
-      const onBack = jest.fn();
-      const tree = render(
-        <LanguageProvider language="EN">
-          <ModelStatusScreen onBack={onBack} language="EN" />
-        </LanguageProvider>,
-      );
-
-      const text = textOf(tree.root);
-      expect(text).toContain('AI Model Registry');
-      expect(text).toContain('On-Device Neural Pipeline Health');
-      expect(text).toContain('Thesis Phase Disclosure');
-      expect(text).toContain('No model weights are bundled in this current verification phase');
-      expect(text).toContain('Stage 1: Fruit Detector (YOLO)');
-      expect(text).toContain('Stage 2: Variety Classifier');
-      expect(text).toContain('Stage 3: Disease & Lesion Segmentation');
-      expect(text).toContain('No Weights');
-
-      press(tree, 'Back to Account & Settings');
-      expect(onBack).toHaveBeenCalled();
-    });
-
-    it('renders ModelStatusScreen in Filipino matching prototype 1:1', () => {
-      const onBack = jest.fn();
-      const tree = render(
-        <LanguageProvider language="FIL">
-          <ModelStatusScreen onBack={onBack} language="FIL" />
-        </LanguageProvider>,
-      );
-
-      const text = textOf(tree.root);
-      expect(text).toContain('Katayuan ng AI Model');
-      expect(text).toContain('On-Device Inference Pipeline Health');
-      expect(text).toContain('Yugto ng Thesis Prototype');
-      expect(text).toContain('Walang model weights file na naka-bundle sa phase na ito');
-      expect(text).toContain('Mga Yugto ng Pipeline (Pipeline Stages)');
-      expect(text).toContain('Walang Weights');
-      expect(text).toContain('Bumalik sa Account & Settings');
     });
   });
 
@@ -177,7 +141,7 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       expect(onRestore).toHaveBeenCalledWith([fakeConversation.uuid]);
     });
 
-    it('uses automatic 15-day retention without manual permanent-delete controls', () => {
+    it('renders 15-day retention countdown and permanent delete option when handler provided', () => {
       const t = strings('EN');
       const tree = render(
         <LanguageProvider language="EN">
@@ -190,8 +154,8 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('15-Day retention policy before permanent purge');
-      expect(text).not.toContain(t.deleteForever);
+      expect(text).toContain(t.trashRetentionNotice);
+      expect(text).toContain(t.deleteForever);
     });
 
     it('invokes onBack when Back is pressed', () => {
@@ -212,7 +176,8 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       expect(onBack).toHaveBeenCalledTimes(1);
     });
 
-    it('renders TrashScreen with 15-day notice and restore button matching prototype', () => {
+    it('renders TrashScreen with shared 15-day notice and restore button', () => {
+      const t = strings('EN');
       const onRestore = jest.fn();
       const onBack = jest.fn();
       const tree = render(
@@ -226,21 +191,21 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('Trash Manager');
-      expect(text).toContain('15-Day retention policy before permanent purge');
-      expect(text).toContain('Notice: Only chat conversations support soft-delete retention');
+      expect(text).toContain(t.titleTrash);
+      expect(text).toContain(t.trashRetentionNotice);
       expect(text).toContain('Anthracnose chat');
       expect(text).toContain('Deleted Oct 8, 2026');
-      expect(text).toContain('Restore');
+      expect(text).toContain(t.restore);
 
       press(tree, 'Restore Anthracnose chat');
       expect(onRestore).toHaveBeenCalledWith(['1']);
 
-      press(tree, 'Back to Account');
+      press(tree, t.goBack);
       expect(onBack).toHaveBeenCalled();
     });
 
-    it('renders TrashScreen empty state in Filipino matching prototype', () => {
+    it('renders TrashScreen empty state in Filipino', () => {
+      const t = strings('FIL');
       const onBack = jest.fn();
       const tree = render(
         <LanguageProvider language="FIL">
@@ -254,10 +219,10 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('Basurahan (Trash)');
-      expect(text).toContain('15-Araw na soft-delete bago tuluyang burahin');
-      expect(text).toContain('Walang laman ang basurahan.');
-      expect(text).toContain('Bumalik sa Account');
+      expect(text).toContain(t.titleTrash);
+      expect(text).toContain(t.trashRetentionNotice);
+      expect(text).toContain(t.trashEmpty);
+      expect(findPressable(tree, t.goBack)).toBeDefined();
     });
   });
 
@@ -279,11 +244,10 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('Maligayang Pagdating sa PrutasAI');
+      expect(text).toContain('Welcome to PrutasAI');
       expect(text).toContain(t.welcomePathOfflineTitle);
       expect(text).toContain(t.welcomePathAccountTitle);
       expect(text).not.toContain(t.onboardingStepMode);
-      expect(text).not.toContain(t.welcomeTitle);
 
       // Language toggle
       press(tree, 'FIL');
@@ -331,7 +295,7 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
-      expect(text).toContain('Maligayang Pagdating sa PrutasAI');
+      expect(text).toContain('Welcome to PrutasAI');
       expect(text).toContain('Decision-support tool for Mango, Banana, and Papaya growers');
       expect(text).toContain('Select Language');
       expect(text).toContain('Continue Fully Offline (Recommended)');

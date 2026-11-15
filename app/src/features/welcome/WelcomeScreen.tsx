@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   AppText,
-  BtnSubtle,
   Button,
+  Card,
   Col,
   COLORS,
-  FONTS,
-  FrostedCard,
-  GreenTopCell,
+  CropIllustration,
+  Header,
+  Icon,
+  LoadingState,
+  RADIUS,
+  Row,
+  Screen,
   SPACING,
   useLanguage,
   useT,
@@ -49,6 +53,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [lastPath, setLastPath] = useState<'account' | 'offline' | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   const handleOffline = onContinueOffline ?? onChooseLocal ?? onChooseOffline;
   const handleAccount = onCreateAccount ?? onChooseAccount;
@@ -79,303 +84,251 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
     }
   };
 
-  const headerIcon = (
-    <View style={styles.iconCircle}>
-      <Text style={styles.iconEmoji}>🍊</Text>
-    </View>
-  );
+  const offlineLabel = isFil
+    ? 'Magpatuloy nang Ganap na Offline (Rekomendado)'
+    : 'Continue Fully Offline (Recommended)';
+  const accountLabel = isFil
+    ? 'Gumawa ng Account (Opsyonal na Cloud Sync)'
+    : 'Create Account (Optional Sync)';
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* 1:1 Prototype Green Top Cell Header */}
-      <GreenTopCell
-        centered
-        headerIcon={headerIcon}
-        title="Maligayang Pagdating sa PrutasAI"
-        subtitle={
-          isFil
-            ? 'Pangsuporta sa desisyon sa pananim na Mangga, Saging, at Papaya'
-            : 'Decision-support tool for Mango, Banana, and Papaya growers'
-        }
-      />
+    <Screen testID="welcome-screen">
+      <Header title={t.welcomeHeaderTitle} />
 
-      {/* 1:1 Prototype Language Selector Card */}
-      <FrostedCard style={styles.langCard}>
-        <View style={styles.langInfo}>
-          <Text style={styles.langTitle}>
-            {isFil ? 'Piliin ang Wika' : 'Select Language'}
-          </Text>
-          <Text style={styles.langSub}>
-            {isFil ? 'Filipino (Tagalog)' : 'English'}
-          </Text>
-        </View>
-        <View style={styles.langBtnRow}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        <Col gap={SPACING.md}>
+          <Card>
+            <Col gap={SPACING.sm} align="center">
+              <Row gap={SPACING.sm} align="center" justify="center">
+                <CropIllustration crop="mango" size={44} />
+                <CropIllustration crop="banana" size={44} />
+                <CropIllustration crop="papaya" size={44} />
+              </Row>
+              <AppText variant="body" color={COLORS.textSecondary} style={styles.centered}>
+                {t.welcomeSubtitle}
+              </AppText>
+            </Col>
+          </Card>
+
+          <Card>
+            <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+              <Col style={styles.flexText} gap={2}>
+                <AppText variant="bodySemi">{t.welcomeSelectLanguage}</AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {isFil ? 'Filipino' : 'English'}
+                </AppText>
+              </Col>
+
+              <Row gap={SPACING.xs}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Filipino language"
+                  accessibilityState={{ selected: isFil }}
+                  onPress={() => void onSelectLanguage?.('FIL')}
+                  onFocus={() => setFocusedKey('lang-fil')}
+                  onBlur={() => setFocusedKey(cur => (cur === 'lang-fil' ? null : cur))}
+                  style={({ pressed }) => [
+                    styles.langButton,
+                    isFil && styles.langButtonActive,
+                    pressed && styles.pressed,
+                    focusedKey === 'lang-fil' && styles.focused,
+                  ]}
+                >
+                  <AppText
+                    variant="secondarySemi"
+                    color={isFil ? COLORS.surface : COLORS.text}
+                  >
+                    FIL
+                  </AppText>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="English language"
+                  accessibilityState={{ selected: !isFil }}
+                  onPress={() => void onSelectLanguage?.('EN')}
+                  onFocus={() => setFocusedKey('lang-en')}
+                  onBlur={() => setFocusedKey(cur => (cur === 'lang-en' ? null : cur))}
+                  style={({ pressed }) => [
+                    styles.langButton,
+                    !isFil && styles.langButtonActive,
+                    pressed && styles.pressed,
+                    focusedKey === 'lang-en' && styles.focused,
+                  ]}
+                >
+                  <AppText
+                    variant="secondarySemi"
+                    color={!isFil ? COLORS.surface : COLORS.text}
+                  >
+                    EN
+                  </AppText>
+                </Pressable>
+              </Row>
+            </Row>
+          </Card>
+
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Filipino language"
-            onPress={() => onSelectLanguage?.('FIL')}
-            style={[
-              styles.langBtn,
-              isFil ? styles.langBtnActive : styles.langBtnInactive,
+            accessibilityLabel={offlineLabel}
+            accessibilityState={{ selected: lastPath === 'offline', disabled: busy }}
+            disabled={busy}
+            onPress={() => void handlePathPress('offline')}
+            onFocus={() => setFocusedKey('path-offline')}
+            onBlur={() => setFocusedKey(cur => (cur === 'path-offline' ? null : cur))}
+            style={({ pressed }) => [
+              styles.pathCard,
+              styles.pathPrimary,
+              lastPath === 'offline' && styles.pathSelected,
+              pressed && styles.pressed,
+              focusedKey === 'path-offline' && styles.focused,
             ]}
           >
-            <Text
-              style={[
-                styles.langBtnText,
-                isFil ? styles.langBtnTextActive : styles.langBtnTextInactive,
-              ]}
-            >
-              🇵🇭 FIL
-            </Text>
+            <Row gap={SPACING.sm} align="flex-start">
+              <View style={styles.pathIconBox}>
+                <Icon name="shield" size={22} color={COLORS.primary} />
+              </View>
+              <Col style={styles.flexText} gap={4}>
+                <AppText variant="bodySemi" color={COLORS.primary}>
+                  {offlineLabel}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {isFil
+                    ? 'Walang account o internet na kailangan. Lahat ng litrato at tala ay mananatili lamang sa telepono.'
+                    : 'No registration needed. Photographs and records remain completely on-device.'}
+                </AppText>
+              </Col>
+            </Row>
           </Pressable>
+
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="English language"
-            onPress={() => onSelectLanguage?.('EN')}
-            style={[
-              styles.langBtn,
-              !isFil ? styles.langBtnActive : styles.langBtnInactive,
+            accessibilityLabel={accountLabel}
+            accessibilityState={{ selected: lastPath === 'account', disabled: busy }}
+            disabled={busy}
+            onPress={() => void handlePathPress('account')}
+            onFocus={() => setFocusedKey('path-account')}
+            onBlur={() => setFocusedKey(cur => (cur === 'path-account' ? null : cur))}
+            style={({ pressed }) => [
+              styles.pathCard,
+              lastPath === 'account' && styles.pathSelected,
+              pressed && styles.pressed,
+              focusedKey === 'path-account' && styles.focused,
             ]}
           >
-            <Text
-              style={[
-                styles.langBtnText,
-                !isFil ? styles.langBtnTextActive : styles.langBtnTextInactive,
-              ]}
-            >
-              🇺🇸 EN
-            </Text>
+            <Row gap={SPACING.sm} align="flex-start">
+              <View style={styles.pathIconBox}>
+                <Icon name="cloud" size={22} color={COLORS.info} />
+              </View>
+              <Col style={styles.flexText} gap={4}>
+                <AppText variant="bodySemi">{accountLabel}</AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {isFil
+                    ? 'I-sync ang mga tala ng pagsubaybay sa pagitan ng mga telepono gamit ang iyong email.'
+                    : 'Sync monitoring checkpoints across devices using your email.'}
+                </AppText>
+              </Col>
+            </Row>
           </Pressable>
-        </View>
-      </FrostedCard>
 
-      {/* 1:1 Prototype Path 1: Recommended Offline Guest */}
-      <FrostedCard
-        onPress={() => handlePathPress('offline')}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isFil
-            ? 'Magpatuloy nang Ganap na Offline (Rekomendado)'
-            : 'Continue Fully Offline (Recommended)'
-        }
-        accessibilityState={{ selected: lastPath === 'offline', disabled: busy }}
-        style={[
-          styles.pathCard,
-          styles.path1Card,
-          lastPath === 'offline' && styles.pathCardSelected,
-        ]}
-      >
-        <View style={styles.pathRow}>
-          <Text style={styles.pathEmoji}>🔒</Text>
-          <View style={styles.pathContent}>
-            <Text style={[styles.pathTitle, styles.path1Title]}>
-              {isFil
-                ? 'Magpatuloy nang Ganap na Offline (Rekomendado)'
-                : 'Continue Fully Offline (Recommended)'}
-            </Text>
-            <Text style={styles.pathBlurb}>
-              {isFil
-                ? 'Walang account o internet na kailangan. Lahat ng litrato at tala ay mananatili lamang sa telepono.'
-                : 'No registration needed. Photographs and records remain completely on-device.'}
-            </Text>
-          </View>
-        </View>
-      </FrostedCard>
+          {error ? (
+            <Col gap={SPACING.sm}>
+              <AppText
+                variant="secondarySemi"
+                color={COLORS.error}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+              >
+                {t.onboardingSaveFailed}
+              </AppText>
+              <Button
+                label={t.retry}
+                onPress={() => {
+                  if (lastPath) void handlePathPress(lastPath);
+                }}
+                variant="secondary"
+              />
+            </Col>
+          ) : null}
 
-      {/* 1:1 Prototype Path 2: Optional Account Registration */}
-      <FrostedCard
-        onPress={() => handlePathPress('account')}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isFil
-            ? 'Gumawa ng Account (Opsyonal na Cloud Sync)'
-            : 'Create Account (Optional Sync)'
-        }
-        accessibilityState={{ selected: lastPath === 'account', disabled: busy }}
-        style={[
-          styles.pathCard,
-          lastPath === 'account' && styles.pathCardSelected,
-        ]}
-      >
-        <View style={styles.pathRow}>
-          <Text style={styles.pathEmoji}>☁️</Text>
-          <View style={styles.pathContent}>
-            <Text style={[styles.pathTitle, styles.path2Title]}>
-              {isFil
-                ? 'Gumawa ng Account (Opsyonal na Cloud Sync)'
-                : 'Create Account (Optional Sync)'}
-            </Text>
-            <Text style={styles.pathBlurb}>
-              {isFil
-                ? 'I-sync ang monitoring notes sa pagitan ng mga telepono gamit ang iyong email.'
-                : 'Sync monitoring checkpoints across devices using your email.'}
-            </Text>
-          </View>
-        </View>
-      </FrostedCard>
+          {busy ? <LoadingState label={t.signingIn} /> : null}
 
-      {/* Error Notice */}
-      {error && (
-        <Col gap={SPACING.sm}>
-          <AppText
-            variant="smSemi"
-            color={COLORS.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-          >
-            {t.onboardingSaveFailed}
-          </AppText>
           <Button
-            label={t.retry}
-            onPress={() => {
-              if (lastPath) void handlePathPress(lastPath);
-            }}
-            variant="secondary"
+            label={t.welcomeAlreadyHaveAccount}
+            variant="ghost"
+            disabled={busy}
+            onPress={() => void handleSignIn()}
+            fullWidth
           />
         </Col>
-      )}
-
-      {busy ? (
-        <AppText variant="sm" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
-          {t.onboardingSaving}
-        </AppText>
-      ) : null}
-
-      {/* 1:1 Prototype Footer Link: Already have an account? Log In */}
-      <View style={styles.footerRow}>
-        <BtnSubtle
-          label={isFil ? 'Mayroon nang account? Mag-log in' : 'Already have an account? Log In'}
-          textColor="#154d2e"
-          onPress={handleSignIn}
-          accessibilityLabel={t.welcomeAlreadyHaveAccount}
-          style={styles.signInBtn}
-        />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
-  },
-  iconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  iconEmoji: {
-    fontSize: 26,
-  },
-  langCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  langInfo: {
+  scroll: {
     flex: 1,
   },
-  langTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#1e293b',
+  container: {
+    flexGrow: 1,
+    padding: SPACING.md,
+    paddingBottom: SPACING.xl,
   },
-  langSub: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginTop: 2,
+  centered: {
+    textAlign: 'center',
   },
-  langBtnRow: {
-    flexDirection: 'row',
-    gap: 6,
+  flexText: {
+    flex: 1,
   },
-  langBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  langButton: {
+    minWidth: 52,
     minHeight: 48,
-    borderRadius: 8,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.fieldParchment,
     borderWidth: 1,
+    borderColor: COLORS.leafBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  langBtnActive: {
-    backgroundColor: '#fef3c7',
-    borderColor: '#fde68a',
-  },
-  langBtnInactive: {
-    backgroundColor: '#ffffff',
-    borderColor: 'rgba(21, 77, 46, 0.14)',
-  },
-  langBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: FONTS.bold,
-  },
-  langBtnTextActive: {
-    color: '#92400e',
-  },
-  langBtnTextInactive: {
-    color: '#64748b',
+  langButtonActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   pathCard: {
-    padding: 16,
+    minHeight: 72,
+    padding: SPACING.md,
+    borderRadius: RADIUS.card,
+    backgroundColor: COLORS.cardSurface,
+    borderWidth: 1.5,
+    borderColor: COLORS.leafBorder,
   },
-  path1Card: {
+  pathPrimary: {
+    backgroundColor: COLORS.primarySurface,
+    borderColor: COLORS.primary,
+  },
+  pathSelected: {
     borderWidth: 2,
-    borderColor: '#154d2e',
+    borderColor: COLORS.primaryDark,
   },
-  pathCardSelected: {
-    backgroundColor: '#f0fdf4',
-  },
-  pathRow: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'center',
-  },
-  pathEmoji: {
-    fontSize: 24,
-  },
-  pathContent: {
-    flex: 1,
-  },
-  pathTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-  },
-  path1Title: {
-    color: '#154d2e',
-  },
-  path2Title: {
-    color: '#1e293b',
-  },
-  pathBlurb: {
-    fontSize: 11,
-    lineHeight: 16,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginTop: 3,
-  },
-  footerRow: {
+  pathIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    flexShrink: 0,
   },
-  signInBtn: {
-    minHeight: 48,
-    justifyContent: 'center',
+  pressed: {
+    opacity: 0.85,
+  },
+  focused: {
+    borderColor: COLORS.focus,
+    borderWidth: 2,
   },
 });

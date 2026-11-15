@@ -95,28 +95,42 @@ test.each(['EN', 'FIL'] as const)('F-07-03-01 (R03) Home names language, bilingu
   const t = strings(language);
   const banana = preview.FRUITS.find(fruit => fruit.key === 'banana')!;
 
-  expect(byLabel(tree, t.prototypeViewHistory).props.accessibilityRole).toBe('button');
-  expect(byLabel(tree, language === 'FIL' ? banana.nameFil : banana.nameEn).props.accessibilityRole).toBe('button');
+  const bananaLabel = language === 'FIL' ? banana.nameFil : banana.nameEn;
+  expect(byLabel(tree, t.viewAll).props.accessibilityRole).toBe('button');
+  const bananaButton = tree.root.findAll(
+    n =>
+      n.props.accessibilityRole === 'button' &&
+      String(n.props.accessibilityLabel ?? '').startsWith(bananaLabel),
+  )[0];
+  expect(bananaButton).toBeTruthy();
 
   const locationLoading = render(
     <LanguageProvider language={language}>
       <HomeScreen {...homeProps(language)} climateLoading />
     </LanguageProvider>,
   );
-  expect(byLabel(locationLoading, `${t.setLocation}. ${t.fetchingWeather}`).props.accessibilityRole).toBe('button');
+  const homeProgress = locationLoading.root.find(node => node.props.accessibilityRole === 'progressbar');
+  expect(homeProgress.props.accessibilityLabel).toBe(t.fetchingWeather);
+  expect(homeProgress.props.accessibilityState).toMatchObject({ busy: true });
 
-  expect(textOf(tree.root)).toContain(t.prototypeTakeChoosePhoto);
-  expect(textOf(tree.root)).toContain(t.prototypePhotoStorageBlurb);
+  expect(textOf(tree.root)).toContain(t.scanHeadline);
+  expect(textOf(tree.root)).toContain(t.scanBlurb);
 });
 
 test.each(['EN', 'FIL'] as const)('F-07-03-02 (R04) Climate localizes layout and announces loading/error without provider details in %s', language => {
   const t = strings(language);
-  const loading = renderClimate(language, { climate: null, status: 'loading', currentStatus: 'loading' });
+  const loading = renderClimate(language, {
+    climate: null,
+    normals: null,
+    suitability: null,
+    status: 'loading',
+    currentStatus: 'loading',
+  });
   const progress = loading.root.find(node => node.props.accessibilityRole === 'progressbar');
   expect(progress.props.accessibilityState).toMatchObject({ busy: true });
   expect(progress.props.accessibilityLiveRegion).toBe('polite');
+  expect(progress.props.accessibilityLabel).toBe(t.fetchingWeather);
   expect(textOf(loading.root)).toContain(t.fetchingWeather);
-  expect(textNode(loading, t.fetchingConditions).props.color).toBe(COLORS.textSecondary);
 
   const failed = renderClimate(language, {
     status: 'error', currentStatus: 'error', error: 'https://private.invalid/?token=secret',
@@ -127,12 +141,10 @@ test.each(['EN', 'FIL'] as const)('F-07-03-02 (R04) Climate localizes layout and
   expect(textOf(failed.root)).not.toContain('secret');
 
   const ready = renderClimate(language);
-  const changeLabel = language === 'FIL' ? 'Palitan ang lokasyon' : 'Change location';
-  expect(byLabel(ready, changeLabel).props.accessibilityRole).toBe('button');
-  const histogram = ready.root.find(node => node.props.accessibilityLabel === '12-Month rainfall histogram');
-  expect(histogram.props.accessibilityRole).toBe('image');
-  const expectedSuitability = language === 'FIL' ? 'Mangga: Angkop sa Kasalukuyan' : 'Mango: Highly Suitable';
-  expect(textNode(ready, expectedSuitability).props.color).toBe(COLORS.primary);
+  expect(byLabel(ready, t.changeLocation).props.accessibilityRole).toBe('button');
+  expect(byLabel(ready, t.viewAsTable).props.accessibilityRole).toBe('button');
+  expect(textOf(ready.root)).toContain(t.monthlyNormals);
+  expect(textOf(ready.root)).toContain(t.evidenceTolerated);
 });
 
 test.each(['EN', 'FIL'] as const)('F-07-03-03 (R05) Chat exposes pending, retry, send and conversation actions in %s', language => {
@@ -181,7 +193,11 @@ test.each(['EN', 'FIL'] as const)('F-07-03-04 (R06) History labels search and an
     </LanguageProvider>,
   );
   expect(byLabel(search, t.searchScans).props.accessibilityRole).toBe('search');
-  expect(byLabel(search, t.filterAll).props.accessibilityState).toMatchObject({ selected: true });
+  const allChip = search.root.findAll(
+    n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === t.filterAll,
+  )[0];
+  expect(allChip).toBeTruthy();
+  expect(allChip.props.accessibilityState).toMatchObject({ selected: true });
 
   const empty = render(
     <LanguageProvider language={language}>

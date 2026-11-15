@@ -49,6 +49,7 @@ export interface MonitoringListScreenProps {
   onDeleteSession?: (sessionId: string) => void;
   activeFilter?: MonitoringFilter;
   onSelectFilter?: (filter: MonitoringFilter) => void;
+  embedded?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -91,6 +92,7 @@ export function MonitoringListScreen({
   onDeleteSession,
   activeFilter: controlledFilter,
   onSelectFilter,
+  embedded = false,
   style,
 }: MonitoringListScreenProps) {
   const t = useT();
@@ -156,10 +158,12 @@ export function MonitoringListScreen({
 
   return (
     <Screen style={style}>
-      <Header
-        title={t.monitoringListTitle}
-        subtitle={t.monitoringListSubtitle}
-      />
+      {!embedded ? (
+        <Header
+          title={t.monitoringListTitle}
+          subtitle={t.monitoringListSubtitle}
+        />
+      ) : null}
 
       <ScreenBody>
         <Col gap={SPACING.md}>

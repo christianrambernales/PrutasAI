@@ -1,10 +1,19 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import {
-  BtnOrangeFull,
-  BtnSubtle,
-  FrostedCard,
-  GreenTopCell,
+  AppText,
+  Button,
+  Card,
+  Col,
+  COLORS,
+  ErrorSummary,
+  FormField,
+  Header,
+  Icon,
+  RADIUS,
+  Row,
+  Screen,
+  SPACING,
   useT,
 } from '../../ui';
 import { EmailConfirmationScreen } from './EmailConfirmationScreen';
@@ -26,9 +35,7 @@ export function SignUpScreen(props: SignUpScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordVisible, setPasswordVisible] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-
   const isFil = t.logInTitle === 'Mag-log in';
 
   if (props.confirmationPendingEmail) {
@@ -63,273 +70,133 @@ export function SignUpScreen(props: SignUpScreenProps) {
   };
 
   const displayError = localError || props.error;
+  const submitLabel = props.busy ? t.signingIn : t.signUp;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.body}>
-        <GreenTopCell
-          title={isFil ? 'Gumawa ng Account' : 'Create Account'}
-          subtitle={isFil ? 'Opsyonal: Gamitin ang app nang walang rehistro kung nais' : 'Optional: Core diagnosis & guidance remain 100% offline'}
-          rightAction={props.onCancel ? (
-            <BtnSubtle
-              label={`✕ ${isFil ? 'Kanselahin' : 'Cancel'}`}
-              textColor="#ffffff"
-              onPress={props.onCancel}
-              accessibilityLabel={t.cancel}
-              style={styles.cancelBtn}
-            />
-          ) : null}
-        />
+    <Screen testID="signup-screen">
+      <Header
+        title={t.signUp}
+        onBack={props.onCancel}
+        backLabel={t.cancel}
+      />
 
-        <FrostedCard style={styles.formCard}>
-          {/* Email Field */}
-          <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>
-              {isFil ? 'Email Address' : 'Email Address'}
-            </Text>
-            <TextInput
-              style={styles.formInput}
-              value={email}
-              onChangeText={text => {
-                setEmail(text);
-                if (localError) setLocalError(null);
-              }}
-              placeholder="magsasaka@halimbawa.ph"
-              placeholderTextColor="#94a3b8"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              accessibilityLabel="Email"
-              returnKeyType="next"
-              editable={!props.busy}
-            />
-            <Text style={styles.formHelperText}>
-              {isFil ? 'Magpapadala ng confirmation link' : 'We will send a confirmation link'}
-            </Text>
-          </View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Col gap={SPACING.md}>
+          <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
+            <Icon name="shield" size={16} color={COLORS.primary} />
+            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+              {t.privacyPhotosOnDeviceBody}
+            </AppText>
+          </Row>
 
-          {/* Password Field */}
-          <View style={[styles.formGroup, { marginTop: 14 }]}>
-            <Text style={styles.formLabel}>
-              {isFil ? 'Password' : 'Password'}
-            </Text>
-            <View style={styles.passwordWrapper}>
-              <TextInput
-                style={styles.passwordInput}
+          <Card>
+            <Col gap={SPACING.md}>
+              <FormField
+                label={t.emailLabel}
+                value={email}
+                onChangeText={text => {
+                  setEmail(text);
+                  if (localError) setLocalError(null);
+                }}
+                placeholder="magsasaka@halimbawa.ph"
+                autoCapitalize="none"
+                keyboardType="email-address"
+                accessibilityLabel="Email"
+                returnKeyType="next"
+                editable={!props.busy}
+                helperText={isFil ? 'Magpapadala ng confirmation link' : 'We will send a confirmation link'}
+                testID="signup-email-input"
+              />
+
+              <FormField
+                label={t.passwordLabel}
                 value={password}
                 onChangeText={text => {
                   setPassword(text);
                   if (localError) setLocalError(null);
                 }}
-                secureTextEntry={!passwordVisible}
+                secureTextEntry
                 accessibilityLabel="Password"
                 returnKeyType="next"
                 editable={!props.busy}
+                helperText={isFil ? 'Hindi bababa sa 8 karakter' : 'At least 8 characters'}
+                testID="signup-password-input"
               />
-              <Pressable
-                accessibilityLabel={passwordVisible ? 'Hide' : 'Show'}
-                onPress={() => setPasswordVisible(v => !v)}
-                style={styles.passwordToggleBtn}
-                hitSlop={8}
-              >
-                <Text style={styles.passwordToggleText}>
-                  {passwordVisible ? '🙈 Hide' : '👁️ Show'}
-                </Text>
-              </Pressable>
-            </View>
-            <Text style={styles.formHelperText}>
-              {isFil ? 'Hindi bababa sa 8 karakter' : 'At least 8 characters'}
-            </Text>
-          </View>
 
-          {/* Confirm Password Field */}
-          <View style={[styles.formGroup, { marginTop: 14 }]}>
-            <Text style={styles.formLabel}>
-              {isFil ? 'Ulitin ang Password' : 'Confirm Password'}
-            </Text>
-            <View style={styles.passwordWrapper}>
-              <TextInput
-                style={styles.passwordInput}
+              <FormField
+                label={isFil ? 'Ulitin ang Password' : 'Confirm Password'}
                 value={confirmPassword}
                 onChangeText={text => {
                   setConfirmPassword(text);
                   if (localError) setLocalError(null);
                 }}
-                secureTextEntry={!passwordVisible}
+                secureTextEntry
                 accessibilityLabel="Confirm password"
                 returnKeyType="done"
                 onSubmitEditing={handleSubmit}
                 editable={!props.busy}
+                testID="signup-confirm-password-input"
               />
-            </View>
-          </View>
 
-          {/* Privacy Disclosure Notice */}
-          <View style={styles.privacyNoticeBox}>
-            <Text style={styles.privacyNoticeText}>
-              🔒 <Text style={styles.privacyNoticeBold}>{isFil ? 'Proteksyon sa Datos:' : 'Data Privacy:'}</Text>{' '}
-              {isFil
-                ? 'Lahat ng litrato ng pananim ay mananatili lamang sa iyong telepono at hindi ia-upload.'
-                : 'All fruit capture photographs remain strictly on this device.'}
-            </Text>
-          </View>
+              {displayError ? <ErrorSummary errors={[displayError]} /> : null}
 
-          {/* Error Message */}
-          {displayError ? (
-            <Text
-              style={styles.errorText}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-            >
-              {displayError}
-            </Text>
-          ) : null}
+              <Button
+                label={submitLabel}
+                accessibilityLabel={submitLabel}
+                variant="primary"
+                disabled={props.busy}
+                onPress={handleSubmit}
+                fullWidth
+              />
+            </Col>
+          </Card>
 
-          {/* Submit Button */}
-          <BtnOrangeFull
-            label={props.busy ? (isFil ? 'Pumapasok…' : 'Signing in…') : (isFil ? 'Irehistro ang Account' : 'Create Account')}
-            accessibilityLabel={props.busy ? t.signingIn : t.signUp}
-            onPress={handleSubmit}
-            disabled={props.busy}
-            style={{ marginTop: 8 }}
-          />
-        </FrostedCard>
-
-        {/* Alternative Navigation Paths */}
-        <View style={styles.altLinks}>
-          <BtnSubtle
-            label={isFil ? 'May account na? Mag-log in' : 'Already have an account? Log In'}
-            textColor="#154d2e"
-            onPress={props.onGoToSignIn}
-            accessibilityLabel={t.alreadyHaveAccount}
-            disabled={props.busy}
-            style={styles.linkBtn}
-          />
-          {props.onContinueOffline ? (
-            <BtnSubtle
-              label={isFil ? 'Magpatuloy nang Offline' : 'Continue Offline'}
-              textColor="#64748b"
-              onPress={props.onContinueOffline}
-              accessibilityLabel={t.continueOffline}
+          <Col gap={SPACING.xs}>
+            <Button
+              label={t.alreadyHaveAccount}
+              accessibilityLabel={t.alreadyHaveAccount}
+              variant="secondary"
               disabled={props.busy}
-              style={styles.linkBtn}
+              onPress={props.onGoToSignIn}
+              fullWidth
             />
-          ) : null}
-        </View>
-      </View>
-    </ScrollView>
+            {props.onContinueOffline ? (
+              <Button
+                label={t.continueOffline}
+                accessibilityLabel={t.continueOffline}
+                variant="ghost"
+                disabled={props.busy}
+                onPress={props.onContinueOffline}
+                fullWidth
+              />
+            ) : null}
+          </Col>
+        </Col>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f2f6f3',
   },
   container: {
     flexGrow: 1,
-    backgroundColor: '#f2f6f3',
+    padding: SPACING.md,
   },
-  cancelBtn: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  body: {
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
-  },
-  formCard: {
-    padding: 16,
-  },
-  formGroup: {
-    width: '100%',
-  },
-  formLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1c2820',
-    marginBottom: 6,
-  },
-  formInput: {
-    minHeight: 48,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#1c2820',
-  },
-  formHelperText: {
-    fontSize: 11,
-    color: '#64748b',
-    marginTop: 4,
-  },
-  passwordWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-  },
-  passwordInput: {
+  flexText: {
     flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#1c2820',
   },
-  passwordToggleBtn: {
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-  },
-  passwordToggleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#154d2e',
-  },
-  privacyNoticeBox: {
-    backgroundColor: '#f0fdf4',
+  infoBanner: {
+    backgroundColor: COLORS.primarySurface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    marginVertical: 10,
-  },
-  privacyNoticeText: {
-    fontSize: 11,
-    color: '#166534',
-    lineHeight: 16,
-  },
-  privacyNoticeBold: {
-    fontWeight: '700',
-  },
-  errorText: {
-    fontSize: 12,
-    color: '#dc2626',
-    fontWeight: '600',
-    marginVertical: 6,
-  },
-  altLinks: {
-    alignItems: 'center',
-    marginTop: 4,
-    gap: 4,
-  },
-  linkBtn: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
+    borderColor: COLORS.leafBorder,
   },
 });

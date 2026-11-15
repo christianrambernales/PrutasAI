@@ -49,7 +49,7 @@ test('a fresh install sees the Welcome choice before anything else', () => {
   expect(content).toContain('Continue Fully Offline (Recommended)');
   expect(content).toContain('Create Account (Optional Sync)');
   expect(content).toContain('Already have an account? Log In');
-  expect(content).not.toContain('Take or Choose Photo');
+  expect(content).not.toContain('Scan a fruit');
 });
 
 test('choosing offline goes straight to Home and keeps sync mode offline', async () => {
@@ -59,7 +59,7 @@ test('choosing offline goes straight to Home and keeps sync mode offline', async
   await chooseOffline(tree);
   const content = textOf(tree.root);
   expect(getSyncMode(db)).toBe('offline');
-  expect(content).toContain('Take or Choose Photo');
+  expect(content).toContain('Scan a fruit');
 });
 
 test('choosing an account discloses optional cloud sync on Welcome and opens sign-up rather than Home', async () => {
@@ -73,8 +73,8 @@ test('choosing an account discloses optional cloud sync on Welcome and opens sig
   await chooseAccount(tree);
   const content = textOf(tree.root);
   expect(getSyncMode(db)).toBe('account');
-  expect(content).toContain('Create Account');
-  expect(content).not.toContain('Take or Choose Photo');
+  expect(content).toContain('Create account');
+  expect(content).not.toContain('Scan a fruit');
 });
 
 test('Welcome is not shown again on subsequent launch after onboarding', async () => {
@@ -83,8 +83,8 @@ test('Welcome is not shown again on subsequent launch after onboarding', async (
 
   // A second mount against the same database is the next app launch.
   const second = render();
-  expect(textOf(second.root)).not.toContain('Maligayang Pagdating sa PrutasAI');
-  expect(textOf(second.root)).toContain('Take or Choose Photo');
+  expect(textOf(second.root)).not.toContain('Welcome to PrutasAI');
+  expect(textOf(second.root)).toContain('Scan a fruit');
 });
 
 test('an offline install without consent sees Welcome disclosure when opening the Account tab', () => {
@@ -109,8 +109,8 @@ test('acknowledging account sync from the gate continues on to Create Account', 
   await chooseAccount(tree);
 
   const content = textOf(tree.root);
-  expect(content).toContain('Create Account');
-  expect(content).toContain('Continue Offline');
+  expect(content).toContain('Create account');
+  expect(content).toContain('Continue offline');
 });
 
 test('Account tab sync mode toggles persist account vs offline selection in SQLite', async () => {
@@ -139,7 +139,7 @@ test('an offline user is not re-gated on Account once consent has been acknowled
   press(tree, 'Account');
 
   const content = textOf(tree.root);
-  expect(content).not.toContain('Maligayang Pagdating sa PrutasAI');
+  expect(content).not.toContain('Welcome to PrutasAI');
   expect(content).toContain('Account & Settings');
   expect(content).toContain('Guest Farmer');
 });
@@ -153,8 +153,8 @@ test('an install that already consented still lands on Create Account when it pi
   await chooseAccount(tree);
 
   const content = textOf(tree.root);
-  expect(content).toContain('Create Account');
-  expect(content).not.toContain('Take or Choose Photo');
+  expect(content).toContain('Create account');
+  expect(content).not.toContain('Scan a fruit');
 });
 
 test('account sign-in link on Welcome opens Log In directly', async () => {
@@ -162,8 +162,8 @@ test('account sign-in link on Welcome opens Log In directly', async () => {
   await pressAsync(tree, 'Already have an account? Log In');
   const content = textOf(tree.root);
   expect(content).toContain('Log In');
-  expect(content).toContain('Email Address');
-  expect(content).not.toContain('Take or Choose Photo');
+  expect(content).toContain('Email');
+  expect(content).not.toContain('Scan a fruit');
 });
 
 test('consent acknowledgement and retry are named controls; save failures are announced safely in Filipino', async () => {

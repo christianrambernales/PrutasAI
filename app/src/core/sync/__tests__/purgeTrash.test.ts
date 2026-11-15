@@ -1,4 +1,5 @@
-import { freshDb } from '../../db/testing/scanFixtures';
+import { freshDb, sampleScan } from '../../db/testing/scanFixtures';
+import { insertScan, listTrashedScans, softDeleteScan } from '../../db/repositories/scans';
 import {
   insertConversation, insertMessage, listMessages, listTrashedConversations, softDeleteConversation,
 } from '../../db/repositories/conversations';
@@ -138,4 +139,32 @@ test('the retention sweep deletes the remote row for every purged conversation',
   });
 
   expect(deleted).toEqual(['old']);
+});
+
+test('the retention sweep also hard-deletes trashed scans older than 15 days and keeps newer ones', async () => {
+  const db = freshDb();
+  insertScan(db, sampleScan({ uuid: 'old-scan', imageUri: 'file:///app/photos/old.jpg', isOwnedPhoto: true }));
+  insertScan(db, sampleScan({ uuid: 'new-scan', imageUri: 'file:///app/photos/new.jpg', isOwnedPhoto: true }));
+  softDeleteScan(db, 'old-scan', '2026-08-01T00:00:00.000Z');
+  softDeleteScan(db, 'new-scan', '2026-08-25T00:00:00.000Z');
+
+  const deletedFiles: string[] = [];
+  const deletedRemoteScans: string[] = [];
+  const mockStore = {
+    copyToOwned: async () => '',
+    deleteOwned: async (uri: string) => { deletedFiles.push(uri); },
+    cleanupOrphans: async () => 0,
+  };
+
+  const result = await purgeTrash({
+    db,
+    now: () => new Date('2026-08-30T00:00:00.000Z'),
+    photoStore: mockStore,
+    deleteRemoteScan: async uuid => { deletedRemoteScans.push(uuid); },
+  });
+
+  expect(result.purged).toBe(1);
+  expect(deletedRemoteScans).toEqual(['old-scan']);
+  expect(deletedFiles).toEqual(['file:///app/photos/old.jpg']);
+  expect(listTrashedScans(db).map(s => s.id)).toEqual(['new-scan']);
 });

@@ -135,11 +135,15 @@ test('sign-up fields, submit, and return-to-sign-in controls expose localized na
   );
   expect(Array.from(new Set(textInputs(tree).map(field => field.props.accessibilityLabel))))
     .toEqual(['Email', 'Password', 'Confirm password']);
-  expect(pressableRoles(tree).map(action => action.props.accessibilityLabel)).toEqual([
+  const labels = pressableRoles(tree).map(action => action.props.accessibilityLabel);
+  expect(labels).toEqual([
+    'Show password',
+    'Show password',
     'Signing in…',
     'Already have an account? Sign in',
   ]);
-  expect(pressableRoles(tree).every(action => action.props.accessibilityState?.disabled === true)).toBe(true);
+  const submitActions = pressableRoles(tree).filter(action => action.props.accessibilityLabel !== 'Show password');
+  expect(submitActions.every(action => action.props.accessibilityState?.disabled === true)).toBe(true);
 });
 
 test('Filipino sign-up actions are named in the selected language', () => {
@@ -153,6 +157,8 @@ test('Filipino sign-up actions are named in the selected language', () => {
   });
 
   expect(pressableRoles(tree).map(action => action.props.accessibilityLabel)).toEqual([
+    'Ipakita ang password',
+    'Ipakita ang password',
     'Gumawa ng akawnt',
     'May akawnt ka na? Mag-sign in',
   ]);
@@ -181,7 +187,7 @@ test('signup route via RouteBody passes onCancel={back} and renders Continue Off
   );
 
   const text = textOf(tree.root);
-  expect(text).toContain('Continue Offline');
+  expect(text).toContain('Continue offline');
   expect(text).not.toContain('🔒 Continue Offline');
 
   press(tree, shell.t.cancel);

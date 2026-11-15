@@ -115,10 +115,10 @@ test('Home renders prototype dashboard, camera actions, and crop profiles', () =
     />,
   );
   const content = texts(tree);
-  expect(content).toContain('Good day!');
-  expect(content).toContain('Take or Choose Photo');
+  expect(content).toContain('Scan a fruit');
+  expect(content).toContain('Open camera');
   expect(content).toContain('Banana');
-  expect(content).toContain('View History');
+  expect(content).toContain('View all');
 });
 
 test('Capture shows the framing hint and the on-device promise', () => {
@@ -180,10 +180,11 @@ test('Variety info renders agronomic thresholds and key vulnerabilities', () => 
       />,
     ),
   );
-  expect(content).toContain('Carabao Mango');
-  expect(content).toContain('Agronomic Thresholds');
-  expect(content).toContain('Key Vulnerabilities');
-  expect(content).toContain('Scan this Crop');
+  expect(content).toContain('Mango');
+  expect(content).toContain('Mangifera indica');
+  expect(content).toContain('Growing conditions');
+  expect(content).toContain('Diseases');
+  expect(content).not.toContain('Carabao');
 });
 
 test('Variety info uses Filipino as primary and keeps linked disease citations visible', () => {
@@ -211,8 +212,9 @@ test('Variety info uses Filipino as primary and keeps linked disease citations v
     </LanguageProvider>,
   ));
 
-  expect(content.indexOf('Saging')).toBeLessThan(content.indexOf('Banana'));
-  expect(content.indexOf('Antraknos')).toBeLessThan(content.indexOf('Anthracnose'));
+  expect(content).toContain('Saging');
+  expect(content).not.toContain('Banana');
+  expect(content).toContain('Antraknos');
   expect(content).toContain('Detalye sa Filipino');
   expect(content).toContain('DA source');
   expect(content).toContain('Mango disease guide');
@@ -229,7 +231,7 @@ it('renders LocationPickerScreen matching prototype presets', () => {
   );
   expect(screen.getByText(/Select Location/i)).toBeTruthy();
   expect(screen.getByText(/Davao City, Davao del Sur/i)).toBeTruthy();
-  expect(screen.getByText(/Use Device GPS/i)).toBeTruthy();
+  expect(screen.getByText(/Use my location/i)).toBeTruthy();
 });
 
 it('LocationPickerScreen invokes onSelectLocation, onChoose, onUseDeviceGps, and onCancel', () => {
@@ -250,8 +252,8 @@ it('LocationPickerScreen invokes onSelectLocation, onChoose, onUseDeviceGps, and
 
   act(() => {
     findPressable(tree, 'Tagum City, Davao del Norte').props.onPress();
-    findPressable(tree, 'Use Device GPS').props.onPress();
-    findPressable(tree, 'Cancel').props.onPress();
+    findPressable(tree, 'Use my location').props.onPress();
+    findPressable(tree, 'Go back').props.onPress();
   });
 
   expect(onSelectLocation).toHaveBeenCalledWith('Tagum City, Davao del Norte');
@@ -260,7 +262,7 @@ it('LocationPickerScreen invokes onSelectLocation, onChoose, onUseDeviceGps, and
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
-it('renders VarietyInfoScreen matching prototype 2x2 threshold grid', () => {
+it('renders VarietyInfoScreen matching variety-free threshold grid', () => {
   render(
     <VarietyInfoScreen
       selectedCrop="mango"
@@ -269,10 +271,10 @@ it('renders VarietyInfoScreen matching prototype 2x2 threshold grid', () => {
       onBackHome={jest.fn()}
     />,
   );
-  expect(screen.getByText(/Carabao Mango/i)).toBeTruthy();
-  expect(screen.getByText(/Agronomic Thresholds/i)).toBeTruthy();
-  expect(screen.getByText(/Key Vulnerabilities/i)).toBeTruthy();
-  expect(screen.getByText(/Scan this Crop/i)).toBeTruthy();
+  expect(screen.getByText(/Mangifera indica/i)).toBeTruthy();
+  expect(screen.getByText(/Growing conditions/i)).toBeTruthy();
+  expect(screen.getByText(/Diseases/i)).toBeTruthy();
+  expect(screen.getByText(/Scan a fruit/i)).toBeTruthy();
 });
 
 it('VarietyInfoScreen tab switching and action buttons invoke callbacks', () => {
@@ -291,8 +293,8 @@ it('VarietyInfoScreen tab switching and action buttons invoke callbacks', () => 
 
   act(() => {
     findPressable(tree, 'Banana').props.onPress();
-    findPressable(tree, 'Scan this Crop').props.onPress();
-    findPressable(tree, 'Home').props.onPress();
+    findPressable(tree, 'Scan a fruit').props.onPress();
+    findPressable(tree, 'Go back').props.onPress();
   });
 
   expect(onSelectCrop).toHaveBeenCalledWith('banana');
@@ -318,11 +320,11 @@ test('Climate shows suitability summary, climate metrics, and 12-month normals',
       />,
     ),
   );
-  expect(content).toContain('Mango: Highly Suitable');
+  expect(content).toContain('Potentially suitable');
   expect(content).toContain('Humidity');
   expect(content).toContain('Rainfall');
   expect(content).toContain('Elevation');
-  expect(content).toContain('12-Month Rainfall Normals');
+  expect(content).toContain('Monthly rainfall mean (5 years)');
 });
 
 test('Chat renders the conversation and decision-support banner without claiming to be offline', () => {
@@ -432,7 +434,7 @@ test('plain Enter calls onSend and prevents the default newline', () => {
       onSuggestion={noop}
     />,
   );
-  const input = tree.root.find(node => node.props.accessibilityLabel === 'Message'); // t.message in EN
+  const input = tree.root.find(node => typeof node.props.onKeyPress === 'function');
   const preventDefault = jest.fn();
   input.props.onKeyPress({ nativeEvent: { key: 'Enter', shiftKey: false }, preventDefault });
 
@@ -452,7 +454,7 @@ test('Shift+Enter does not call onSend', () => {
       onSuggestion={noop}
     />,
   );
-  const input = tree.root.find(node => node.props.accessibilityLabel === 'Message');
+  const input = tree.root.find(node => typeof node.props.onKeyPress === 'function');
   input.props.onKeyPress({ nativeEvent: { key: 'Enter', shiftKey: true } });
 
   expect(onSend).not.toHaveBeenCalled();
@@ -496,9 +498,9 @@ test('History shows an empty state when real scans are absent from filtered view
   );
   const content = texts(tree);
   expect(content).toContain('No scans yet');
-  expect(content).toContain('Scan a fruit');
+  expect(content).toContain('Open camera');
   act(() => {
-    findPressable(tree, 'Scan a fruit').props.onPress();
+    findPressable(tree, 'Open camera').props.onPress();
   });
   expect(onScan).toHaveBeenCalledTimes(1);
 });
@@ -550,25 +552,25 @@ test('Settings surfaces the privacy and assistant controls', () => {
 
 test('Model status reports truthful thesis phase disclosure without import controls', () => {
   const content = texts(render(<ModelStatusScreen language="EN" />));
-  expect(content).toContain('AI Model Registry');
-  expect(content).toContain('Thesis Phase Disclosure');
-  expect(content).toContain('No Weights');
-  expect(content).toContain('Pipeline Stages');
+  expect(content).toContain('About PrutasAI');
+  expect(content).toContain('How Checks Work');
+  expect(content).toContain('Not installed');
   expect(content).not.toContain('Import a model file');
 });
 
 test('Model status screen renders Filipino copy', () => {
   const content = texts(render(<ModelStatusScreen language="FIL" />));
-  expect(content).toContain('Katayuan ng AI Model');
-  expect(content).toContain('Yugto ng Thesis Prototype');
-  expect(content).toContain('Walang Weights');
+  expect(content).toContain('Tungkol sa PrutasAI');
+  expect(content).toContain('Paano Gumagana ang Pagsusuri');
+  expect(content).toContain('Hindi naka-install');
 });
 
 test('the navigator mounts on the home tab', () => {
   const content = texts(render(<AppNavigator />));
-  expect(content).toContain('Good day!');
-  expect(content).toContain('Take or Choose Photo');
+  expect(content).toContain('Scan a fruit');
+  expect(content).toContain('Open camera');
   expect(content).toContain('Home');
+  expect(content).toContain('Records');
 });
 
 test('ResetPasswordScreen renders inputs and cancel button', () => {
@@ -862,7 +864,7 @@ test('History renders a model-free row with its local thumbnail, date, fruit and
   const content = texts(tree);
   expect(content).toContain('Mango');
   expect(content).toContain('09:15');
-  expect(content).toContain('Local');
+  expect(content).toContain('1 scan stored on this device');
   expect(content).toContain('No disease model');
   expect(tree.root.find(node => node.props.source?.uri === 'file:///owned/mango.jpg')).toBeTruthy();
   act(() => {
@@ -881,7 +883,7 @@ test('History keeps its existing rows visible for loading, offline, and sanitize
     totalLabel: '1 scan stored on this device', query: null, onChangeQuery: noop, onFilter: noop, onOpenScan: noop,
   };
   expect(texts(render(<HistoryScreen {...base} loading />))).toContain('Loading…');
-  expect(texts(render(<HistoryScreen {...base} offline />))).toContain('Persisted locally on device SQLite');
+  expect(texts(render(<HistoryScreen {...base} offline />))).toContain('You are offline. Saved guides and records still work.');
   const onRetry = jest.fn();
   const errorTree = render(<HistoryScreen {...base} error="file:///private/path" onRetry={onRetry} />);
   const errorContent = texts(errorTree);

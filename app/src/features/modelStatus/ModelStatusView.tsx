@@ -1,16 +1,23 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import {
-  BtnForestFull,
-  BtnSubtle,
-  FONTS,
-  FrostedCard,
-  GreenTopCell,
-  StatusBadge,
-} from '../../ui';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { ModelRegistry } from '../../core/ml/registry';
+import {
+  AppText,
+  Badge,
+  Button,
+  Card,
+  Col,
+  COLORS,
+  Header,
+  Icon,
+  Row,
+  Screen,
+  SPACING,
+  strings,
+  useT,
+  type Language,
+} from '../../ui';
 import type { ModelRow } from '../viewModels';
-import { strings, type Language } from '../../ui/i18n/strings';
 
 type Dictionary = ReturnType<typeof strings>;
 
@@ -24,173 +31,154 @@ export interface ModelStatusViewProps {
   onBack?: () => void;
 }
 
+/**
+ * Plain-language About PrutasAI screen: explains what the app does offline,
+ * how fruit checks work in everyday terms, and discloses when automated models
+ * are not installed — with zero developer jargon.
+ */
 export function ModelStatusView({
   models = [],
   t: propT,
   language = 'EN',
   onBack,
 }: ModelStatusViewProps) {
-  const t = propT ?? strings(language);
-  const isFil = language === 'FIL' || t.pipelineStagesTitle.includes('Mga Yugto');
+  const hookT = useT();
+  const t = propT ?? (language ? strings(language) : hookT);
 
   const stage1Ready = models.some(m => m.id === 'fruit_detector' && m.state === 'ready');
   const stage2Ready = models.some(m => m.id.startsWith('variety_') && m.state === 'ready');
   const stage3Ready = models.some(m => m.id === 'disease_detector' && m.state === 'ready');
+  const anyReady = stage1Ready || stage2Ready || stage3Ready;
 
-  const backAction = (
-    <BtnSubtle
-      label={`← ${isFil ? 'Bumalik' : 'Back'}`}
-      textColor="#ffffff"
-      onPress={onBack}
-      accessibilityLabel={t.goBack}
-      style={styles.backBtn}
-    />
-  );
+  const stages = [
+    {
+      key: 'stage-1',
+      title: t.pipelineStage1Title,
+      detail: t.pipelineStage1Sub,
+      ready: stage1Ready,
+    },
+    {
+      key: 'stage-2',
+      title: t.pipelineStage2Title,
+      detail: t.pipelineStage2Sub,
+      ready: stage2Ready,
+    },
+    {
+      key: 'stage-3',
+      title: t.pipelineStage3Title,
+      detail: t.pipelineStage3Sub,
+      ready: stage3Ready,
+    },
+  ];
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      {/* 1:1 Prototype Green Top Cell */}
-      <GreenTopCell
-        title={isFil ? 'Katayuan ng AI Model' : 'AI Model Registry'}
-        subtitle={isFil ? 'On-Device Inference Pipeline Health' : 'On-Device Neural Pipeline Health'}
-        rightAction={backAction}
+    <Screen testID="about-screen">
+      <Header
+        title={t.aboutTitle}
+        subtitle={t.aboutBlurb}
+        onBack={onBack}
+        backLabel={t.goBack}
       />
 
-      {/* 1:1 Prototype Disclosure Card */}
-      <FrostedCard accentBorder="amber">
-        <Text style={styles.disclosureHeader}>
-          ℹ️ {isFil ? 'Yugto ng Thesis Prototype' : 'Thesis Phase Disclosure'}
-        </Text>
-        <Text style={styles.disclosureText}>
-          {isFil
-            ? 'Walang model weights file na naka-bundle sa phase na ito. Ang lahat ng pagsusuri ay nagde-degrade nang totoo sa no-model fallback.'
-            : 'No model weights are bundled in this current verification phase. Offline flows degrade truthfully to local decision-support.'}
-        </Text>
-      </FrostedCard>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+        <Card>
+          <Col gap={SPACING.sm}>
+            <Row gap={SPACING.sm} align="center">
+              <View style={styles.iconWrap}>
+                <Icon name="leaf" size={22} color={COLORS.primary} />
+              </View>
+              <AppText variant="heading" accessibilityRole="header" style={styles.flexText}>
+                {t.brandName}
+              </AppText>
+            </Row>
+            <AppText variant="body" color={COLORS.text}>
+              {t.aboutPlainSummary}
+            </AppText>
+          </Col>
+        </Card>
 
-      {/* 1:1 Prototype Pipeline Stages Card */}
-      <FrostedCard>
-        <Text style={styles.pipelineTitle} accessibilityRole="header">
-          {isFil ? 'Mga Yugto ng Pipeline (Pipeline Stages)' : 'Pipeline Stages'}
-        </Text>
+        {!anyReady ? (
+          <Card style={styles.noticeCard}>
+            <Row gap={SPACING.sm} align="flex-start">
+              <Icon name="info" size={20} color={COLORS.warning} />
+              <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+                {t.aboutNoModelsReadyPlain}
+              </AppText>
+            </Row>
+          </Card>
+        ) : null}
 
-        <View style={styles.stageList}>
-          {/* Stage 1 */}
-          <View style={[styles.stageRow, styles.stageBorderBottom]}>
-            <View style={styles.stageContent}>
-              <Text style={styles.stageTitle}>Stage 1: Fruit Detector (YOLO)</Text>
-              <Text style={styles.stageSub}>Mangga, Saging, Papaya Bounding Boxes</Text>
-            </View>
-            <StatusBadge
-              variant={stage1Ready ? 'healthy' : 'offline'}
-              label={stage1Ready ? (isFil ? 'Handa' : 'Ready') : (isFil ? 'Walang Weights' : 'No Weights')}
-            />
-          </View>
+        <Card>
+          <Col gap={SPACING.md}>
+            <AppText variant="heading" accessibilityRole="header">
+              {t.aboutHowItWorksTitle}
+            </AppText>
+            <Col gap={SPACING.sm}>
+              {stages.map(stage => (
+                <Row
+                  key={stage.key}
+                  justify="space-between"
+                  align="center"
+                  gap={SPACING.sm}
+                  style={styles.stageRow}
+                >
+                  <Col style={styles.flexText} gap={2}>
+                    <AppText variant="bodySemi">{stage.title}</AppText>
+                    <AppText variant="secondary" color={COLORS.textSecondary}>
+                      {stage.detail}
+                    </AppText>
+                  </Col>
+                  <Badge
+                    variant={stage.ready ? 'healthy' : 'neutral'}
+                    icon={stage.ready ? 'check' : 'info'}
+                    label={stage.ready ? t.modelWeightsReady : t.modelNoWeights}
+                  />
+                </Row>
+              ))}
+            </Col>
+          </Col>
+        </Card>
 
-          {/* Stage 2 */}
-          <View style={[styles.stageRow, styles.stageBorderBottom]}>
-            <View style={styles.stageContent}>
-              <Text style={styles.stageTitle}>Stage 2: Variety Classifier</Text>
-              <Text style={styles.stageSub}>Carabao/Pico, Lakatan/Saba, Red Lady</Text>
-            </View>
-            <StatusBadge
-              variant={stage2Ready ? 'healthy' : 'offline'}
-              label={stage2Ready ? (isFil ? 'Handa' : 'Ready') : (isFil ? 'Walang Weights' : 'No Weights')}
-            />
-          </View>
-
-          {/* Stage 3 */}
-          <View style={styles.stageRow}>
-            <View style={styles.stageContent}>
-              <Text style={styles.stageTitle}>Stage 3: Disease & Lesion Segmentation</Text>
-              <Text style={styles.stageSub}>Anthracnose, Sigatoka, Ringspot</Text>
-            </View>
-            <StatusBadge
-              variant={stage3Ready ? 'healthy' : 'offline'}
-              label={stage3Ready ? (isFil ? 'Handa' : 'Ready') : (isFil ? 'Walang Weights' : 'No Weights')}
-            />
-          </View>
-        </View>
-      </FrostedCard>
-
-      {/* 1:1 Prototype Bottom CTA */}
-      <BtnForestFull
-        label={`← ${isFil ? 'Bumalik sa Account & Settings' : 'Back to Account & Settings'}`}
-        onPress={onBack}
-        accessibilityLabel={`← ${isFil ? 'Bumalik sa Account & Settings' : 'Back to Account & Settings'}`}
-      />
-    </ScrollView>
+        {onBack ? (
+          <Button
+            label={t.backToAccountSettings}
+            variant="secondary"
+            icon="arrowLeft"
+            onPress={onBack}
+          />
+        ) : null}
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f2f6f3',
   },
   container: {
     flexGrow: 1,
-    backgroundColor: '#f2f6f3',
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
+    padding: SPACING.md,
+    gap: SPACING.md,
   },
-  backBtn: {
-    minHeight: 48,
+  iconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.primarySurface,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
   },
-  disclosureHeader: {
-    fontSize: 13,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#b45309',
-    marginBottom: 4,
+  flexText: {
+    flex: 1,
   },
-  disclosureText: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-  },
-  pipelineTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#154d2e',
-    marginBottom: 10,
-  },
-  stageList: {
-    flexDirection: 'column',
-    gap: 8,
+  noticeCard: {
+    backgroundColor: COLORS.warningSurface,
+    borderColor: COLORS.warning,
   },
   stageRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  stageBorderBottom: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
-    paddingBottom: 8,
-  },
-  stageContent: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  stageTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#1e293b',
-  },
-  stageSub: {
-    fontSize: 11,
-    lineHeight: 15,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginTop: 2,
+    paddingVertical: SPACING.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.border,
   },
 });

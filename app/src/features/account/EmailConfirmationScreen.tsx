@@ -1,11 +1,19 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  BtnForestFull,
-  BtnOutline,
-  BtnSubtle,
-  FrostedCard,
-  GreenTopCell,
+  AppText,
+  Badge,
+  Button,
+  Card,
+  Col,
+  COLORS,
+  ErrorSummary,
+  Header,
+  Icon,
+  RADIUS,
+  Row,
+  Screen,
+  SPACING,
   useT,
 } from '../../ui';
 
@@ -23,160 +31,129 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
   const t = useT();
   const isFil = t.logInTitle === 'Mag-log in';
 
+  const title = isFil ? 'Tingnan ang Iyong Email' : 'Check your email';
+  const resendLabel = props.busy
+    ? isFil
+      ? 'Muling ipinapadala…'
+      : 'Resending…'
+    : isFil
+      ? 'Muling Ipadala ang Link'
+      : 'Resend Email';
+  const backSignInLabel = isFil ? 'Bumalik sa Log In' : 'Back to Log In';
+  const offlineLabel = isFil
+    ? 'Magpatuloy sa Paggamit nang Offline'
+    : 'Continue Using Offline';
+
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.body}>
-        {/* Green Top Cell */}
-        <GreenTopCell
-          centered
-          headerIcon={<Text style={{ fontSize: 36 }}>📬</Text>}
-          title={isFil ? 'Tingnan ang Iyong Email' : 'Check your email'}
-          subtitle={isFil ? 'Ipinadala ang verification link' : 'A verification link has been sent'}
-        />
+    <Screen testID="email-confirmation-screen">
+      <Header
+        title={title}
+        onBack={props.onBackToSignIn}
+        backLabel={t.goBack}
+      />
 
-        {/* Email Badge Card */}
-        <FrostedCard style={[styles.card, { alignItems: 'center' }]}>
-          <Text style={styles.sentLabel}>
-            {isFil ? 'Nagpadala kami ng email sa:' : 'We sent a confirmation link to:'}
-          </Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Col gap={SPACING.md}>
+          <Card>
+            <Col gap={SPACING.sm} align="center">
+              <View style={styles.iconBadge}>
+                <Icon name="mail" size={28} color={COLORS.primary} />
+              </View>
 
-          <View style={styles.emailBadge}>
-            <Text style={styles.emailBadgeText}>
-              {props.email}
-            </Text>
-          </View>
+              <AppText variant="body" color={COLORS.textSecondary} style={styles.centered}>
+                {isFil ? 'Nagpadala kami ng email sa:' : 'We sent a confirmation link to:'}
+              </AppText>
 
-          <Text style={styles.hintText}>
-            {isFil
-              ? 'I-click ang link sa loob ng mensahe upang mapagana ang cloud sync. Maaari mo pa ring gamitin ang app nang offline.'
-              : 'Click the verification link to activate optional cloud sync. You can continue using offline features anytime.'}
-          </Text>
+              <Badge variant="info" icon="mail" label={props.email} />
+
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.centered}>
+                {isFil
+                  ? 'I-click ang link sa loob ng mensahe upang mapagana ang cloud sync. Maaari mo pa ring gamitin ang app nang offline.'
+                  : 'Click the verification link to activate optional cloud sync. You can continue using offline features anytime.'}
+              </AppText>
+            </Col>
+          </Card>
 
           {props.message ? (
-            <Text style={styles.messageText} accessibilityLiveRegion="polite">
-              {props.message}
-            </Text>
+            <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
+              <Icon name="info" size={16} color={COLORS.info} />
+              <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+                {props.message}
+              </AppText>
+            </Row>
           ) : null}
+          {props.error ? <ErrorSummary errors={[props.error]} /> : null}
 
-          {props.error ? (
-            <Text
-              style={styles.errorText}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-            >
-              {props.error}
-            </Text>
-          ) : null}
-        </FrostedCard>
-
-        {/* Action Buttons */}
-        <View style={styles.actionsColumn}>
-          <BtnForestFull
-            label={props.busy ? (isFil ? 'Muling ipinapadala…' : 'Resending…') : (isFil ? '🔄 Muling Ipadala ang Link' : '🔄 Resend Email')}
-            accessibilityLabel={props.busy ? (isFil ? 'Muling ipinapadala…' : 'Resending…') : (isFil ? 'Muling Ipadala ang Link' : 'Resend Email')}
-            onPress={() => {
-              if (props.busy) return;
-              props.onResend();
-            }}
-            disabled={props.busy}
-          />
-
-          {props.onBackToSignIn ? (
-            <BtnOutline
-              label={isFil ? 'Bumalik sa Log In' : 'Back to Log In'}
-              accessibilityLabel={isFil ? 'Bumalik sa Log In' : 'Back to Log In'}
-              onPress={props.onBackToSignIn}
+          <Col gap={SPACING.sm}>
+            <Button
+              label={resendLabel}
+              accessibilityLabel={resendLabel}
+              variant="primary"
+              icon="refresh"
               disabled={props.busy}
+              onPress={() => {
+                if (!props.busy) props.onResend();
+              }}
+              fullWidth
             />
-          ) : null}
 
-          <BtnSubtle
-            label={`🔒 ${isFil ? 'Magpatuloy sa Paggamit nang Offline' : 'Continue Using Offline'}`}
-            accessibilityLabel={isFil ? 'Magpatuloy sa Paggamit nang Offline' : 'Continue Using Offline'}
-            textColor="#3f5246"
-            onPress={props.onContinueOffline}
-            disabled={props.busy}
-            style={styles.continueOfflineBtn}
-          />
-        </View>
-      </View>
-    </ScrollView>
+            {props.onBackToSignIn ? (
+              <Button
+                label={backSignInLabel}
+                accessibilityLabel={backSignInLabel}
+                variant="secondary"
+                disabled={props.busy}
+                onPress={props.onBackToSignIn}
+                fullWidth
+              />
+            ) : null}
+
+            <Button
+              label={offlineLabel}
+              accessibilityLabel={offlineLabel}
+              variant="ghost"
+              disabled={props.busy}
+              onPress={props.onContinueOffline}
+              fullWidth
+            />
+          </Col>
+        </Col>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f2f6f3',
   },
   container: {
     flexGrow: 1,
-    backgroundColor: '#f2f6f3',
+    padding: SPACING.md,
   },
-  body: {
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
-  },
-  card: {
-    padding: 16,
-  },
-  sentLabel: {
-    fontSize: 13,
-    color: '#1c2820',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  emailBadge: {
-    alignSelf: 'stretch',
-    backgroundColor: '#f0fdf4',
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: 12,
+  iconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primarySurface,
     alignItems: 'center',
-  },
-  emailBadgeText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#154d2e',
-    textAlign: 'center',
-  },
-  hintText: {
-    fontSize: 12,
-    color: '#64748b',
-    textAlign: 'center',
-    lineHeight: 17,
-  },
-  messageText: {
-    fontSize: 12,
-    color: '#154d2e',
-    fontWeight: '600',
-    marginTop: 8,
-    textAlign: 'center',
-  },
-  errorText: {
-    fontSize: 12,
-    color: '#dc2626',
-    fontWeight: '600',
-    marginTop: 8,
-    textAlign: 'center',
-  },
-  actionsColumn: {
-    gap: 8,
-    marginTop: 4,
-  },
-  continueOfflineBtn: {
-    minHeight: 48,
     justifyContent: 'center',
-    alignSelf: 'center',
-    paddingHorizontal: 12,
+  },
+  centered: {
+    textAlign: 'center',
+  },
+  flexText: {
+    flex: 1,
+  },
+  infoBanner: {
+    backgroundColor: COLORS.infoSurface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.info,
   },
 });

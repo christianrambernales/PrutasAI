@@ -5,17 +5,46 @@ import { press, pressAsync, textOf } from '../../../testing/interaction';
 import { LanguageProvider, strings, type Language } from '../../../ui';
 import { RouteBody } from '../../../navigation/render/routes';
 import { makeShell } from '../../../testing/shellFixture';
+import type { ScanSummary } from '../../viewModels';
 
-const TRASHED = [
-  { uuid: 't1', title: 'Old chat', createdAt: '2026-08-01T00:00:00.000Z', updatedAt: '2026-08-01T00:00:00.000Z', deletedAt: '2026-08-20T00:00:00.000Z' },
-  { uuid: 't2', title: 'Another chat', createdAt: '2026-08-05T00:00:00.000Z', updatedAt: '2026-08-05T00:00:00.000Z', deletedAt: '2026-08-25T00:00:00.000Z' },
+const TRASHED_CONVERSATIONS = [
+  {
+    uuid: 't1',
+    title: 'Old chat',
+    createdAt: '2026-08-01T00:00:00.000Z',
+    updatedAt: '2026-08-01T00:00:00.000Z',
+    deletedAt: '2026-08-20T00:00:00.000Z',
+  },
+  {
+    uuid: 't2',
+    title: 'Another chat',
+    createdAt: '2026-08-05T00:00:00.000Z',
+    updatedAt: '2026-08-05T00:00:00.000Z',
+    deletedAt: '2026-08-25T00:00:00.000Z',
+  },
+];
+
+const TRASHED_SCANS: ScanSummary[] = [
+  {
+    id: 'scan-trash-1',
+    fruitKey: 'mango',
+    emoji: '🥭',
+    title: 'Mango',
+    status: 'undetermined',
+    detail: 'No disease model',
+    timeLabel: 'Aug 22',
+    deletedAt: '2026-08-22T00:00:00.000Z',
+  },
 ];
 
 function render(props: Partial<React.ComponentProps<typeof TrashScreen>> = {}, language: Language = 'EN') {
   const defaults: React.ComponentProps<typeof TrashScreen> = {
-    conversations: TRASHED,
+    conversations: TRASHED_CONVERSATIONS,
+    scans: [],
     onRestore: jest.fn(),
     onDeleteForever: jest.fn(),
+    onRestoreScan: jest.fn(),
+    onDeleteScanForever: jest.fn(),
     now: () => new Date('2026-08-30T00:00:00.000Z'),
   };
   let tree!: ReactTestRenderer;
@@ -29,30 +58,56 @@ function render(props: Partial<React.ComponentProps<typeof TrashScreen>> = {}, l
   return { tree, props: { ...defaults, ...props } };
 }
 
-test('empty trash shows the empty message', () => {
-  const { tree } = render({ conversations: [] });
-  expect(textOf(tree.root)).toContain('Trash is empty');
+test('empty trash shows the empty message and 15-day retention notice', () => {
+  const t = strings('EN');
+  const { tree } = render({ conversations: [], scans: [] });
+  const text = textOf(tree.root);
+  expect(text).toContain(t.trashEmpty);
+  expect(text).toContain(t.trashRetentionNotice);
 });
 
-test('lists every trashed conversation with its title and omits batch-select toolbar', () => {
-  const { tree } = render();
+test('lists trashed conversations and trashed scans with 15-day countdown', () => {
+  const t = strings('EN');
+  const { tree } = render({ scans: TRASHED_SCANS });
   const text = textOf(tree.root);
+  expect(text).toContain(t.trashChatsSection);
+  expect(text).toContain(t.trashScansSection);
   expect(text).toContain('Old chat');
   expect(text).toContain('Another chat');
+  expect(text).toContain('Mango');
   expect(text).toContain('5 days left');
   expect(text).toContain('10 days left');
-  expect(text).not.toContain('Select');
-  expect(text).not.toContain('Delete permanently');
+  expect(text).toContain('7 days left');
 });
 
-test('a single row can be restored directly without selecting anything first', async () => {
+test('a conversation or scan row can be restored directly', async () => {
   const onRestore = jest.fn();
-  const { tree } = render({ onRestore });
+  const onRestoreScan = jest.fn();
+  const { tree } = render({ scans: TRASHED_SCANS, onRestore, onRestoreScan });
+
   await pressAsync(tree, 'Restore Old chat');
   expect(onRestore).toHaveBeenCalledWith(['t1']);
 
-  await pressAsync(tree, 'Restore Another chat');
-  expect(onRestore).toHaveBeenCalledWith(['t2']);
+  await pressAsync(tree, 'Restore Mango');
+  expect(onRestoreScan).toHaveBeenCalledWith(['scan-trash-1']);
+});
+
+test('delete forever opens an in-app confirmation Dialog before permanent purge', async () => {
+  const t = strings('EN');
+  const onDeleteForever = jest.fn().mockResolvedValue(undefined);
+  const onDeleteScanForever = jest.fn().mockResolvedValue(undefined);
+  const { tree } = render({
+    scans: TRASHED_SCANS,
+    onDeleteForever,
+    onDeleteScanForever,
+  });
+
+  press(tree, `${t.deleteForever} Mango`);
+  expect(onDeleteScanForever).not.toHaveBeenCalled();
+  expect(textOf(tree.root)).toContain(t.deleteForever);
+
+  await pressAsync(tree, t.deleteForever);
+  expect(onDeleteScanForever).toHaveBeenCalledWith(['scan-trash-1']);
 });
 
 test('failed restore shows safe error and offers Retry on that row', async () => {
@@ -71,28 +126,29 @@ test('failed restore shows safe error and offers Retry on that row', async () =>
   expect(onRestore).toHaveBeenNthCalledWith(2, ['t1']);
 });
 
-test.each<Language>(['EN', 'FIL'])('renders prototype v2 copy and back actions (%s)', language => {
+test.each<Language>(['EN', 'FIL'])('renders bilingual Trash copy and back action (%s)', language => {
   const t = strings(language);
   const onBack = jest.fn();
   const { tree } = render({ onBack }, language);
   const text = textOf(tree.root);
 
-  expect(text).toContain(language === 'FIL' ? 'Basurahan (Trash)' : 'Trash Manager');
-  expect(text).toContain(language === 'FIL' ? 'Ibalik' : 'Restore');
+  expect(text).toContain(t.titleTrash);
+  expect(text).toContain(t.trashRetentionNotice);
+  expect(text).toContain(t.restore);
 
   press(tree, t.goBack);
-  press(tree, language === 'FIL' ? 'Bumalik sa Account' : 'Back to Account');
-  expect(onBack).toHaveBeenCalledTimes(2);
+  expect(onBack).toHaveBeenCalledTimes(1);
 });
 
 describe('TrashScreen via RouteBody', () => {
-  test('invokes shell.nav.back when Back or Back to Account is pressed and renders direct Restore buttons', async () => {
+  test('renders both trashed chats and scans and wires Restore + Back', () => {
     const base = makeShell();
     const shell = {
       ...base,
       data: {
         ...base.data,
-        trashedConversations: TRASHED,
+        trashedConversations: TRASHED_CONVERSATIONS,
+        trashedScans: TRASHED_SCANS,
       },
     };
     let tree!: ReactTestRenderer;
@@ -105,12 +161,11 @@ describe('TrashScreen via RouteBody', () => {
     });
 
     const text = textOf(tree.root);
-    expect(text).not.toContain('Select');
     expect(text).toContain('Old chat');
-    expect(text).toContain('Restore');
+    expect(text).toContain('Mango');
+    expect(text).toContain(shell.t.restore);
 
     press(tree, shell.t.goBack);
-    press(tree, 'Back to Account');
-    expect(shell.nav.back).toHaveBeenCalledTimes(2);
+    expect(shell.nav.back).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,13 +1,24 @@
 /**
- * Hard-deletes conversations past the Trash retention period. Runs from
- * whichever device happens to check first; every other device's own sweep or
- * next restore simply finds the row already gone (spec §5).
+ * Hard-deletes conversations and scans past the Trash retention period. Runs
+ * from whichever device happens to check first; every other device's own sweep
+ * or next restore simply finds the row already gone (spec §5).
  */
 
 import type { SqlDriver } from '../db/driver';
-import { conversationsPastRetention, hardDeleteConversation, listTrashedConversations } from '../db/repositories/conversations';
-import type { LocalAccountScope } from '../db/repositories/scans';
+import {
+  conversationsPastRetention,
+  hardDeleteConversation,
+  listTrashedConversations,
+} from '../db/repositories/conversations';
+import {
+  listTrashedScans,
+  scansPastRetention,
+  type LocalAccountScope,
+} from '../db/repositories/scans';
 import { supabaseClient } from '../auth/supabase';
+import { ExpoPhotoStore } from '../files/expoPhotoStore';
+import type { PhotoStore } from '../files/photoStore';
+import { purgeScanTrash } from './purgeScanTrash';
 
 export const RETENTION_DAYS = 15;
 
@@ -16,43 +27,36 @@ export interface PurgeTrashOptions {
   now?: () => Date;
   /** Deletes the remote row for a permanently-purged conversation, if it was ever synced. */
   deleteRemote?: (uuid: string) => Promise<void>;
+  /** Photo store used to delete app-owned scan images during hard purge. */
+  photoStore?: PhotoStore;
+  /** Deletes the remote row for a permanently-purged scan, if it was ever synced. */
+  deleteRemoteScan?: (uuid: string) => Promise<void>;
 }
 
 /**
  * Deletes a conversation's remote row (its messages go with it, by the
  * schema's ON DELETE CASCADE).
- *
- * Exported because permanent deletion has two entry points — this sweep and
- * the Trash screen's "Delete permanently" — and a local-only delete on either
- * one just means the conversation comes back on the next restore.
  */
 export async function deleteConversationRemote(uuid: string): Promise<void> {
   const supabase = supabaseClient();
-  // No client at all means this install has no account, so there is no remote
-  // row to delete and nothing has failed.
   if (!supabase) return;
   const { error } = await supabase.from('conversation').delete().eq('id', uuid);
-  // supabase-js reports a failed delete in `error` rather than by rejecting,
-  // so without this the caller cannot tell a successful delete from one the
-  // server refused.
   if (error) throw new Error(error.message);
 }
 
 /**
- * Permanent deletion, both halves at once — remote first, and the local rows
- * only once the remote row is actually gone.
- *
- * The order is the whole point. A failure here is meant to be retried by a
- * later sweep, on this or another synced device, but the retry can only find
- * the conversation again while the local row still exists:
- * `conversationsPastRetention` reads the local table, so deleting locally
- * first erases the only record that the remote row is owed a delete. The
- * server would keep it forever and hand the conversation back on the next
- * sign-in restore — the exact outcome the remote delete exists to prevent.
- *
- * Returns whether the conversation is now gone from both places, so a caller
- * can tell a completed deletion from one still waiting on the network. An
- * install with no account has no remote row and always succeeds.
+ * Deletes a scan's remote row, if the install has an active Supabase client.
+ */
+export async function deleteScanRemote(uuid: string): Promise<void> {
+  const supabase = supabaseClient();
+  if (!supabase) return;
+  const { error } = await supabase.from('scan').delete().eq('id', uuid);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Permanent deletion for conversations: remote first, then local rows only
+ * once the remote row is gone.
  */
 export async function deleteConversationEverywhere(
   db: SqlDriver,
@@ -60,32 +64,75 @@ export async function deleteConversationEverywhere(
   deleteRemote: (uuid: string) => Promise<void> = deleteConversationRemote,
   scope?: LocalAccountScope,
 ): Promise<boolean> {
-  // A screen action must validate local ownership before contacting the
-  // service. The background retention sweep intentionally has no UI scope.
   if (scope && !listTrashedConversations(db, scope).some(row => row.uuid === uuid)) {
     return false;
   }
   try {
     await deleteRemote(uuid);
   } catch {
-    // Left in the Trash on purpose: still trashed, still past retention, so
-    // the next sweep picks it up again.
     return false;
   }
   hardDeleteConversation(db, uuid, scope);
   return true;
 }
 
+export interface DeleteScanEverywhereOptions {
+  photoStore?: PhotoStore;
+  deleteRemote?: (uuid: string) => Promise<void>;
+  scope?: LocalAccountScope;
+}
+
+/**
+ * Permanent deletion for scans: remote metadata first, then local owned photo
+ * and local scan row via `purgeScanTrash`.
+ */
+export async function deleteScanEverywhere(
+  db: SqlDriver,
+  uuid: string,
+  options: DeleteScanEverywhereOptions = {},
+): Promise<boolean> {
+  const {
+    photoStore = new ExpoPhotoStore(),
+    deleteRemote = deleteScanRemote,
+    scope,
+  } = options;
+  if (scope && !listTrashedScans(db, scope).some(row => row.id === uuid)) {
+    return false;
+  }
+  try {
+    await deleteRemote(uuid);
+  } catch {
+    return false;
+  }
+  try {
+    await purgeScanTrash(uuid, { db, photoStore });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function purgeTrash(options: PurgeTrashOptions): Promise<{ purged: number }> {
-  const { db, now = () => new Date(), deleteRemote = deleteConversationRemote } = options;
+  const {
+    db,
+    now = () => new Date(),
+    deleteRemote = deleteConversationRemote,
+    photoStore = new ExpoPhotoStore(),
+    deleteRemoteScan = deleteScanRemote,
+  } = options;
   const cutoff = new Date(now().getTime() - RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
-  const due = conversationsPastRetention(db, cutoff);
+  const dueConversations = conversationsPastRetention(db, cutoff);
+  const dueScans = scansPastRetention(db, cutoff);
   let purged = 0;
-  for (const uuid of due) {
-    // Counts what was actually deleted, not what was due: a conversation whose
-    // remote delete failed is still in the Trash when this returns.
+
+  for (const uuid of dueConversations) {
     if (await deleteConversationEverywhere(db, uuid, deleteRemote)) purged += 1;
+  }
+  for (const uuid of dueScans) {
+    if (await deleteScanEverywhere(db, uuid, { photoStore, deleteRemote: deleteRemoteScan })) {
+      purged += 1;
+    }
   }
 
   return { purged };

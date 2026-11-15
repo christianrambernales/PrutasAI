@@ -11,9 +11,9 @@ import type { ScanSummary } from '../viewModels';
 const saved: ScanSummary = {
   id: 'real-local-record-9',
   emoji: '🥭',
-  title: 'Mango · Carabao',
+  title: 'Mango',
   status: 'undetermined',
-  detail: 'No disease analysis',
+  detail: 'No disease model',
   timeLabel: 'Oct 9',
   fruitKey: 'mango',
 };
@@ -25,8 +25,27 @@ function homeProps(language: Language = 'EN'): HomeScreenProps {
     capabilityDetail: t.modelInferenceUnverified,
     readyModelCount: 0,
     totalModelCount: 3,
-    climate: null,
+    climate: {
+      place: 'Davao City, Davao del Sur',
+      coordsLabel: '7.07, 125.61 · rounded to 2 dp',
+      freshness: 'live',
+      freshnessLabel: 'Updated just now',
+      temperatureC: 29,
+      condition: 'Partly cloudy',
+      feelsLikeLabel: 'Feels like 32°',
+      humidityPct: 72,
+      rainTodayMm: 0,
+      elevationM: 22,
+      fetchedAt: Date.now(),
+    },
     recentScans: [],
+    activeMonitoring: {
+      id: 'mon-1',
+      crop: 'mango',
+      title: 'Mango Plot A',
+      badgeLabel: 'Day 1',
+      subtitle: 'In progress',
+    },
     language,
     fruits: [{ key: 'mango', emoji: '🥭', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2 }],
     onSetLocation: jest.fn(),
@@ -42,7 +61,7 @@ function homeProps(language: Language = 'EN'): HomeScreenProps {
   };
 }
 
-it('renders Home Screen matching prototype v2 composition', async () => {
+it('renders Home Screen without mock stats or variety names', async () => {
   await render(
     <HomeScreen
       capabilityHeadline="Offline Mode"
@@ -67,11 +86,13 @@ it('renders Home Screen matching prototype v2 composition', async () => {
       onSetLocation={jest.fn()}
     />
   );
-  expect(screen.getByText(/Good day!/i)).toBeTruthy();
-  expect(screen.getByText(/Take or Choose Photo/i)).toBeTruthy();
-  expect(screen.getByText(/Recent Activity/i)).toBeTruthy();
-  expect(screen.getByText(/Crop Profiles & Guidance/i)).toBeTruthy();
-  expect(screen.getByText(/Climate Normals/i)).toBeTruthy();
+  expect(screen.getByText(/Scan a fruit/i)).toBeTruthy();
+  expect(screen.getByText(/Recent scans/i)).toBeTruthy();
+  expect(screen.getByText(/No scans yet/i)).toBeTruthy();
+  expect(screen.getByText(/Climate & Suitability/i)).toBeTruthy();
+  expect(screen.getByText(/Crop Encyclopedia/i)).toBeTruthy();
+  expect(screen.queryByText(/Carabao/i)).toBeNull();
+  expect(screen.queryByText(/#042/)).toBeNull();
 });
 
 describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
@@ -83,12 +104,11 @@ describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
         <HomeScreen {...props} />
       </LanguageProvider>
     );
-    expect(screen.getByText(t.prototypeGreeting)).toBeTruthy();
-    expect(screen.getByText(t.prototypeTakeChoosePhoto)).toBeTruthy();
-    expect(screen.getByText(t.prototypeRecentActivity)).toBeTruthy();
-    expect(screen.getByText(t.prototypeCropProfiles)).toBeTruthy();
+    expect(screen.getByText(t.scanHeadline)).toBeTruthy();
+    expect(screen.getByText(t.recentScans)).toBeTruthy();
+    expect(screen.getByText(t.cropEncyclopediaTitle)).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: t.prototypeCameraAction }));
+    await fireEvent.press(screen.getByRole('button', { name: t.openCamera }));
     expect(props.onScan).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: t.prototypeGalleryAction }));
@@ -104,26 +124,23 @@ describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
       </LanguageProvider>
     );
 
-    await fireEvent.press(screen.getByRole('button', { name: new RegExp(t.prototypeViewHistory) }));
+    await fireEvent.press(screen.getByRole('button', { name: t.viewAll }));
     expect(props.onViewAllScans).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(screen.getByRole('button', { name: /Carabao #042/i }));
+    await fireEvent.press(screen.getByRole('button', { name: /Mango Plot A/i }));
     expect(props.onOpenMonitoring).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(screen.getByRole('button', { name: new RegExp(t.prototypeEncyclopedia) }));
-    expect(props.onOpenFruit).toHaveBeenCalledWith('mango');
-
     await fireEvent.press(
-      screen.getByRole('button', { name: language === 'FIL' ? 'Mangga' : 'Mango' })
+      screen.getByRole('button', { name: new RegExp(`^${language === 'FIL' ? 'Mangga' : 'Mango'} \\(Mangifera indica\\)$`) })
     );
     expect(props.onOpenFruit).toHaveBeenCalledWith('mango');
 
     await fireEvent.press(
-      screen.getByRole('button', { name: language === 'FIL' ? 'Saging' : 'Banana' })
+      screen.getByRole('button', { name: new RegExp(language === 'FIL' ? 'Saging' : 'Banana', 'i') })
     );
     expect(props.onOpenFruit).toHaveBeenCalledWith('banana');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Papaya' }));
+    await fireEvent.press(screen.getByRole('button', { name: /Papaya/i }));
     expect(props.onOpenFruit).toHaveBeenCalledWith('papaya');
 
     await fireEvent.press(screen.getByRole('button', { name: /Davao City/i }));
@@ -134,9 +151,9 @@ describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
     const secondScan: ScanSummary = {
       id: 'real-local-record-10',
       emoji: '🍌',
-      title: 'Banana · Lakatan',
+      title: 'Banana',
       status: 'undetermined',
-      detail: 'No disease analysis',
+      detail: 'No disease model',
       timeLabel: 'Oct 8',
       fruitKey: 'banana',
     };
@@ -146,36 +163,24 @@ describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
         <HomeScreen {...props} />
       </LanguageProvider>
     );
-    expect(screen.queryByRole('button', { name: secondScan.title })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: saved.title }));
+    await fireEvent.press(screen.getByRole('button', { name: /Oct 9/i }));
     expect(props.onOpenScan).toHaveBeenCalledWith(saved.id);
     await fireEvent.press(
-      screen.getByRole('button', { name: language === 'FIL' ? 'Mangga' : 'Mango' })
+      screen.getByRole('button', { name: new RegExp(`^${language === 'FIL' ? 'Mangga' : 'Mango'} \\(Mangifera indica\\)$`) })
     );
     expect(props.onOpenFruit).toHaveBeenCalledWith('mango');
   });
 
-  it('renders the prototype sample scan row when recentScans is empty', async () => {
+  it('renders honest empty state when recentScans is empty (never sample mock rows)', async () => {
+    const t = strings(language);
     const props = { ...homeProps(language), recentScans: [] };
     await render(
       <LanguageProvider language={language}>
         <HomeScreen {...props} />
       </LanguageProvider>
     );
-    const sampleTitle = language === 'FIL' ? 'Mangga Carabao' : 'Carabao Mango';
-    expect(screen.getByText(sampleTitle)).toBeTruthy();
-    expect(screen.getByText(language === 'FIL' ? 'Halimbawa' : 'Sample')).toBeTruthy();
-    expect(
-      screen.getByText(
-        language === 'FIL'
-          ? 'Halimbawa: Anthracnose (Moderate 28%)'
-          : 'Sample: Anthracnose (Moderate 28%)'
-      )
-    ).toBeTruthy();
-    expect(screen.getByText(language === 'FIL' ? 'Ngayong araw' : 'Today')).toBeTruthy();
-
-    await fireEvent.press(screen.getByRole('button', { name: sampleTitle }));
-    expect(props.onOpenScan).toHaveBeenCalledWith('demo-sample');
+    expect(screen.getByText(t.noScansYet)).toBeTruthy();
+    expect(screen.queryByText(/Anthracnose \(Moderate 28%\)/i)).toBeNull();
   });
 });
 
@@ -197,7 +202,7 @@ it('does not display numeric conditions from an unavailable climate snapshot', a
   };
   await render(<HomeScreen {...props} />);
   expect(screen.queryByText('29°C')).toBeNull();
-  expect(screen.getByText(strings('EN').climateUnavailable)).toBeTruthy();
+  expect(screen.getByText(strings('EN').climateUnreachable)).toBeTruthy();
 });
 
 it('discloses a missing local photo without substituting an illustrated photo', async () => {
@@ -208,14 +213,15 @@ it('discloses a missing local photo without substituting an illustrated photo', 
 
 it('keeps search, stable filters and record reopening connected to real groups', async () => {
   const onOpenScan = jest.fn();
-  const banana = { ...saved, id: 'banana-real-3', title: 'Banana · Lakatan', fruitKey: 'banana' };
-  const groups = [{ label: 'Today', scans: [saved, banana] }];
+  const mango = { ...saved, title: 'Mango', fruitNameEn: 'Mango', detail: 'Mango leaf check' };
+  const banana = { ...saved, id: 'banana-real-3', title: 'Banana', fruitNameEn: 'Banana', detail: 'Banana bunch check', fruitKey: 'banana' };
+  const groups = [{ label: 'Today', scans: [mango, banana] }];
   function Host() {
     const [query, setQuery] = useState<string | null>(null);
     const [filter, setFilter] = useState('All');
     const view = useHistoryFilters({
       scanGroups: groups,
-      allScans: [saved, banana],
+      allScans: [mango, banana],
       historyQuery: query,
       historyFilter: filter,
       t: strings('EN'),
@@ -234,14 +240,14 @@ it('keeps search, stable filters and record reopening connected to real groups',
     );
   }
   await render(<Host />);
-  await fireEvent.changeText(screen.getByLabelText(strings('EN').searchScans), 'Carabao');
-  expect(screen.queryByRole('button', { name: banana.title })).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: saved.title }));
-  expect(onOpenScan).toHaveBeenCalledWith(saved.id);
+  await fireEvent.changeText(screen.getByLabelText(strings('EN').searchScans), 'Mango');
+  expect(screen.queryByRole('button', { name: /Banana/ })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: /Mango/ }));
+  expect(onOpenScan).toHaveBeenCalledWith(mango.id);
   await fireEvent.changeText(screen.getByLabelText(strings('EN').searchScans), '');
-  await fireEvent.press(screen.getByRole('button', { name: 'Banana · 1' }));
-  expect(screen.queryByRole('button', { name: saved.title })).toBeNull();
-  expect(screen.getByRole('button', { name: banana.title })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Banana · 1' }));
+  expect(screen.queryByRole('button', { name: /Mango/ })).toBeNull();
+  expect(screen.getByRole('button', { name: /Banana/ })).toBeTruthy();
 });
 
 it('keeps History errors actionable and retains already loaded records', async () => {
@@ -262,15 +268,15 @@ it('keeps History errors actionable and retains already loaded records', async (
   );
   expect(screen.getByText(strings('EN').historyReadError)).toBeTruthy();
   expect(screen.queryByText('Internal details are not user copy')).toBeNull();
-  expect(screen.getByRole('button', { name: saved.title })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Oct 9/ })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: strings('EN').retry }));
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
-it('renders HistoryScreen with 1:1 prototype elements (GreenTopCell, search, chips, records)', async () => {
+it('renders HistoryScreen with Header, search, filter chips, and real scan rows', async () => {
   const onOpenScan = jest.fn();
   const onBackHome = jest.fn();
-  const mango = { ...saved, id: 'scan-m1', title: 'Mango · Carabao', fruitKey: 'mango' };
+  const mango = { ...saved, id: 'scan-m1', title: 'Mango', fruitKey: 'mango' };
   await render(
     <HistoryScreen
       groups={[{ label: 'Today', scans: [mango] }]}
@@ -290,11 +296,10 @@ it('renders HistoryScreen with 1:1 prototype elements (GreenTopCell, search, chi
     />
   );
 
-  expect(screen.getByText(/Scan History/i)).toBeTruthy();
-  expect(screen.getByText(/Persisted locally on device SQLite/i)).toBeTruthy();
-  expect(screen.getByText('Local')).toBeTruthy();
-  expect(screen.getByText(/scan-m1/i)).toBeTruthy();
+  expect(screen.getByText('History')).toBeTruthy();
+  expect(screen.getByText('Today')).toBeTruthy();
+  expect(screen.getByText('Mango')).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Home' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
   expect(onBackHome).toHaveBeenCalledTimes(1);
 });

@@ -106,8 +106,8 @@ describe('LoginScreen', () => {
     expect(textOf(tree.root)).toContain('Invalid username or password');
   });
 
-  test('toggles password visibility between show and hide', () => {
-    const tree = testRender(
+  test('toggles password visibility between show and hide', async () => {
+    await render(
       <LoginScreen
         busy={false}
         error={null}
@@ -118,14 +118,13 @@ describe('LoginScreen', () => {
       />,
     );
 
-    const pwdField = textInputs(tree).find(n => n.props.accessibilityLabel === 'Password');
-    expect(pwdField!.props.secureTextEntry).toBe(true);
+    expect(screen.getByTestId('login-password-input').props.secureTextEntry).toBe(true);
 
-    press(tree, '👁️ Show');
-    expect(textInputs(tree).find(n => n.props.accessibilityLabel === 'Password')!.props.secureTextEntry).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show password' }));
+    expect(screen.getByTestId('login-password-input').props.secureTextEntry).toBe(false);
 
-    press(tree, '🙈 Hide');
-    expect(textInputs(tree).find(n => n.props.accessibilityLabel === 'Password')!.props.secureTextEntry).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Hide password' }));
+    expect(screen.getByTestId('login-password-input').props.secureTextEntry).toBe(true);
   });
 });
 
@@ -213,7 +212,7 @@ describe('ForgotPasswordScreen', () => {
     press(tree, 'Send Reset Link');
     expect(onSubmit).toHaveBeenCalledWith('grower@example.test');
 
-    press(tree, 'Back to Log In');
+    press(tree, 'Cancel');
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -273,15 +272,15 @@ describe('AccountScreen', () => {
 
     expect(textOf(tree.root)).toContain('Guest Farmer');
     expect(textOf(tree.root)).toContain('Operating offline on this device');
-    expect(textOf(tree.root)).toContain('Photographs remain strictly on device');
+    expect(textOf(tree.root)).toContain('Fruit photos are saved only on your device.');
 
     press(tree, 'Log In');
     expect(onOpenLogin).toHaveBeenCalledTimes(1);
 
-    press(tree, 'Create Account');
+    press(tree, 'Create account');
     expect(onCreateAccount).toHaveBeenCalledTimes(1);
 
-    press(tree, 'Sync Metadata');
+    press(tree, 'Use account sync');
     expect(onSetSyncMode).toHaveBeenCalledWith('account');
   });
 
@@ -302,14 +301,14 @@ describe('AccountScreen', () => {
 
     const text = textOf(tree.root);
     expect(text).toContain('farmer@prutas.ph');
-    expect(text).toContain('Logged In (Cloud Ready)');
+    expect(text).toContain('Signed in for optional sync');
     expect(text).not.toContain('Sync now');
     expect(text).not.toContain('Remove this device copy');
 
     press(tree, 'Sign Out (Photos remain on device)');
     expect(onSignOut).toHaveBeenCalledTimes(1);
 
-    press(tree, 'Local Offline Only');
+    press(tree, 'Use offline');
     expect(onSetSyncMode).toHaveBeenCalledWith('offline');
   });
 
@@ -327,15 +326,15 @@ describe('AccountScreen', () => {
       />,
     );
 
-    const offlineBtn = findPressable(tree, 'Local Offline Only');
-    const syncBtn = findPressable(tree, 'Sync Metadata');
+    const offlineBtn = findPressable(tree, 'Use offline');
+    const syncBtn = findPressable(tree, 'Use account sync');
     expect(offlineBtn.props.disabled).toBe(true);
     expect(offlineBtn.props.accessibilityState?.disabled).toBe(true);
     expect(syncBtn.props.disabled).toBe(true);
     expect(syncBtn.props.accessibilityState?.disabled).toBe(true);
   });
 
-  test('cloud synchronization card renders only the two prototype mode buttons', () => {
+  test('cloud synchronization card renders the two sync mode buttons', () => {
     const onSetSyncMode = jest.fn();
     const tree = testRender(
       <AccountScreen
@@ -350,16 +349,16 @@ describe('AccountScreen', () => {
     );
 
     const text = textOf(tree.root);
-    expect(text).toContain('Local Offline Only');
-    expect(text).toContain('Sync Metadata');
+    expect(text).toContain('Use offline');
+    expect(text).toContain('Use account sync');
     expect(text).not.toContain('Keep this device data private');
     expect(text).not.toContain('Last successful sync');
 
-    press(tree, 'Sync Metadata');
+    press(tree, 'Use account sync');
     expect(onSetSyncMode).toHaveBeenCalledWith('account');
   });
 
-  test('integrated settings rows call their 4 prototype navigation and action handlers', () => {
+  test('integrated settings rows call their navigation and action handlers', () => {
     const onChangeLanguage = jest.fn();
     const onChangeLocation = jest.fn();
     const onOpenModels = jest.fn();
@@ -392,10 +391,10 @@ describe('AccountScreen', () => {
     press(tree, 'Crop Location, Davao City');
     expect(onChangeLocation).toHaveBeenCalledTimes(1);
 
-    press(tree, 'AI Model Registry, Pipeline capability check');
+    press(tree, 'About PrutasAI');
     expect(onOpenModels).toHaveBeenCalledTimes(1);
 
-    press(tree, 'Trash (15-Day Retention), 3 trashed conversations');
+    press(tree, 'Trash Manager');
     expect(onOpenTrash).toHaveBeenCalledTimes(1);
   });
 
@@ -419,7 +418,7 @@ describe('AccountScreen', () => {
 
     expect(textOf(tree.root)).toContain('pending@prutas.ph');
     expect(textOf(tree.root)).toContain('Check your email');
-    expect(textOf(tree.root)).not.toContain('Logged In (Cloud Ready)');
+    expect(textOf(tree.root)).not.toContain('Signed in for optional sync');
 
     press(tree, 'Resend Email');
     expect(onResend).toHaveBeenCalledWith('pending@prutas.ph');
@@ -445,14 +444,14 @@ describe('AccountScreen', () => {
       </LanguageProvider>,
     );
 
-    expect(textOf(tree.root)).toContain('Bisitang Magsasaka (Guest)');
-    expect(textOf(tree.root)).toContain('Lokal na Offline Lamang');
-    expect(textOf(tree.root)).toContain('I-sync ang Metadata');
+    expect(textOf(tree.root)).toContain('Bisitang Magsasaka');
+    expect(textOf(tree.root)).toContain('Gamitin nang offline');
+    expect(textOf(tree.root)).toContain('Gamitin ang account sync');
   });
 });
 
-describe('Screen 12-16 Prototype 1:1 Alignment', () => {
-  it('renders AccountScreen in guest mode matching prototype', async () => {
+describe('Screen 12-16 Redesign Alignment', () => {
+  it('renders AccountScreen in guest mode matching redesign', async () => {
     const onToggleAiAssistant = jest.fn();
     await render(
       <AccountScreen
@@ -475,7 +474,7 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
     expect(screen.getByText(/Account & Settings/i)).toBeTruthy();
     expect(screen.getByText(/Guest Farmer/i)).toBeTruthy();
     expect(screen.getByText(/Log In/i)).toBeTruthy();
-    expect(screen.getByText(/Create Account/i)).toBeTruthy();
+    expect(screen.getByText(/Create account/i)).toBeTruthy();
     expect(screen.getByText(/Cloud Synchronization \(Optional\)/i)).toBeTruthy();
     expect(screen.getByText(/AI assistant/i)).toBeTruthy();
     expect(screen.getByText(/Trash \(15-Day Retention\)/i)).toBeTruthy();
@@ -484,7 +483,7 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
     expect(onToggleAiAssistant).toHaveBeenCalledTimes(1);
   });
 
-  it('renders AccountScreen in authenticated mode matching prototype', async () => {
+  it('renders AccountScreen in authenticated mode matching redesign', async () => {
     await render(
       <AccountScreen
         isLoggedIn={true}
@@ -496,11 +495,11 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
       />,
     );
     expect(screen.getByText('juan@magsasaka.ph')).toBeTruthy();
-    expect(screen.getByText(/Logged In \(Cloud Ready\)/i)).toBeTruthy();
+    expect(screen.getByText(/Signed in for optional sync/i)).toBeTruthy();
     expect(screen.getByText(/Sign Out \(Photos remain on device\)/i)).toBeTruthy();
   });
 
-  it('renders LoginScreen matching login.html prototype', async () => {
+  it('renders LoginScreen matching redesign', async () => {
     await render(
       <LoginScreen
         busy={false}
@@ -514,14 +513,14 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
     );
     expect(screen.getAllByText(/Log In/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Sync observations metadata while photos remain on device/i)).toBeTruthy();
-    expect(screen.getByText(/Email Address/i)).toBeTruthy();
+    expect(screen.getByText(/^Email$/i)).toBeTruthy();
     expect(screen.getByText(/Used during registration/i)).toBeTruthy();
     expect(screen.getByText(/Forgot password\?/i)).toBeTruthy();
     expect(screen.getByText(/Don’t have an account\? Create one/i)).toBeTruthy();
     expect(screen.getByText(/Continue Offline \(No Account\)/i)).toBeTruthy();
   });
 
-  it('renders SignUpScreen matching createAccount.html prototype', async () => {
+  it('renders SignUpScreen matching redesign without role picker', async () => {
     await render(
       <SignUpScreen
         busy={false}
@@ -532,18 +531,17 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
         onCancel={jest.fn()}
       />,
     );
-    expect(screen.getAllByText(/Create Account/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Optional: Core diagnosis & guidance remain 100% offline/i)).toBeTruthy();
-    expect(screen.getByText(/Email Address/i)).toBeTruthy();
+    expect(screen.getAllByText(/Create account/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Fruit photos are saved only on your device\./i)).toBeTruthy();
+    expect(screen.getByText(/^Email$/i)).toBeTruthy();
     expect(screen.getByText(/We will send a confirmation link/i)).toBeTruthy();
     expect(screen.getByText(/At least 8 characters/i)).toBeTruthy();
     expect(screen.getByText(/Confirm Password/i)).toBeTruthy();
-    expect(screen.getByText(/Data Privacy:/i)).toBeTruthy();
-    expect(screen.getByText(/All fruit capture photographs remain strictly on this device/i)).toBeTruthy();
-    expect(screen.getByText(/Already have an account\? Log In/i)).toBeTruthy();
+    expect(screen.getByText(/Already have an account\? Sign in/i)).toBeTruthy();
+    expect(screen.getByText(/Continue offline/i)).toBeTruthy();
   });
 
-  it('renders EmailConfirmationScreen matching emailConfirm.html prototype', async () => {
+  it('renders EmailConfirmationScreen matching redesign', async () => {
     await render(
       <EmailConfirmationScreen
         email="juan@magsasaka.ph"
@@ -556,15 +554,15 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
       />,
     );
     expect(screen.getByText(/Check your email/i)).toBeTruthy();
-    expect(screen.getByText(/A verification link has been sent/i)).toBeTruthy();
     expect(screen.getByText(/We sent a confirmation link to:/i)).toBeTruthy();
     expect(screen.getByText('juan@magsasaka.ph')).toBeTruthy();
+    expect(screen.getByText(/Click the verification link to activate optional cloud sync\./i)).toBeTruthy();
     expect(screen.getByText(/Resend Email/i)).toBeTruthy();
     expect(screen.getByText(/Back to Log In/i)).toBeTruthy();
     expect(screen.getAllByText(/Continue Using Offline/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders ForgotPasswordScreen matching forgotPassword.html prototype', async () => {
+  it('renders ForgotPasswordScreen matching redesign', async () => {
     await render(
       <ForgotPasswordScreen
         busy={false}
@@ -574,11 +572,9 @@ describe('Screen 12-16 Prototype 1:1 Alignment', () => {
         onBack={jest.fn()}
       />,
     );
-    expect(screen.getByText(/Reset Password/i)).toBeTruthy();
-    expect(screen.getByText(/Request a secure password recovery link/i)).toBeTruthy();
+    expect(screen.getByText(/Reset password/i)).toBeTruthy();
     expect(screen.getByText(/Registered Email/i)).toBeTruthy();
     expect(screen.getByText(/If an account exists for this address, you will receive recovery instructions/i)).toBeTruthy();
     expect(screen.getByText(/Send Reset Link/i)).toBeTruthy();
-    expect(screen.getByText(/Back to Log In/i)).toBeTruthy();
   });
 });

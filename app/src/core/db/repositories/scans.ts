@@ -80,6 +80,7 @@ interface ScanRow {
   fruit_emoji: string | null;
   variety_name: string | null;
   variety_name_fil: string | null;
+  deleted_at: string | null;
   account_id: string | null;
   sync_status: SyncStatus;
   sync_error_code: string | null;
@@ -87,7 +88,7 @@ interface ScanRow {
   next_retry_at: string | null;
 }
 
-const SELECT_SCAN = `SELECT s.uuid, s.image_uri, s.fruit_key, s.variety_key, s.created_at, s.updated_at,
+const SELECT_SCAN = `SELECT s.uuid, s.image_uri, s.fruit_key, s.variety_key, s.created_at, s.updated_at, s.deleted_at,
                             f.name_en AS fruit_name, f.name_fil AS fruit_name_fil,
                             f.emoji AS fruit_emoji, v.name_en AS variety_name,
                             v.name_fil AS variety_name_fil,
@@ -201,6 +202,7 @@ function toSummary(row: ScanRow, now: Date): StoredScan {
     status: 'undetermined',
     detail: row.fruit_name ? 'No disease model' : 'Not identified — no model installed',
     timeLabel: timeLabel(row.created_at, now),
+    deletedAt: row.deleted_at ?? null,
     fruitKey: row.fruit_key,
     accountId: row.account_id,
     updatedAt: row.updated_at,
@@ -712,4 +714,16 @@ export function hardDeleteScan(
     params.push(...scopeParams);
   }
   db.all(`DELETE FROM scan WHERE ${where} RETURNING uuid`, params);
+}
+
+/** Returns UUIDs of trashed scans whose `deleted_at` is strictly older than `cutoffIso`. */
+export function scansPastRetention(db: SqlDriver, cutoffIso: string): string[] {
+  return db
+    .all<{ uuid: string }>(
+      `SELECT uuid FROM scan
+       WHERE deleted_at IS NOT NULL
+         AND deleted_at < ?`,
+      [cutoffIso],
+    )
+    .map(r => r.uuid);
 }

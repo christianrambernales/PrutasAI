@@ -61,6 +61,7 @@ export interface ScanSummary {
   detail: string;
   timeLabel: string;
   fruitKey?: string | null;
+  deletedAt?: string | null;
 }
 
 export type Freshness = 'live' | 'cached' | 'stale' | 'unavailable';

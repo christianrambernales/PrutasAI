@@ -71,7 +71,7 @@ describe('Redesign Assistant and Chat flows', () => {
       expect(screen.queryByText(t.curatedBanner)).toBeNull();
 
       // Composer textbox is present
-      const input = screen.getByRole('textbox');
+      const input = screen.getByPlaceholderText(t.askPlaceholder);
       expect(input.props.value).toBe('');
       expect(input.props.placeholder).toBe(t.askPlaceholder);
 
@@ -104,7 +104,7 @@ describe('Redesign Assistant and Chat flows', () => {
 
       await render(<Host />);
 
-      const input = screen.getByRole('textbox');
+      const input = screen.getByPlaceholderText(t.askPlaceholder);
       await fireEvent.changeText(input, 'How do I monitor my crop?');
       expect(onChangeDraft).toHaveBeenCalledWith('How do I monitor my crop?');
 
@@ -130,10 +130,10 @@ describe('Redesign Assistant and Chat flows', () => {
       );
 
       // Typing indicator progressbar is displayed
-      const progress = screen.getByRole('progressbar');
+      const progress = screen.getByTestId('typing-indicator');
+      expect(progress.props.accessibilityRole).toBe('progressbar');
       expect(progress.props.accessibilityLabel).toBe(t.titleAssistant);
       expect(progress.props.accessibilityState).toMatchObject({ busy: true });
-      expect(screen.getByTestId('typing-indicator')).toBeTruthy();
 
       // Send button is disabled
       const sendButton = screen.getByRole('button', { name: new RegExp(t.send) });
@@ -290,26 +290,26 @@ describe('Redesign Assistant and Chat flows', () => {
     });
   });
 
-  describe('Screen 11 Prototype 1:1 Alignment', () => {
+  describe('Screen 11 Redesign Alignment', () => {
     it('renders ChatScreen with drawer trigger, safety banner, and bubbles', async () => {
       await render(
         <ChatScreen
-          activeTitle="Mango Leaf Spot Question"
-          messages={[
-            { id: '1', sender: 'bot', text: 'Hello! I am your PrutasAI Agro-Assistant.' },
-            { id: '2', sender: 'user', text: 'How do I manage anthracnose?' },
-          ]}
-          draftText=""
-          onChangeDraft={jest.fn()}
-          onSend={jest.fn()}
-          onOpenDrawer={jest.fn()}
-          onNewChat={jest.fn()}
+          {...defaultProps({
+            activeTitle: 'Mango Leaf Spot Question',
+            messages: [
+              { id: '1', role: 'assistant', kind: 'grounded', text: 'Hello! I am your PrutasAI Agro-Assistant.' },
+              { id: '2', role: 'user', kind: 'grounded', text: 'How do I manage anthracnose?' },
+            ],
+            draft: '',
+            onOpenConversations: jest.fn(),
+            onNewConversation: jest.fn(),
+          })}
         />,
       );
       expect(screen.getByText(/Mango Leaf Spot Question/i)).toBeTruthy();
-      expect(screen.getByText(/Curated Offline Knowledge/i)).toBeTruthy();
+      expect(screen.getByText(/Offline: stored remedies/i)).toBeTruthy();
       expect(screen.getByText(/Decision support only/i)).toBeTruthy();
-      expect(screen.getByText(/🌾 PrutasAI Bot/i)).toBeTruthy();
+      expect(screen.getByText(/Hello! I am your PrutasAI Agro-Assistant\./i)).toBeTruthy();
       expect(screen.getByText(/How do I manage anthracnose\?/i)).toBeTruthy();
     });
 
@@ -317,24 +317,24 @@ describe('Redesign Assistant and Chat flows', () => {
       await render(
         <LanguageProvider language="FIL">
           <ChatScreen
-            activeTitle="Tanong ukol sa Batik ng Mangga"
-            messages={[
-              { id: '1', sender: 'bot', text: 'Kamusta! Ako ang iyong PrutasAI Agro-Assistant.' },
-              { id: '2', sender: 'user', text: 'Paano sugpuin ang anthracnose?' },
-            ]}
-            draftText=""
-            onChangeDraft={jest.fn()}
-            onSend={jest.fn()}
-            onOpenDrawer={jest.fn()}
-            onNewChat={jest.fn()}
+            {...defaultProps({
+              activeTitle: 'Tanong ukol sa Batik ng Mangga',
+              messages: [
+                { id: '1', role: 'assistant', kind: 'grounded', text: 'Kamusta! Ako ang iyong PrutasAI Agro-Assistant.' },
+                { id: '2', role: 'user', kind: 'grounded', text: 'Paano sugpuin ang anthracnose?' },
+              ],
+              draft: '',
+              onOpenConversations: jest.fn(),
+              onNewConversation: jest.fn(),
+            })}
           />
         </LanguageProvider>,
       );
       expect(screen.getByText(/Tanong ukol sa Batik ng Mangga/i)).toBeTruthy();
-      expect(screen.getByText(/Naka-save na Kaalaman/i)).toBeTruthy();
+      expect(screen.getByText(/Offline: mga nakaimbak na gabay/i)).toBeTruthy();
       expect(screen.getByText(/Gabay sa pagpapasya lamang/i)).toBeTruthy();
-      expect(screen.getByText(/\+ Bago/i)).toBeTruthy();
-      expect(screen.getByText(/🌾 PrutasAI Bot/i)).toBeTruthy();
+      expect(screen.getByText(/\+ Bagong usapan/i)).toBeTruthy();
+      expect(screen.getByText(/Kamusta! Ako ang iyong PrutasAI Agro-Assistant\./i)).toBeTruthy();
       expect(screen.getByText(/Paano sugpuin ang anthracnose\?/i)).toBeTruthy();
     });
   });

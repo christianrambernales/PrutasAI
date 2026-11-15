@@ -8,7 +8,7 @@ import { describeDetectionCapability } from '../core/status';
 import { openAppDatabase } from '../core/db/appDatabase';
 import { hasConsented, recordConsent } from '../core/db/consent';
 import { getSyncMode, setSyncMode } from '../core/db/syncMode';
-import { listScanGroups } from '../core/db/repositories/scans';
+import { listScanGroups, listTrashedScans } from '../core/db/repositories/scans';
 import { listTrashedConversations } from '../core/db/repositories/conversations';
 import { getSetting, loadSettings, saveSetting, SETTING_KEYS } from '../core/db/repositories/settings';
 import {
@@ -48,7 +48,8 @@ export function activeNavKey(tab: TabKey, route: Route | null): TabKey | 'scan' 
     case 'result':
       return 'scan';
     case 'monitoring':
-      return 'monitoring';
+    case 'history':
+      return 'records';
     case 'account':
     case 'login':
     case 'signup':
@@ -57,8 +58,8 @@ export function activeNavKey(tab: TabKey, route: Route | null): TabKey | 'scan' 
     case 'modelStatus':
     case 'trash':
     case 'settings':
+    case 'privacy':
       return 'account';
-    case 'history':
     case 'climate':
     case 'locationPicker':
     case 'varietyInfo':
@@ -70,6 +71,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   // Opened once. History is read from here, so what the app shows is what the
   // device actually stored — there is no sample history behind it any more.
   const db = useMemo(() => preparedDb ?? openAppDatabase(), [preparedDb]);
+  const photoStore = useMemo(() => new ExpoPhotoStore(), []);
 
   // Once per day: sweep conversations past the Trash retention period. Any
   // device may run this — every other device's own sweep or next restore
@@ -78,7 +80,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     const last = getSetting(db, SETTING_KEYS.lastPurgeSweep);
     const today = new Date().toISOString().slice(0, 10);
     if (last === today) return;
-    void purgeTrash({ db }).finally(() => saveSetting(db, SETTING_KEYS.lastPurgeSweep, today));
+    void purgeTrash({ db, photoStore }).finally(() => saveSetting(db, SETTING_KEYS.lastPurgeSweep, today));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -208,6 +210,10 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     () => listTrashedConversations(db, accountScope),
     [db, dataVersion, accountScope],
   );
+  const trashedScans = useMemo(
+    () => listTrashedScans(db, accountScope),
+    [db, dataVersion, accountScope],
+  );
 
   const navRef = React.useRef(nav);
   navRef.current = nav;
@@ -265,11 +271,11 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   useEffect(() => {
     // A detail visit may create a new persisted session without saving a
     // checkpoint. Refresh the root list when it becomes visible again.
-    if (nav.tab === 'monitoring' && !route) void monitoringList.reload();
+    if (nav.tab === 'records' && !route) void monitoringList.reload();
   }, [nav.tab, route?.name, monitoringList.reload]);
 
   // Using ExpoPhotoStore for handling scan images
-  const photoStore = useMemo(() => new ExpoPhotoStore(), []);
+  // PhotoStore initialized above for daily Trash sweep and capture/monitoring.
 
   // Keep the draft mounted while the camera temporarily covers Monitoring.
   const monitoringScanId = [...nav.stack].reverse().find(entry => entry.name === 'monitoring');
@@ -366,7 +372,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     },
     data: {
       db, accountScope, fruits, varietiesByFruit, strainsByFruit, sourcesByFruit, diseasesByFruit,
-      scanGroups, allScans, trashedConversations,
+      scanGroups, allScans, trashedConversations, trashedScans,
       statuses, capability, depth, readyCount,
       aiAvailable,
       bumpData,

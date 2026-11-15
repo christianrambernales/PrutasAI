@@ -1,12 +1,18 @@
 import { canGoBack, currentRoute, initialNav, navReducer } from '../navState';
+import { tabItems } from '../render/tabs';
+import { strings } from '../../ui/i18n/strings';
 
 test('starts on the home tab with nothing pushed', () => {
   expect(initialNav).toEqual({ tab: 'home', stack: [] });
 });
 
+test('tab bar exposes Home, Records, Chat, Account around the center Scan CTA', () => {
+  expect(tabItems(strings('EN')).map(i => i.key)).toEqual(['home', 'records', 'chat', 'account']);
+});
+
 test('selecting a tab switches to it', () => {
-  const next = navReducer(initialNav, { type: 'selectTab', tab: 'monitoring' });
-  expect(next.tab).toBe('monitoring');
+  const next = navReducer(initialNav, { type: 'selectTab', tab: 'records' });
+  expect(next.tab).toBe('records');
 });
 
 test('pushing a route puts it on top of the stack', () => {
@@ -36,17 +42,17 @@ test('D-04: Home root unchanged, platform delegates via canGoBack false', () => 
 });
 
 test('D-04: non-Home root Back selects Home', () => {
-  const state = navReducer(initialNav, { type: 'selectTab', tab: 'monitoring' });
+  const state = navReducer(initialNav, { type: 'selectTab', tab: 'records' });
   expect(navReducer(state, { type: 'back' })).toEqual(initialNav);
 });
 
 test('D-04: repeated Back without cycles returns to Home then exits', () => {
-  let state = navReducer(initialNav, { type: 'selectTab', tab: 'monitoring' });
+  let state = navReducer(initialNav, { type: 'selectTab', tab: 'records' });
   state = navReducer(state, { type: 'push', route: { name: 'settings' } });
   
   // First back pops settings
   state = navReducer(state, { type: 'back' });
-  expect(state).toEqual({ tab: 'monitoring', stack: [] });
+  expect(state).toEqual({ tab: 'records', stack: [] });
   
   // Second back returns to home
   state = navReducer(state, { type: 'back' });
@@ -70,7 +76,7 @@ test('routes carry the id the screen needs', () => {
   expect(currentRoute(state)).toEqual({ name: 'varietyInfo', fruitKey: 'mango' });
 });
 
-test.each(['history', 'climate', 'login', 'forgotPassword'] as const)('%s is a detail destination and Back restores Home', name => {
+test.each(['history', 'climate', 'login', 'forgotPassword', 'privacy'] as const)('%s is a detail destination and Back restores Home', name => {
   const state = navReducer(initialNav, { type: 'push', route: { name } });
   expect(currentRoute(state)).toEqual({ name });
   expect(navReducer(state, { type: 'back' })).toEqual(initialNav);

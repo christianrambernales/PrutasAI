@@ -98,9 +98,9 @@ test('switching to Filipino changes the home screen', () => {
   const after = screenText(tree);
 
   expect(after).not.toBe(before);
-  expect(after).toContain('Magandang araw!');
-  expect(after).toContain('Kamera');
-  expect(after).not.toContain('Take or Choose Photo');
+  expect(after).toContain('Mag-scan ng prutas');
+  expect(after).toContain('Buksan ang kamera');
+  expect(after).not.toContain('Scan a fruit');
 });
 
 test('switching to Filipino changes the bottom navigation', () => {
@@ -116,7 +116,7 @@ test('the language survives navigating to another tab', () => {
   switchToFilipino(tree);
 
   press(tree, 'Katuwang');
-  expect(screenText(tree)).toContain('Katuwang sa Pananim');
+  expect(screenText(tree)).toContain('Katuwang');
 });
 
 test('the account language control reports the active language', () => {
@@ -132,25 +132,24 @@ test('the account language control reports the active language', () => {
 test('changing language toggles the app copy end to end', () => {
   const tree = render();
   switchToFilipino(tree);
-  expect(screenText(tree)).toContain('Magandang araw!');
+  expect(screenText(tree)).toContain('Mag-scan ng prutas');
 
   press(tree, strings('FIL').tabAccount);
   press(tree, `${strings('FIL').languageLabel}, ${strings('FIL').filipinoLanguageName}`);
   press(tree, 'Home');
-  expect(screenText(tree)).toContain('Take or Choose Photo');
+  expect(screenText(tree)).toContain('Scan a fruit');
 });
 
 test('a translated history filter still selects the same scans', () => {
   seedStoredScans();
   const tree = render();
   switchToFilipino(tree);
-  press(tree, strings('FIL').prototypeViewHistory);
-  expect(screenText(tree)).toContain('Saging · Lakatan');
+  press(tree, strings('FIL').viewAll);
+  expect(screenText(tree)).toContain('Saging');
 
-  // The label is Filipino; the key behind it is still "Diseased", so it selects
-  // the same scans it would in English — here, none of them.
-  press(tree, 'May sakit');
-  expect(screenText(tree)).not.toContain('Saging · Lakatan');
+  // Filtering to Mangga excludes the Saging scan while keeping the filter key localized.
+  press(tree, strings('FIL').filterMango);
+  expect(screenText(tree)).not.toContain('Saging');
 });
 
 test('the assistant answers in Filipino once the language is switched', () => {
