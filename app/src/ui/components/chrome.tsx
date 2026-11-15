@@ -81,11 +81,11 @@ export function Header({
         </Pressable>
       ) : null}
       <Col gap={2} style={[styles.headerTitleCol, !onBack && { paddingLeft: SPACING.sm }]}>
-        <AppText variant="heading" color={COLORS.surface} accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <AppText variant="heading" color={COLORS.surface} accessibilityRole="header" style={{ flexShrink: 1 }}>
           {title}
         </AppText>
         {subtitle ? (
-          <AppText variant="secondary" color={COLORS.primarySurface} numberOfLines={1}>
+          <AppText variant="secondary" color={COLORS.primarySurface}>
             {subtitle}
           </AppText>
         ) : null}
