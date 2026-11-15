@@ -18,7 +18,7 @@ import {
   ErrorState,
   FormField,
   Header,
-  Icon,
+  IconButton,
   LoadingState,
   RADIUS,
   Row,
@@ -45,7 +45,6 @@ export interface MonitoringListScreenProps {
   onRetry?: () => void;
   onOpen?: (sourceScanId: string) => void;
   onScan?: () => void;
-  onOpenHistory?: () => void;
   onCreateSession?: (input: CreateMonitoringSessionInput) => void;
   onDeleteSession?: (sessionId: string) => void;
   activeFilter?: MonitoringFilter;
@@ -60,13 +59,20 @@ function getRowProgress(row: MonitoringListRow) {
   const day1RecordedAt =
     day1?.completedDate ??
     row.sourceCreatedAt ??
-    row.source.createdAtIso ??
-    row.source.id;
+    (row.source.createdAtIso ? row.source.createdAtIso : null);
   return computeSessionProgress({
     day1RecordedAt,
     day5RecordedAt: day5?.completedDate ?? null,
     day10RecordedAt: day10?.completedDate ?? null,
   });
+}
+
+function getLocalizedRowTitle(row: MonitoringListRow, isFil: boolean): string {
+  if (!isFil) return row.source.title;
+  if (row.source.fruitNameFil && row.source.title === row.source.fruitNameEn) {
+    return row.source.fruitNameFil;
+  }
+  return row.source.title;
 }
 
 /**
@@ -99,6 +105,7 @@ export function MonitoringListScreen({
   const [sessionLabel, setSessionLabel] = useState('');
   const [labelError, setLabelError] = useState<string | undefined>(undefined);
   const [pendingDeleteRow, setPendingDeleteRow] = useState<MonitoringListRow | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   const handleSelectFilter = (filter: MonitoringFilter) => {
     setInternalFilter(filter);
@@ -195,6 +202,7 @@ export function MonitoringListScreen({
                         ? CROP_METADATA[crop].nameFil
                         : CROP_METADATA[crop].nameEn;
                       const selected = selectedCrop === crop;
+                      const focusId = `crop-${crop}`;
                       return (
                         <Pressable
                           key={crop}
@@ -202,9 +210,12 @@ export function MonitoringListScreen({
                           accessibilityLabel={cropLabel}
                           accessibilityState={{ selected }}
                           onPress={() => setSelectedCrop(crop)}
+                          onFocus={() => setFocusedKey(focusId)}
+                          onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
                           style={({ pressed }) => [
                             styles.cropChip,
                             selected && styles.cropChipSelected,
+                            focusedKey === focusId && styles.focused,
                             pressed && styles.pressed,
                           ]}
                         >
@@ -249,6 +260,7 @@ export function MonitoringListScreen({
           <Row gap={SPACING.sm} wrap>
             {filterOptions.map((option) => {
               const selected = activeFilter === option.key;
+              const focusId = `filter-${option.key}`;
               return (
                 <Pressable
                   key={option.key}
@@ -256,9 +268,12 @@ export function MonitoringListScreen({
                   accessibilityLabel={option.label}
                   accessibilityState={{ selected }}
                   onPress={() => handleSelectFilter(option.key)}
+                  onFocus={() => setFocusedKey(focusId)}
+                  onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
                   style={({ pressed }) => [
                     styles.filterPill,
                     selected && styles.filterPillSelected,
+                    focusedKey === focusId && styles.focused,
                     pressed && styles.pressed,
                   ]}
                 >
@@ -302,17 +317,23 @@ export function MonitoringListScreen({
           ) : (
             <Col gap={SPACING.sm}>
               {visibleRows.map(({ row, progress, completed }) => {
+                const displayTitle = getLocalizedRowTitle(row, isFil);
+                const cropSubtitle = isFil ? row.source.fruitNameFil : row.source.fruitNameEn;
                 const startLabel = row.source.timeLabel || t.monitoringListDateUnavailable;
+                const openFocusId = `open-${row.id}`;
                 return (
                   <Card key={row.id} style={styles.sessionCard}>
                     <Col gap={SPACING.sm}>
                       <Row gap={SPACING.sm} align="center" justify="space-between">
                         <Pressable
                           accessibilityRole="button"
-                          accessibilityLabel={t.monitoringListOpen(row.source.title)}
+                          accessibilityLabel={t.monitoringListOpen(displayTitle)}
                           onPress={() => onOpen?.(row.sourceScanId)}
+                          onFocus={() => setFocusedKey(openFocusId)}
+                          onBlur={() => setFocusedKey((prev) => (prev === openFocusId ? null : prev))}
                           style={({ pressed }) => [
                             styles.cardMainPress,
+                            focusedKey === openFocusId && styles.focusedCardPress,
                             pressed && styles.pressed,
                           ]}
                         >
@@ -323,27 +344,26 @@ export function MonitoringListScreen({
                             />
                             <Col gap={4} style={{ flex: 1 }}>
                               <AppText variant="bodySemi" color={COLORS.text}>
-                                {row.source.title}
+                                {displayTitle}
                               </AppText>
                               <AppText variant="secondary" color={COLORS.textSecondary}>
-                                {t.monitoringListStarted(startLabel)}
+                                {cropSubtitle && cropSubtitle !== displayTitle
+                                  ? `${cropSubtitle} · ${t.monitoringListStarted(startLabel)}`
+                                  : t.monitoringListStarted(startLabel)}
                               </AppText>
                             </Col>
                           </Row>
                         </Pressable>
 
                         {onDeleteSession ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t.monitoringDeleteSessionLabel(row.source.title)}
+                          <IconButton
+                            icon="trash"
+                            size={20}
+                            color={COLORS.error}
+                            accessibilityLabel={t.monitoringDeleteSessionLabel(displayTitle)}
                             onPress={() => setPendingDeleteRow(row)}
-                            style={({ pressed }) => [
-                              styles.deleteBtn,
-                              pressed && styles.pressed,
-                            ]}
-                          >
-                            <Icon name="trash" size={20} color={COLORS.error} />
-                          </Pressable>
+                            style={styles.deleteBtn}
+                          />
                         ) : null}
                       </Row>
 
@@ -436,17 +456,19 @@ const styles = StyleSheet.create({
   cardMainPress: {
     flex: 1,
     minHeight: 48,
+    borderRadius: RADIUS.md,
     justifyContent: 'center',
   },
+  focusedCardPress: {
+    borderWidth: 2,
+    borderColor: COLORS.focus,
+    paddingHorizontal: SPACING.xs,
+  },
   deleteBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: RADIUS.md,
   },
   progressTrack: {
     height: 8,
@@ -458,6 +480,10 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.primary,
+  },
+  focused: {
+    borderWidth: 2,
+    borderColor: COLORS.focus,
   },
   pressed: {
     opacity: 0.78,

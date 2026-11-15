@@ -96,7 +96,7 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onRetake={() => replace({ name: 'capture' })}
           onBrowseKnowledge={() => push({ name: 'varietyInfo', fruitKey: 'mango' })}
           onBrowseGuidance={() => selectTab('home')}
-          onStartMonitoring={() => selectTab('monitoring')}
+          onStartMonitoring={() => replace({ name: 'monitoring', sessionId: r.scanId })}
           onOpenDemoResult={() => push({ name: 'result', scanId: 'demo-sample' })}
           onReviewPhoto={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: r.photoUri, view: 'photo' })}
           onBackToSummary={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: r.photoUri, view: 'summary' })}
@@ -127,7 +127,7 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
               selectTab('home');
             }
           }}
-          onStartMonitoring={() => selectTab('monitoring')}
+          onStartMonitoring={() => replace({ name: 'monitoring', sessionId: r.scanId })}
           onOpenDemoResult={() => push({ name: 'result', scanId: 'demo-sample' })}
           onReviewPhoto={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: record.imageUri ?? '', view: 'photo' })}
           onBackToSummary={() => back()}

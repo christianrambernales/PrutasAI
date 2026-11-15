@@ -3,7 +3,11 @@ import renderer, { act } from 'react-test-renderer';
 
 import { useCaptureRoute, type CaptureRoute } from '../useCaptureRoute';
 import { freshDb, seededDb } from '../../../core/db/testing/scanFixtures';
-import { countScans } from '../../../core/db/repositories/scans';
+import { insertScan, countScans } from '../../../core/db/repositories/scans';
+import {
+  getMonitoringSession,
+  getMonitoringSessionLabel,
+} from '../../../core/db/repositories/monitoring';
 import manifest from '../../../core/ml/manifest.json';
 import type { SqlDriver } from '../../../core/db/driver';
 import type { Route, CaptureTarget } from '../../../navigation/navState';
@@ -269,5 +273,53 @@ describe('checkpoint capture', () => {
     expect(countScans(db)).toBe(0);
     expect(replace).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  test('monitoring baseline target prefills crop, discards cleanly, and creates labeled session on save', async () => {
+    const db = seededDb();
+    const replace = jest.fn();
+    const photoStore = new MockPhotoStore();
+    const target: CaptureTarget = { type: 'baseline', crop: 'papaya', label: 'North Plot #4' };
+    const ref = run(db, photoStore, null, replace, jest.fn(), null, target);
+
+    await act(async () => {
+      await ref.current().onCaptured('file:///baseline-papaya.jpg');
+    });
+    expect(ref.current().scanState.selectedFruit).toBe('papaya');
+    expect(countScans(db)).toBe(0);
+    expect(db.all('SELECT id FROM monitoring_session')).toEqual([]);
+
+    // Discarding before save leaves zero scan and zero monitoring session rows
+    await act(async () => {
+      await ref.current().discardScan();
+    });
+    expect(countScans(db)).toBe(0);
+    expect(db.all('SELECT id FROM monitoring_session')).toEqual([]);
+
+    // Re-capture and save creates scan, monitoring session, label, and routes to monitoring detail
+    await act(async () => {
+      await ref.current().onCaptured('file:///baseline-papaya-2.jpg');
+    });
+    let savedScanId = '';
+    await act(async () => {
+      savedScanId = await ref.current().saveScan();
+    });
+
+    const scans = db.all<{ uuid: string; fruit_key: string }>('SELECT uuid, fruit_key FROM scan');
+    expect(scans).toHaveLength(1);
+    expect(scans[0].uuid).toBe(savedScanId);
+    expect(scans[0].fruit_key).toBe('papaya');
+
+    const sessions = db.all<{ id: string; source_scan_id: string }>(
+      'SELECT id, source_scan_id FROM monitoring_session',
+    );
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].source_scan_id).toBe(savedScanId);
+    await expect(getMonitoringSession(db, sessions[0].id)).resolves.not.toBeNull();
+    expect(getMonitoringSessionLabel(db, sessions[0].id)).toBe('North Plot #4');
+    expect(replace).toHaveBeenCalledWith({
+      name: 'monitoring',
+      sessionId: sessions[0].id,
+    });
   });
 });

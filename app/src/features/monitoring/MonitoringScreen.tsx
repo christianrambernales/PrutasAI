@@ -58,6 +58,24 @@ function formatDate(value: number, language: 'EN' | 'FIL'): string {
   return new Date(value).toLocaleDateString(language === 'FIL' ? 'fil-PH' : 'en-US');
 }
 
+function getObservationLabel(
+  obs: Observation | null,
+  t: ReturnType<typeof useT>,
+): string | null {
+  switch (obs) {
+    case 'better':
+      return t.observationBetter;
+    case 'same':
+      return t.observationAboutSame;
+    case 'worse':
+      return t.observationWorse;
+    case 'unsure':
+      return t.observationUnsure;
+    default:
+      return null;
+  }
+}
+
 function getTrendBadgeConfig(
   trend: CheckpointComparisonTrend,
   t: ReturnType<typeof useT>,
@@ -97,14 +115,17 @@ function getCheckpointStatusConfig(
 
 /**
  * Displays an isolated monitoring session: derived 3-checkpoint progress,
- * Day 1 / Day 5 / Day 10 timeline slots, baseline vs. latest re-scan comparison
- * with system-computed trend, optional field note/photo capture, Day 10 cycle
- * restart when infection persists, and accessible in-app confirmation dialogs.
+ * Day 1 / Day 5 / Day 10 timeline slots with saved notes/observations,
+ * baseline vs. latest re-scan comparison with system-computed trend,
+ * optional field note/photo capture, Day 10 cycle restart when infection persists,
+ * and accessible in-app confirmation dialogs.
  */
 export function MonitoringScreen({
   controller,
   session: propSession,
+  expandedCheckpointDay,
   onScanCheckpoint,
+  onOpenCheckpoint,
   onCapturePhoto,
   baselineLesionPercent = null,
   latestLesionPercent = null,
@@ -126,6 +147,7 @@ export function MonitoringScreen({
   const [internalObservation, setInternalObservation] = useState<Observation | null>(null);
   const [internalNotes, setInternalNotes] = useState('');
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   const draft = controller?.draft ?? null;
   const session = controller?.view ?? propSession ?? null;
@@ -133,14 +155,15 @@ export function MonitoringScreen({
   const uncompletedCp = session?.checkpoints.find(
     (c) => (c.dayNumber === 5 || c.dayNumber === 10) && c.completedDate === null,
   );
-  const targetDay: 5 | 10 =
-    draft?.dayNumber ?? (uncompletedCp?.dayNumber === 5 ? 5 : 10);
+  const nextPendingDay: 5 | 10 | null =
+    uncompletedCp?.dayNumber === 5 ? 5 : uncompletedCp?.dayNumber === 10 ? 10 : null;
+  const targetDay: 5 | 10 = draft?.dayNumber ?? nextPendingDay ?? 10;
 
   useEffect(() => {
-    if (controller && controller.view && controller.draft === null) {
-      controller.beginCheckpoint(targetDay);
+    if (controller && controller.view && controller.draft === null && nextPendingDay !== null) {
+      controller.beginCheckpoint(nextPendingDay);
     }
-  }, [controller, targetDay]);
+  }, [controller, nextPendingDay]);
 
   const handleBack = () => {
     if (controller) {
@@ -206,7 +229,7 @@ export function MonitoringScreen({
   if (controller?.loading && !session) {
     return (
       <Screen style={style}>
-        <Header title={t.titleMonitoring} backLabel="Back" onBack={handleBack} />
+        <Header title={t.titleMonitoring} onBack={handleBack} />
         <ScreenBody>
           <LoadingState label={t.monitoringListLoading} />
         </ScreenBody>
@@ -217,7 +240,7 @@ export function MonitoringScreen({
   if (!session) {
     return (
       <Screen style={style}>
-        <Header title={t.titleMonitoring} backLabel="Back" onBack={handleBack} />
+        <Header title={t.titleMonitoring} onBack={handleBack} />
         <ScreenBody>
           {controller?.error ? (
             <Card style={styles.errorCard}>
@@ -266,12 +289,12 @@ export function MonitoringScreen({
     stagedPhotoUri ?? day10?.photoUri ?? day5?.photoUri ?? null;
 
   const canRestartCycle = Boolean(
-    day10?.completedDate !== null &&
-      day10?.completedDate !== undefined &&
+    day10?.completedDate != null &&
       (day10InfectionPersists ||
         comparisonTrend === 'worsening' ||
         comparisonTrend === 'stable' ||
-        (day10.observation !== 'better' && comparisonTrend !== 'improving')),
+        day10.observation === 'worse' ||
+        day10.observation === 'same'),
   );
 
   const hasDraftInput =
@@ -280,6 +303,9 @@ export function MonitoringScreen({
     activeObservation !== null;
 
   const canSave = !saving && (controller ? hasDraftInput : Boolean(onSave || hasDraftInput));
+
+  const showCheckpointForm =
+    !controller || draft !== null || nextPendingDay !== null;
 
   const slots: Array<{ day: 1 | 5 | 10; label: string; cp: MonitoringCheckpointView | undefined }> = [
     { day: 1, label: `${t.monitoringDay1} (${t.monitoringBaseline})`, cp: day1 },
@@ -299,7 +325,6 @@ export function MonitoringScreen({
       <Header
         title={t.titleMonitoring}
         subtitle={checkpointTitle ?? session.title}
-        backLabel="Back"
         onBack={handleBack}
         action={onDeleteSession ? 'trash' : undefined}
         actionLabel={onDeleteSession ? t.monitoringDeleteSession : undefined}
@@ -354,8 +379,13 @@ export function MonitoringScreen({
                     : cp?.scheduledDate
                       ? `${t.monitoringScheduled}: ${formatDate(cp.scheduledDate, language)}`
                       : t.monitoringPendingSlot;
-                  return (
-                    <View key={day} style={styles.slotRow}>
+                  const savedObsLabel = cp ? getObservationLabel(cp.observation, t) : null;
+                  const savedNote = cp?.note?.trim() ? cp.note.trim() : null;
+                  const isExpanded = expandedCheckpointDay === day;
+                  const focusId = `slot-${day}`;
+
+                  const slotBody = (
+                    <Col gap={SPACING.xs}>
                       <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
                         <Col gap={2} style={{ flex: 1 }}>
                           <AppText variant="bodySemi" color={COLORS.text}>
@@ -371,6 +401,53 @@ export function MonitoringScreen({
                           label={statusConfig.label}
                         />
                       </Row>
+
+                      {savedObsLabel ? (
+                        <AppText variant="secondarySemi" color={COLORS.primary}>
+                          {`${t.monitoringObservationLabel}: ${savedObsLabel}`}
+                        </AppText>
+                      ) : null}
+
+                      {savedNote ? (
+                        <AppText variant="secondary" color={COLORS.textSecondary}>
+                          {savedNote}
+                        </AppText>
+                      ) : null}
+
+                      {isExpanded && cp?.photoUri ? (
+                        <Image
+                          source={{ uri: cp.photoUri }}
+                          style={styles.expandedPhoto}
+                          accessibilityLabel={label}
+                        />
+                      ) : null}
+                    </Col>
+                  );
+
+                  if (onOpenCheckpoint) {
+                    return (
+                      <Pressable
+                        key={day}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        accessibilityState={{ expanded: isExpanded }}
+                        onPress={() => onOpenCheckpoint(day)}
+                        onFocus={() => setFocusedKey(focusId)}
+                        onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
+                        style={({ pressed }) => [
+                          styles.slotRow,
+                          focusedKey === focusId && styles.focused,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        {slotBody}
+                      </Pressable>
+                    );
+                  }
+
+                  return (
+                    <View key={day} style={styles.slotRow}>
+                      {slotBody}
                     </View>
                   );
                 })}
@@ -459,88 +536,94 @@ export function MonitoringScreen({
             </Card>
           ) : null}
 
-          <Card>
-            <Col gap={SPACING.md}>
-              <AppText variant="heading" accessibilityRole="header">
-                {`${day10 && targetDay === 10 ? t.monitoringDay10 : t.monitoringDay5} ${t.monitoringCheckpoints}`}
-              </AppText>
-
-              {(onCapturePhoto || onScanCheckpoint) ? (
-                <Row gap={SPACING.sm} wrap>
-                  <Button
-                    label={stagedPhotoUri ? t.monitoringReplacePhoto : t.monitoringCaptureRescan}
-                    variant="outline"
-                    icon="camera"
-                    onPress={handleCapture}
-                    style={{ flex: 1 }}
-                  />
-                  {stagedPhotoUri && controller ? (
-                    <Button
-                      label={t.monitoringRemovePhoto}
-                      variant="secondary"
-                      icon="trash"
-                      onPress={() => void controller.removeStagedPhoto()}
-                    />
-                  ) : null}
-                </Row>
-              ) : null}
-
-              <FormField
-                label={t.monitoringOptionalNote}
-                value={activeNote}
-                onChangeText={handleChangeNotes}
-                placeholder={t.monitoringOptionalNotePlaceholder}
-                multiline
-                numberOfLines={3}
-              />
-
-              <Col gap={SPACING.xs}>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {t.monitoringObservationNotDiagnosis}
+          {showCheckpointForm ? (
+            <Card>
+              <Col gap={SPACING.md}>
+                <AppText variant="heading" accessibilityRole="header">
+                  {`${targetDay === 10 ? t.monitoringDay10 : t.monitoringDay5} ${t.monitoringCheckpoints}`}
                 </AppText>
-                <Row gap={SPACING.sm} wrap>
-                  {observationChoices.map((choice) => {
-                    const selected = activeObservation === choice.key;
-                    return (
-                      <Pressable
-                        key={choice.key}
-                        accessibilityRole="button"
-                        accessibilityLabel={choice.label}
-                        accessibilityState={{ selected }}
-                        onPress={() => handleSelectObservation(choice.key)}
-                        style={({ pressed }) => [
-                          styles.choiceChip,
-                          selected && styles.choiceChipSelected,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Icon
-                          name={choice.icon}
-                          size={18}
-                          color={selected ? COLORS.primary : COLORS.textSecondary}
-                        />
-                        <AppText
-                          variant="secondarySemi"
-                          color={selected ? COLORS.primary : COLORS.text}
-                        >
-                          {choice.label}
-                        </AppText>
-                      </Pressable>
-                    );
-                  })}
-                </Row>
-              </Col>
 
-              <Button
-                label={t.monitoringSaveObservation}
-                variant="primary"
-                icon="check"
-                disabled={!canSave}
-                onPress={handleSave}
-                fullWidth
-              />
-            </Col>
-          </Card>
+                {(onCapturePhoto || onScanCheckpoint) ? (
+                  <Row gap={SPACING.sm} wrap>
+                    <Button
+                      label={stagedPhotoUri ? t.monitoringReplacePhoto : t.monitoringCaptureRescan}
+                      variant="outline"
+                      icon="camera"
+                      onPress={handleCapture}
+                      style={{ flex: 1 }}
+                    />
+                    {stagedPhotoUri && controller ? (
+                      <Button
+                        label={t.monitoringRemovePhoto}
+                        variant="secondary"
+                        icon="trash"
+                        onPress={() => void controller.removeStagedPhoto()}
+                      />
+                    ) : null}
+                  </Row>
+                ) : null}
+
+                <FormField
+                  label={t.monitoringOptionalNote}
+                  value={activeNote}
+                  onChangeText={handleChangeNotes}
+                  placeholder={t.monitoringOptionalNotePlaceholder}
+                  multiline
+                  numberOfLines={3}
+                />
+
+                <Col gap={SPACING.xs}>
+                  <AppText variant="secondary" color={COLORS.textSecondary}>
+                    {t.monitoringObservationNotDiagnosis}
+                  </AppText>
+                  <Row gap={SPACING.sm} wrap>
+                    {observationChoices.map((choice) => {
+                      const selected = activeObservation === choice.key;
+                      const focusId = `obs-${choice.key}`;
+                      return (
+                        <Pressable
+                          key={choice.key}
+                          accessibilityRole="button"
+                          accessibilityLabel={choice.label}
+                          accessibilityState={{ selected }}
+                          onPress={() => handleSelectObservation(choice.key)}
+                          onFocus={() => setFocusedKey(focusId)}
+                          onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
+                          style={({ pressed }) => [
+                            styles.choiceChip,
+                            selected && styles.choiceChipSelected,
+                            focusedKey === focusId && styles.focused,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Icon
+                            name={choice.icon}
+                            size={18}
+                            color={selected ? COLORS.primary : COLORS.textSecondary}
+                          />
+                          <AppText
+                            variant="secondarySemi"
+                            color={selected ? COLORS.primary : COLORS.text}
+                          >
+                            {choice.label}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </Row>
+                </Col>
+
+                <Button
+                  label={t.monitoringSaveObservation}
+                  variant="primary"
+                  icon="check"
+                  disabled={!canSave}
+                  onPress={handleSave}
+                  fullWidth
+                />
+              </Col>
+            </Card>
+          ) : null}
         </Col>
       </ScreenBody>
 
@@ -589,11 +672,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   slotRow: {
+    minHeight: 48,
     padding: SPACING.sm,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
+    justifyContent: 'center',
+  },
+  expandedPhoto: {
+    width: '100%',
+    height: 140,
+    borderRadius: RADIUS.sm,
+    resizeMode: 'cover',
+    marginTop: SPACING.xs,
   },
   photoColumn: {
     flex: 1,
@@ -640,6 +732,10 @@ const styles = StyleSheet.create({
   restartCard: {
     borderColor: COLORS.primary,
     backgroundColor: COLORS.primarySurface,
+  },
+  focused: {
+    borderWidth: 2,
+    borderColor: COLORS.focus,
   },
   pressed: {
     opacity: 0.78,

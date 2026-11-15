@@ -68,7 +68,6 @@ const props = (overrides: Partial<MonitoringListScreenProps> = {}): MonitoringLi
   onRetry: jest.fn(),
   onOpen: jest.fn(),
   onScan: jest.fn(),
-  onOpenHistory: jest.fn(),
   onCreateSession: jest.fn(),
   onDeleteSession: jest.fn(),
   ...overrides,
@@ -190,5 +189,36 @@ describe('MonitoringListScreen', () => {
     await render(<MonitoringListScreen {...props({ rows: [row], loading: true })} />);
     expect(screen.getByText(strings('EN').monitoringListLoading)).toBeTruthy();
     expect(screen.getByText('Plot A Mango')).toBeTruthy();
+  });
+
+  it('reports 0 / 3 (0%) when all checkpoint timestamps are missing and localizes fruitNameFil in FIL', async () => {
+    const missingTimestampsRow: MonitoringListRow = {
+      ...row,
+      id: 'session-no-dates',
+      sourceScanId: 'scan-no-dates',
+      source: {
+        ...row.source,
+        id: 'scan-no-dates',
+        title: 'Mango',
+        fruitNameEn: 'Mango',
+        fruitNameFil: 'Mangga',
+        createdAtIso: '',
+      },
+      checkpoints: row.checkpoints.map((cp) => ({ ...cp, completedDate: null })),
+    };
+
+    const { rerender } = await render(
+      <LanguageProvider language="EN">
+        <MonitoringListScreen {...props({ rows: [missingTimestampsRow] })} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText('0 / 3 (0%)')).toBeTruthy();
+
+    await rerender(
+      <LanguageProvider language="FIL">
+        <MonitoringListScreen {...props({ rows: [missingTimestampsRow] })} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText('Mangga')).toBeTruthy();
   });
 });

@@ -1,5 +1,19 @@
 import type { SqlDriver } from '../driver';
 import { type LocalAccountScope, buildScopeCondition } from './scans';
+import { getSetting, setSetting } from './settings';
+
+export function getMonitoringSessionLabel(db: SqlDriver, sessionId: string): string | null {
+  return getSetting(db, `monitoring_label_${sessionId}`);
+}
+
+export function setMonitoringSessionLabel(
+  db: SqlDriver,
+  sessionId: string,
+  label: string | null,
+): void {
+  const trimmed = label?.trim() ?? '';
+  setSetting(db, `monitoring_label_${sessionId}`, trimmed.length > 0 ? trimmed : null);
+}
 
 export interface MonitoringCheckpoint {
   id: string;
@@ -232,8 +246,9 @@ export async function deleteMonitoringSession(
   if (!existing) return false;
   const { clause, params } = buildScopeCondition(scope, 'monitoring_session');
   db.transaction(() => {
-    db.get('DELETE FROM monitoring_checkpoint WHERE session_id = ? RETURNING id', [sessionId]);
-    db.get(`DELETE FROM monitoring_session WHERE id = ? AND ${clause} RETURNING id`, [sessionId, ...params]);
+    db.all('DELETE FROM monitoring_checkpoint WHERE session_id = ? RETURNING id', [sessionId]);
+    db.all(`DELETE FROM monitoring_session WHERE id = ? AND ${clause} RETURNING id`, [sessionId, ...params]);
+    setMonitoringSessionLabel(db, sessionId, null);
   });
   return true;
 }

@@ -7,7 +7,7 @@
 export type TabKey = 'home' | 'monitoring' | 'chat' | 'account';
 
 export type CaptureTarget = 
-  | { type: 'baseline' } 
+  | { type: 'baseline'; crop?: 'banana' | 'mango' | 'papaya'; label?: string } 
   | { type: 'checkpoint'; sessionId: string; dayNumber: 5 | 10 };
 
 export type Route =

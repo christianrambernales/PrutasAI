@@ -82,7 +82,9 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
           onRetry={() => void monitoringList.reload()}
           onOpen={sourceScanId => push({ name: 'monitoring', sessionId: sourceScanId })}
           onScan={() => push({ name: 'capture' })}
-          onCreateSession={() => push({ name: 'capture' })}
+          onCreateSession={({ crop, label }) =>
+            push({ name: 'capture', target: { type: 'baseline', crop, label } })
+          }
           onDeleteSession={sessionId => {
             void deleteMonitoringSession(db, sessionId, accountScope).then(ok => {
               if (ok) {
@@ -91,7 +93,6 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
               }
             });
           }}
-          onOpenHistory={() => push({ name: 'history' })}
         />
       );
     case 'chat': {

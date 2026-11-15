@@ -2,6 +2,10 @@ import { useCallback, useRef, useState } from 'react';
 import type { DiseaseClassKey, SupportedCrop } from '../../core/config/cropMatrix';
 import type { SqlDriver } from '../../core/db/driver';
 import { insertScan, newScanUuid } from '../../core/db/repositories/scans';
+import {
+  createMonitoringSession,
+  setMonitoringSessionLabel,
+} from '../../core/db/repositories/monitoring';
 import type { PhotoStore } from '../../core/files/photoStore';
 import { roundCoordinate } from '../../core/geo/geocoding';
 import manifest from '../../core/ml/manifest.json';
@@ -109,6 +113,9 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
 
       applyAction({ type: 'PHOTO_CAPTURED', uri: ownedUri });
       applyAction({ type: 'RUN_DETECTION', canRunInference });
+      if (target?.type === 'baseline' && target.crop) {
+        applyAction({ type: 'SELECT_MANUAL_FRUIT', fruit: target.crop });
+      }
       return ownedUri;
     } catch {
       if (ownedUri) {
@@ -134,9 +141,14 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
     }
 
     const scanId = newScanUuid();
+    const baselineCrop = target?.type === 'baseline' ? (target.crop ?? null) : null;
+    const baselineLabel = target?.type === 'baseline' ? (target.label?.trim() ?? '') : '';
+    const isMonitoringBaseline =
+      target?.type === 'baseline' && (baselineCrop !== null || baselineLabel.length > 0);
+
     const fruitKey = options?.fruitKey !== undefined
       ? options.fruitKey
-      : (current.inference?.fruitKey ?? current.selectedFruit ?? null);
+      : (current.inference?.fruitKey ?? current.selectedFruit ?? baselineCrop);
     const fruitConf = options?.fruitConf !== undefined
       ? options.fruitConf
       : (current.inference?.fruitConf ?? null);
@@ -161,6 +173,19 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
         isOwnedPhoto: true,
         accountId,
       });
+
+      if (isMonitoringBaseline) {
+        const session = await createMonitoringSession(db, scanId, { activeAccountId: accountId });
+        if (baselineLabel.length > 0) {
+          setMonitoringSessionLabel(db, session.id, baselineLabel);
+        }
+        bumpData();
+        applyAction({ type: 'SAVE_SCAN', scanId });
+        applyAction({ type: 'RESET' });
+        replace({ name: 'monitoring', sessionId: session.id });
+        return scanId;
+      }
+
       bumpData();
       applyAction({ type: 'SAVE_SCAN', scanId });
       applyAction({ type: 'RESET' });
@@ -170,7 +195,7 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
       // Keep the staged photo and review state so the user can retry Save or explicitly Discard.
       throw new Error('Failed to save the captured photo.');
     }
-  }, [accountId, applyAction, bumpData, db, photoStore, replace, savedLocation]);
+  }, [accountId, applyAction, bumpData, db, photoStore, replace, savedLocation, target]);
 
   const discardScan = useCallback(async (): Promise<void> => {
     const stagedUri = scanStateRef.current.stagedUri;

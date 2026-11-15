@@ -6,6 +6,7 @@ import {
   completeCheckpoint,
   createMonitoringSession,
   getMonitoringSession,
+  getMonitoringSessionLabel,
 } from '../../core/db/repositories/monitoring';
 import type { MonitoringView } from '../viewModels';
 import { buildMonitoringView } from './monitoringViewModel';
@@ -86,7 +87,9 @@ export function useMonitoring({
         (await createMonitoringSession(db, sessionId, scope));
       const source = findScan(db, session.sourceScanId, scope);
       if (!source) throw new Error('Monitoring source scan is unavailable');
-      setView(buildMonitoringView(session, source));
+      const customLabel = getMonitoringSessionLabel(db, session.id);
+      const labeledSource = customLabel ? { ...source, title: customLabel } : source;
+      setView(buildMonitoringView(session, labeledSource));
     } catch {
       setView(null);
       setError(true);

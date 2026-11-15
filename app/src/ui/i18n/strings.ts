@@ -733,7 +733,6 @@ const EN = {
   monitoringLatestPhotoLabel: 'Latest re-scan',
   monitoringNoPhotoYet: 'No photo recorded yet',
   monitoringComparisonNoMeasure: 'Automated trend needs a lesion measurement from an active crop assessment.',
-  monitoringOptionalNotesHeading: 'Optional field note',
   monitoringOptionalNotePlaceholder: 'e.g. Pruned dry leaves or noted recent rain...',
   monitoringCaptureRescan: 'Capture re-scan photo',
 
@@ -1504,7 +1503,6 @@ const FIL: Dictionary = {
   monitoringLatestPhotoLabel: 'Pinakabagong re-scan',
   monitoringNoPhotoYet: 'Wala pang nakuhang larawan',
   monitoringComparisonNoMeasure: 'Kailangan ng sukat ng batik mula sa aktibong pagsusuri upang makita ang pagbabago.',
-  monitoringOptionalNotesHeading: 'Opsyonal na tala sa taniman',
   monitoringOptionalNotePlaceholder: 'hal. Pinutol ang mga tuyong dahon o umulan kahapon...',
   monitoringCaptureRescan: 'Kumuha ng re-scan na larawan',
 

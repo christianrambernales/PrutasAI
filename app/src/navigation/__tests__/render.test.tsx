@@ -133,7 +133,7 @@ test('fresh truthful result adapters browse crop knowledge and start monitoring'
   let tree!: ReactTestRenderer;
   const shell = makeShell();
   shell.nav.push = jest.fn();
-  shell.nav.selectTab = jest.fn();
+  shell.nav.replace = jest.fn();
   act(() => {
     tree = renderer.create(
       <RouteBody shell={shell} route={{ name: 'captureResult', scanId: 'scan-1', photoUri: 'file:///owned/photo.jpg', view: 'summary' }} />,
@@ -147,7 +147,9 @@ test('fresh truthful result adapters browse crop knowledge and start monitoring'
   expect(shell.nav.push).toHaveBeenCalledWith({
     name: 'varietyInfo', fruitKey: 'mango',
   });
-  expect(shell.nav.selectTab).toHaveBeenCalledWith('monitoring');
+  expect(shell.nav.replace).toHaveBeenCalledWith({
+    name: 'monitoring', sessionId: 'scan-1',
+  });
 });
 
 test('photo-review Back restores the result summary for the same stable scan', () => {
@@ -168,11 +170,11 @@ test('photo-review Back restores the result summary for the same stable scan', (
   });
 });
 
-test('stored scan guidance uses the known fruit and monitoring routes to monitoring tab', () => {
+test('stored scan guidance uses the known fruit and monitoring routes directly to the scan session', () => {
   let tree!: ReactTestRenderer;
   const shell = makeShell();
   shell.nav.push = jest.fn();
-  shell.nav.selectTab = jest.fn();
+  shell.nav.replace = jest.fn();
   insertScan(shell.data.db, {
     uuid: 'scan-1', imageUri: 'file:///owned/mango.jpg', createdAt: '2026-09-22T09:15:00.000Z',
     fruitKey: 'mango', fruitConf: null, varietyKey: null, varietyConf: null,
@@ -190,7 +192,7 @@ test('stored scan guidance uses the known fruit and monitoring routes to monitor
   act(() => {
     findPressable(tree, 'Start observation monitoring').props.onPress();
   });
-  expect(shell.nav.selectTab).toHaveBeenCalledWith('monitoring');
+  expect(shell.nav.replace).toHaveBeenCalledWith({ name: 'monitoring', sessionId: 'scan-1' });
 });
 
 test('captureResult route wires Retake and never renders [Demo Test]', () => {

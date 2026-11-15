@@ -204,14 +204,74 @@ describe('MonitoringScreen', () => {
     alertSpy.mockRestore();
   });
 
-  it('invokes dirty-draft protection on Header Back button', async () => {
+  it('invokes dirty-draft protection on localized Header Back button in EN and FIL', async () => {
     const ctrl = mockController({
       draft: { dayNumber: 10, observation: null, note: 'Field note', stagedPhotoUri: null },
     });
-    await render(<MonitoringScreen controller={ctrl} />);
+    const { rerender } = await render(
+      <LanguageProvider language="EN">
+        <MonitoringScreen controller={ctrl} />
+      </LanguageProvider>,
+    );
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').goBack }));
     expect(ctrl.requestBack).toHaveBeenCalledTimes(1);
+
+    await rerender(
+      <LanguageProvider language="FIL">
+        <MonitoringScreen controller={ctrl} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole('button', { name: strings('FIL').goBack })).toBeTruthy();
+  });
+
+  it('shows saved checkpoint notes and observations on timeline slots and expands via onOpenCheckpoint', async () => {
+    const onOpenCheckpoint = jest.fn();
+    const ctrl = mockController({
+      view: {
+        ...mockView,
+        checkpoints: mockView.checkpoints.map((cp) =>
+          cp.dayNumber === 5 ? { ...cp, observation: 'better', note: 'Canopy pruned' } : cp,
+        ),
+      },
+    });
+    await render(
+      <MonitoringScreen
+        controller={ctrl}
+        expandedCheckpointDay={5}
+        onOpenCheckpoint={onOpenCheckpoint}
+      />,
+    );
+
+    expect(screen.getByText(`${strings('EN').monitoringObservationLabel}: ${strings('EN').observationBetter}`)).toBeTruthy();
+    expect(screen.getByText('Canopy pruned')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Day 5' }));
+    expect(onOpenCheckpoint).toHaveBeenCalledWith(5);
+  });
+
+  it('does not auto-open edit form or cycle restart when Day 10 is completed with photo/note only and undetermined trend', async () => {
+    const ctrl = mockController({
+      view: {
+        ...mockView,
+        checkpoints: mockView.checkpoints.map((cp) =>
+          cp.dayNumber === 10
+            ? { ...cp, status: 'completed', completedDate: DAY_10_TIME, observation: null, photoUri: 'file:///day10.jpg' }
+            : cp,
+        ),
+      },
+    });
+    await render(
+      <MonitoringScreen
+        controller={ctrl}
+        baselineLesionPercent={null}
+        latestLesionPercent={null}
+        onStartNewCycle={jest.fn()}
+      />,
+    );
+
+    expect(ctrl.beginCheckpoint).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: strings('EN').monitoringRestartCycle })).toBeNull();
+    expect(screen.queryByRole('button', { name: strings('EN').monitoringSaveObservation })).toBeNull();
   });
 
   it('announces save errors and disables retry and save actions while saving', async () => {
