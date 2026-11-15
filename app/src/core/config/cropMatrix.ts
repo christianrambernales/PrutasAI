@@ -107,7 +107,7 @@ export const DISEASE_METADATA: Record<DiseaseClassKey, DiseaseMetadata> = {
     key: 'scab',
     scientificName: 'Elsinoe mangiferae',
     nameEn: 'Scab',
-    nameFil: 'Langib (Scab)',
+    nameFil: 'Langib',
     template: 'disease',
   },
   fruit_rot: {

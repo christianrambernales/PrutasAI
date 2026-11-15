@@ -335,4 +335,22 @@ describe('Task 6: ResultScreen three templates & safety/honesty gates', () => {
     expect(screen.getByText('Saging')).toBeTruthy();
     expect(screen.getByText('Walang nakitang palatandaan ng sakit')).toBeTruthy();
   });
+
+  it('defaults to Draft pending badge when remedy.verified is false and no review prop is passed', async () => {
+    await renderWithLang(
+      <ResultScreen
+        cropKey="mango"
+        diseaseKey="anthracnose"
+        severity="mild"
+        lesionPercent={12}
+        remedy={{
+          prevention: 'Prune crowded branches.',
+          treatment: 'Remove affected leaves.',
+          verified: false,
+        }}
+        onStartMonitoring={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Draft · Pending expert review')).toBeTruthy();
+  });
 });

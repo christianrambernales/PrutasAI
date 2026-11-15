@@ -58,7 +58,7 @@ describe('Redesign Assistant and Chat flows', () => {
       expect(screen.getByText(t.chatDecisionSupportBanner)).toBeTruthy();
 
       // Prototype v2 initial bot greeting bubble replaces legacy welcome card & starters
-      expect(screen.getByText(`🌾 ${t.assistantBotName}`)).toBeTruthy();
+      expect(screen.getByText(t.assistantBotName)).toBeTruthy();
       expect(screen.getByText(t.chatGreetingOffline)).toBeTruthy();
 
       await render(
@@ -242,29 +242,28 @@ describe('Redesign Assistant and Chat flows', () => {
         </LanguageProvider>,
       );
 
-      // Header 🌾 Past Chats
-      expect(screen.getByText(/🌾 Past Chats/i)).toBeTruthy();
+      // Header Past Chats
+      expect(screen.getByText(/Past Chats/i)).toBeTruthy();
 
       // No legacy 3-dot More options menu
       expect(screen.queryByLabelText('More options')).toBeNull();
 
-      // Close button ✕
-      const closeBtn = screen.getByText('✕');
+      // Close button
+      const closeBtn = screen.getByRole('button', { name: 'Close conversations' });
       await fireEvent.press(closeBtn);
       expect(onClose).toHaveBeenCalled();
 
-      // + Start New Chat button
-      const newChatBtn = screen.getByText(/\+ Start New Chat/i);
+      // Start New Chat button
+      const newChatBtn = screen.getByText(/Start New Chat/i);
       await fireEvent.press(newChatBtn);
       expect(onNew).toHaveBeenCalled();
 
       // Recent conversations section
       expect(screen.getByText(/Recent Conversations/i)).toBeTruthy();
 
-      // Direct trash button 🗑️ calls onDelete(uuid) directly without confirmation modal
+      // Direct trash button calls onDelete(uuid) directly without confirmation modal
       const trashButtons = screen.getAllByRole('button', { name: 'Move to Trash' });
       expect(trashButtons.length).toBeGreaterThanOrEqual(2);
-      expect(screen.getAllByText('🗑️').length).toBeGreaterThanOrEqual(2);
       await fireEvent.press(trashButtons[0]);
 
       expect(onDelete).toHaveBeenCalledWith('c1');
@@ -287,8 +286,8 @@ describe('Redesign Assistant and Chat flows', () => {
         </LanguageProvider>,
       );
 
-      expect(screen.getByText(/🌾 Mga Usapan/i)).toBeTruthy();
-      expect(screen.getByText(/\+ Bagong Usapan/i)).toBeTruthy();
+      expect(screen.getByText(/Mga Usapan/i)).toBeTruthy();
+      expect(screen.getByText(/Bagong Usapan/i)).toBeTruthy();
       expect(screen.getByText(/Kamakailan/i)).toBeTruthy();
     });
   });

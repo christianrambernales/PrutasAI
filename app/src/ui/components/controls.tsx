@@ -44,7 +44,7 @@ export function Chip({
     <View style={[styles.chip, toneStyle, constrainForNarrowRows && styles.longChip]}>
       {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
       {icon ? <Icon name={icon} size={13} color={textColor} /> : null}
-      <AppText variant="xsSemi" color={textColor} style={{ flexShrink: 1 }}>
+      <AppText variant="badge" color={textColor} style={{ flexShrink: 1 }}>
         {label}
       </AppText>
     </View>
@@ -446,7 +446,7 @@ export function Segmented({
               focusedOption === optionValue && styles.focused,
             ]}
           >
-            <AppText variant="smSemi" color={active ? COLORS.primary : COLORS.textSecondary} center style={{ flexShrink: 1 }}>
+            <AppText variant="secondarySemi" color={active ? COLORS.primary : COLORS.textSecondary} center style={{ flexShrink: 1 }}>
               {optionLabel}
             </AppText>
           </Pressable>

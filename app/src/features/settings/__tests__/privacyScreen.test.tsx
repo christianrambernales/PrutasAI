@@ -24,6 +24,10 @@ describe('PrivacyScreen', () => {
     expect(enText).toContain(tEn.privacyPhotosOnDeviceTitle);
     expect(enText).toContain(tEn.privacyLocationCoarseTitle);
     expect(enText).toContain(tEn.privacyAccountSyncTitle);
+    expect(enText).toContain(tEn.privacyAssistantOnlineTitle);
+    expect(enText).toContain(tEn.privacyAssistantOnlineBody);
+    expect(enText).toMatch(/Gemini/i);
+    expect(enText).toMatch(/require an internet connection/i);
     expect(enText).toContain(tEn.trashRetentionNotice);
     expect(enText).not.toMatch(/SQLite|ONNX|TFLite|YOLOv11|MobileNet/i);
 
@@ -42,6 +46,10 @@ describe('PrivacyScreen', () => {
     });
     const filText = textOf(filTree.root);
     expect(filText).toContain(tFil.privacyScreenTitle);
+    expect(filText).toContain(tFil.privacyAssistantOnlineTitle);
+    expect(filText).toContain(tFil.privacyAssistantOnlineBody);
+    expect(filText).toMatch(/Gemini/i);
+    expect(filText).toMatch(/nangangailangan ng internet/i);
     expect(filText).toContain(tFil.trashRetentionNotice);
   });
 });

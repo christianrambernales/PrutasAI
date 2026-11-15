@@ -104,6 +104,6 @@ test('inactive segmented labels meet AA text contrast on their shared surface', 
   act(() => {
     tree = renderer.create(<Segmented options={['English', 'Filipino']} value="Filipino" />);
   });
-  const label = tree.root.find(node => node.props?.children === 'English' && node.props?.variant === 'smSemi');
+  const label = tree.root.find(node => node.props?.children === 'English' && node.props?.variant === 'secondarySemi');
   expect(contrastRatio(label.props.color, COLORS.surfaceAlt)).toBeGreaterThanOrEqual(4.5);
 });

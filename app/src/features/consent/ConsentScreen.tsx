@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  AppText, Button, Card, Col, COLORS, Icon, RADIUS, Row, Section, SPACING, useT,
+  AppText, Button, Col, COLORS, ErrorSummary, Icon, RADIUS, Row, Section, SPACING, useT,
 } from '../../ui';
 
 export interface ConsentScreenProps {
@@ -13,8 +13,8 @@ function Item({ icon, color, title, body }: { icon: 'send' | 'shield'; color: st
     <Row gap={SPACING.md - 4} style={styles.item}>
       <Icon name={icon} size={22} color={color} />
       <Col gap={4} style={{ flex: 1 }}>
-        <AppText variant="smSemi" color={color}>{title}</AppText>
-        <AppText variant="xs" color={COLORS.textSecondary} style={{ lineHeight: 18 }}>{body}</AppText>
+        <AppText variant="bodySemi" color={color}>{title}</AppText>
+        <AppText variant="secondary" color={COLORS.textSecondary}>{body}</AppText>
       </Col>
     </Row>
   );
@@ -46,8 +46,8 @@ export function ConsentScreen({ onAcknowledge }: ConsentScreenProps) {
 
   return (
     <Section gap={SPACING.lg}>
-      <AppText variant="smSemi" color={COLORS.textSecondary}>{t.onboardingStepConsent}</AppText>
-      <AppText variant="xl" color={COLORS.primary} accessibilityRole="header">{t.consentTitle}</AppText>
+      <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.onboardingStepConsent}</AppText>
+      <AppText variant="display" color={COLORS.primary} accessibilityRole="header">{t.consentTitle}</AppText>
       <View style={styles.card}>
         <Item icon="send" color={COLORS.text} title={t.consentSent} body={t.consentSentList} />
         <View style={styles.divider} />
@@ -56,14 +56,7 @@ export function ConsentScreen({ onAcknowledge }: ConsentScreenProps) {
 
       {error && (
         <Col gap={SPACING.sm}>
-          <AppText
-            variant="smSemi"
-            color={COLORS.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-          >
-            {t.onboardingSaveFailed}
-          </AppText>
+          <ErrorSummary errors={[t.onboardingSaveFailed]} />
           <Button label={t.retry} onPress={handleAcknowledge} variant="secondary" />
         </Col>
       )}
@@ -74,7 +67,7 @@ export function ConsentScreen({ onAcknowledge }: ConsentScreenProps) {
         disabled={busy}
       />
       {busy ? (
-        <AppText variant="sm" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
+        <AppText variant="secondary" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
           {t.onboardingSaving}
         </AppText>
       ) : null}

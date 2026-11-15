@@ -60,9 +60,9 @@ function GroupRow({
     <Row gap={SPACING.md - 4} style={[styles.row, !first && styles.rowDivided]}>
       {icon ? <Icon name={icon} size={20} color={iconColor ?? COLORS.textSecondary} /> : null}
       <Col gap={2} style={{ flex: 1 }}>
-        <AppText variant="md" color={titleColor}>{title}</AppText>
+        <AppText variant="body" color={titleColor}>{title}</AppText>
         {detail ? (
-          <AppText variant="xs" color={COLORS.textSecondary}>{detail}</AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary}>{detail}</AppText>
         ) : null}
       </Col>
       {right}
@@ -83,7 +83,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
   return (
     <>
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionAccount}</AppText>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.sectionAccount}</AppText>
         <Group>
           <GroupRow
             first
@@ -115,11 +115,11 @@ export function SettingsScreen(props: SettingsScreenProps) {
           </View>
         </Group>
         {props.modeChangeBusy ? (
-          <AppText variant="xs" color={COLORS.textSecondary}>{t.syncModeSaving}</AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary}>{t.syncModeSaving}</AppText>
         ) : null}
         {props.modeChangeError ? (
           <Col gap={SPACING.xs}>
-            <AppText variant="xs" color={COLORS.error}>{t.syncModeChangeFailed}</AppText>
+            <AppText variant="secondary" color={COLORS.error}>{t.syncModeChangeFailed}</AppText>
             <Button
               label={t.retry}
               variant="secondary"
@@ -130,7 +130,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionLanguage}</AppText>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.sectionLanguage}</AppText>
         <Group>
           <GroupRow
             first
@@ -151,7 +151,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionLocation}</AppText>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.sectionLocation}</AppText>
         <Group>
           <GroupRow
             first
@@ -185,7 +185,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionClimate}</AppText>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.sectionClimate}</AppText>
         <Group>
           {/* One provider is bundled, so this states a fact rather than
               offering a choice — no chevron promising a picker. */}
@@ -201,7 +201,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionAssistant}</AppText>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.sectionAssistant}</AppText>
         <Group>
           <GroupRow
             first
@@ -225,7 +225,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionData}</AppText>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.sectionData}</AppText>
         <Group>
           <GroupRow
             first
@@ -258,7 +258,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionAbout}</AppText>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.sectionAbout}</AppText>
         <Group>
           <GroupRow
             first

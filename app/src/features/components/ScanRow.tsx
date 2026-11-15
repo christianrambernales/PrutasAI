@@ -22,7 +22,7 @@ export function ScanRow({ scan, onPress }: { scan: ScanSummary; onPress?: () => 
             />
           ) : imageError ? (
             <View style={[styles.thumb, styles.errorThumb]}>
-              <AppText variant="xs" color={COLORS.textSecondary} center numberOfLines={2}>
+              <AppText variant="badge" color={COLORS.textSecondary} center numberOfLines={2}>
                 {t.localPhotoUnavailable}
               </AppText>
             </View>
@@ -30,16 +30,16 @@ export function ScanRow({ scan, onPress }: { scan: ScanSummary; onPress?: () => 
             <EmojiBadge emoji={scan.emoji} size={44} square />
           )}
           <Col gap={SPACING.xs + 2} style={{ flex: 1 }}>
-            <AppText variant="mdSemi">{scan.title}</AppText>
+            <AppText variant="bodySemi">{scan.title}</AppText>
             <Row gap={SPACING.xs + 2}>
               <StatusChip status={scan.status} label={badgeLabel} />
-              <AppText variant="sm" color={COLORS.textSecondary} numberOfLines={1} style={{ flex: 1 }}>
+              <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1} style={{ flex: 1 }}>
                 {scan.detail}
               </AppText>
             </Row>
           </Col>
           <Col gap={SPACING.xs + 2} align="flex-end">
-            <AppText variant="xs" color={COLORS.textLight}>
+            <AppText variant="secondary" color={COLORS.textLight}>
               {scan.timeLabel}
             </AppText>
             <Icon name="chevronRight" size={18} color={COLORS.textLight} />

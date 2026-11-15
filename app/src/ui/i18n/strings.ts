@@ -615,7 +615,6 @@ const EN = {
   prototypeObsWorse: 'Worse',
   prototypeObsUnsure: 'Unsure',
   prototypeSaveObservation: 'Save Observation on This Phone',
-  prototypeDemoTestButton: '[Demo Test] View Illustrative Sample Screen',
   prototypeIllustrativeNotice:
     'Sample data below is for demonstration only. This is not an automated or professional assessment.',
   prototypeNoModelWeightsHeadline: 'Disease Check: No Model Installed',
@@ -756,7 +755,9 @@ const EN = {
   privacyLocationCoarseTitle: 'Approximate location only',
   privacyLocationCoarseBody: 'Your location is rounded to two decimal places before checking weather or syncing metadata.',
   privacyAccountSyncTitle: 'Optional cloud sync',
-  privacyAccountSyncBody: 'You can use every core feature offline without an account. Signing in syncs scan records and monitoring metadata only.',
+  privacyAccountSyncBody: 'Disease checks, crop guides, and local history work offline without an account. Signing in syncs scan records and monitoring metadata only.',
+  privacyAssistantOnlineTitle: 'AI assistant and internet features',
+  privacyAssistantOnlineBody: 'Disease detection and crop guidance work offline, while AI chat and weather or climate updates require an internet connection. AI chat messages are sent through our server to Gemini. Do not enter personal, financial, or sensitive information.',
   aboutTitle: 'About PrutasAI',
   aboutPlainSummary: 'PrutasAI is an offline-first decision-support tool for Banana, Mango, and Papaya growers. It stores photos and records on this phone.',
   aboutHowItWorksTitle: 'How Checks Work',
@@ -804,6 +805,11 @@ const EN = {
     `There are ${scans} scans and ${chats} chats on this device.`,
   linkToAccount: 'Link to Account',
   keepLocalOnlyButton: 'Keep Local Only',
+  chatSuggestion1: 'Can I grow mango here?',
+  chatSuggestion2: 'How to treat anthracnose on banana?',
+  chatSuggestion3: 'What diseases affect papaya?',
+  sidebarPastChats: 'Past Chats',
+  sidebarNewChat: 'Start New Chat',
 };
 
 type Dictionary = typeof EN;
@@ -1398,7 +1404,6 @@ const FIL: Dictionary = {
   prototypeObsWorse: 'Lumala',
   prototypeObsUnsure: 'Hindi Sigurado',
   prototypeSaveObservation: 'I-save ang Obserbasyon sa Telepono',
-  prototypeDemoTestButton: '[Demo Test] Tingnan ang Halimbawang Resulta',
   prototypeIllustrativeNotice:
     'Ang datos sa ibaba ay halimbawa lamang para sa demonstrasyon. Hindi ito opisyal na pagsusuri ng eksperto.',
   prototypeNoModelWeightsHeadline: 'Pagsusuri ng Sakit: Walang Naka-install na Modelo',
@@ -1539,7 +1544,9 @@ const FIL: Dictionary = {
   privacyLocationCoarseTitle: 'Tinatayang lokasyon lamang',
   privacyLocationCoarseBody: 'Binibilog sa dalawang decimal ang lokasyon bago suriin ang panahon o mag-sync.',
   privacyAccountSyncTitle: 'Opsyonal na cloud sync',
-  privacyAccountSyncBody: 'Magagamit ang lahat ng pangunahing feature nang offline kahit walang account. Metadata lamang ng mga tala ang sini-sync kapag naka-sign in.',
+  privacyAccountSyncBody: 'Gumagana offline ang mga pagsusuri, gabay sa pananim, at lokal na kasaysayan kahit walang account. Metadata lamang ng mga tala ang sini-sync kapag naka-sign in.',
+  privacyAssistantOnlineTitle: 'AI assistant at mga feature na may internet',
+  privacyAssistantOnlineBody: 'Gumagana offline ang pagtukoy ng sakit at gabay sa pananim, habang ang AI chat at update sa panahon o klima ay nangangailangan ng internet. Ang mga mensahe sa AI assistant ay dumadaan sa aming server papunta sa Gemini. Huwag maglagay ng personal, pinansyal, o sensitibong impormasyon.',
   aboutTitle: 'Tungkol sa PrutasAI',
   aboutPlainSummary: 'Ang PrutasAI ay offline-first na gabay sa pagpapasya para sa mga nagtatanim ng Saging, Mangga, at Papaya. Naka-save sa teleponong ito ang mga larawan at tala.',
   aboutHowItWorksTitle: 'Paano Gumagana ang Pagsusuri',
@@ -1587,6 +1594,11 @@ const FIL: Dictionary = {
     `May ${scans} pagsusuri at ${chats} usapan sa device na ito.`,
   linkToAccount: 'Iugnay sa Account',
   keepLocalOnlyButton: 'Iwan sa Device',
+  chatSuggestion1: 'Pwede bang magtanim ng mangga dito?',
+  chatSuggestion2: 'Paano gamutin ang anthracnose sa saging?',
+  chatSuggestion3: 'Anong mga sakit ang nakakaapekto sa papaya?',
+  sidebarPastChats: 'Mga Usapan',
+  sidebarNewChat: 'Bagong Usapan',
 };
 
 const DICTIONARIES: Record<Language, Dictionary> = { EN, FIL };
@@ -1736,6 +1748,9 @@ const AGRONOMIC_KEYS = new Set<StringKey>([
   'diseaseStemEndRotPrevention',
   'chatGreetingOffline',
   'chatGreetingOnline',
+  'chatSuggestion1',
+  'chatSuggestion2',
+  'chatSuggestion3',
 ]);
 
 export const STRING_REVIEW_STATUS: Record<keyof typeof EN, StringReviewEntry> = Object.fromEntries(

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
-import { AppText, Button, Col, COLORS, RADIUS, Row, Section, SPACING, useT } from '../../ui';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppText, Button, Col, COLORS, ErrorSummary, Icon, RADIUS, Row, Section, SPACING, useT } from '../../ui';
 
 export interface LanguagePickScreenProps {
   onPick: (language: 'EN' | 'FIL') => void | Promise<void>;
@@ -27,11 +27,11 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
 
   return (
     <Section gap={SPACING.lg}>
-      <AppText variant="smSemi" color={COLORS.textSecondary}>{t.onboardingStepLanguage}</AppText>
+      <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.onboardingStepLanguage}</AppText>
       <Col gap={SPACING.xs}>
-        <AppText variant="xl" color={COLORS.primary} accessibilityRole="header">{t.onboardingChooseLanguage}</AppText>
+        <AppText variant="display" color={COLORS.primary} accessibilityRole="header">{t.onboardingChooseLanguage}</AppText>
       </Col>
-      <AppText variant="sm" color={COLORS.textSecondary}>
+      <AppText variant="secondary" color={COLORS.textSecondary}>
         {t.onboardingLanguageHint}
       </AppText>
 
@@ -47,16 +47,19 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
           { opacity: busy ? 0.5 : (pressed ? 0.85 : 1) },
         ]}
       >
-        <Row gap={SPACING.sm + 2} align="center">
-          <AppText variant="lg">🇺🇸</AppText>
+        <Row gap={SPACING.sm + 2} align="center" style={{ flex: 1 }}>
+          <View style={[styles.iconBox, selected === 'EN' && styles.iconBoxSelected]}>
+            <Icon name="globe" size={20} color={selected === 'EN' ? COLORS.primary : COLORS.textSecondary} />
+          </View>
           <Col gap={2} style={{ flex: 1 }}>
-            <AppText variant="mdSemi" color={selected === 'EN' ? COLORS.primaryDark : COLORS.text}>
+            <AppText variant="bodySemi" color={selected === 'EN' ? COLORS.primaryDark : COLORS.text}>
               {t.languageEnglish}
             </AppText>
-            <AppText variant="xs" color={COLORS.textSecondary}>
+            <AppText variant="secondary" color={COLORS.textSecondary}>
               English
             </AppText>
           </Col>
+          {selected === 'EN' ? <Icon name="check" size={20} color={COLORS.primary} /> : null}
         </Row>
       </Pressable>
 
@@ -72,29 +75,25 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
           { opacity: busy ? 0.5 : (pressed ? 0.85 : 1) },
         ]}
       >
-        <Row gap={SPACING.sm + 2} align="center">
-          <AppText variant="lg">🇵🇭</AppText>
+        <Row gap={SPACING.sm + 2} align="center" style={{ flex: 1 }}>
+          <View style={[styles.iconBox, selected === 'FIL' && styles.iconBoxSelected]}>
+            <Icon name="globe" size={20} color={selected === 'FIL' ? COLORS.primary : COLORS.textSecondary} />
+          </View>
           <Col gap={2} style={{ flex: 1 }}>
-            <AppText variant="mdSemi" color={selected === 'FIL' ? COLORS.primaryDark : COLORS.text}>
+            <AppText variant="bodySemi" color={selected === 'FIL' ? COLORS.primaryDark : COLORS.text}>
               {t.languageFilipino}
             </AppText>
-            <AppText variant="xs" color={COLORS.textSecondary}>
+            <AppText variant="secondary" color={COLORS.textSecondary}>
               Filipino (Tagalog)
             </AppText>
           </Col>
+          {selected === 'FIL' ? <Icon name="check" size={20} color={COLORS.primary} /> : null}
         </Row>
       </Pressable>
 
       {error && (
         <Col gap={SPACING.sm}>
-          <AppText
-            variant="smSemi"
-            color={COLORS.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-          >
-            {t.onboardingSaveFailed}
-          </AppText>
+          <ErrorSummary errors={[t.onboardingSaveFailed]} />
           <Button label={t.retry} onPress={handleContinue} variant="secondary" />
         </Col>
       )}
@@ -107,7 +106,7 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
         />
       )}
       {busy ? (
-        <AppText variant="sm" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
+        <AppText variant="secondary" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
           {t.onboardingSaving}
         </AppText>
       ) : null}
@@ -133,5 +132,16 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  iconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconBoxSelected: {
+    backgroundColor: COLORS.surface,
   },
 });

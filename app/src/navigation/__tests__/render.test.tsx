@@ -67,6 +67,26 @@ test('the chat tab renders the decision-support and offline mode badge', () => {
   expect(output).toContain('Decision support only');
 });
 
+test('the chat tab passes localized in-scope EN and FIL suggestions without variety prompts', () => {
+  const { LanguageProvider } = require('../../ui');
+  for (const lang of ['EN', 'FIL'] as const) {
+    const t = strings(lang);
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <LanguageProvider language={lang}>
+          <TabBody shell={makeShell({ t })} tab="chat" />
+        </LanguageProvider>,
+      );
+    });
+    const output = textOf(tree.root);
+    expect(output).toContain(t.chatSuggestion1);
+    expect(output).toContain(t.chatSuggestion2);
+    expect(output).toContain(t.chatSuggestion3);
+    expect(output).not.toContain('Anong mga uri ng saging?');
+  }
+});
+
 test('a route title names the fruit for a variety-info route', () => {
   const t = strings('EN');
   const fruits = [{

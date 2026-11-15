@@ -48,6 +48,12 @@ export function PrivacyScreen({ onBack }: PrivacyScreenProps) {
       body: t.privacyAccountSyncBody,
     },
     {
+      key: 'assistant',
+      icon: 'chat',
+      title: t.privacyAssistantOnlineTitle,
+      body: t.privacyAssistantOnlineBody,
+    },
+    {
       key: 'trash',
       icon: 'trash',
       title: t.titleTrash,

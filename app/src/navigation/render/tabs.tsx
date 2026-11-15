@@ -5,7 +5,6 @@ import { restoreScan, softDeleteScan } from '../../core/db/repositories/scans';
 import { ChatScreen } from '../../features/chat/ChatScreen';
 import { HomeScreen } from '../../features/home/HomeScreen';
 import { RecordsScreen } from '../../features/records/RecordsScreen';
-import * as preview from '../../preview/previewContent';
 import type { TabKey } from '../navState';
 import type { Shell } from '../shell';
 import { RouteBody } from './routes';
@@ -124,7 +123,7 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
       return (
         <ChatScreen
           messages={chat.messages}
-          suggestions={preview.CHAT_SUGGESTIONS}
+          suggestions={[t.chatSuggestion1, t.chatSuggestion2, t.chatSuggestion3]}
           curatedWording={!app.aiAssistant || !aiAvailable}
           draft={chat.draft}
           pending={chat.pending}

@@ -12,7 +12,6 @@ import {
   getTemplateForClass,
   isValidClassForCrop,
   type DiseaseClassKey,
-  type SupportedCrop,
 } from '../core/config/cropMatrix';
 import { countScans } from '../core/db/repositories/scans';
 import { seededDb } from '../core/db/testing/scanFixtures';
@@ -38,8 +37,9 @@ import {
   Toggle,
   contrastRatio,
   strings,
+  type Language,
 } from '../ui';
-import { STRING_REVIEW_STATUS, type Language } from '../ui/i18n/strings';
+import { STRING_REVIEW_STATUS } from '../ui/i18n/strings';
 import {
   EmailConfirmationScreen,
 } from '../features/account/EmailConfirmationScreen';
@@ -1100,6 +1100,8 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
         </LanguageProvider>,
       );
       expect(screen.getByTestId('privacy-screen')).toBeTruthy();
+      expect(screen.getByText(/Gemini/i)).toBeTruthy();
+      expect(screen.getByText(/require an internet connection/i)).toBeTruthy();
       expect(screen.getByTestId('about-screen')).toBeTruthy();
       const aboutPrivacyJson = JSON.stringify(screen.toJSON());
       for (const jargon of ['SQLite', 'YOLOv11', 'YOLO', 'Record ID', 'Geo-tag', 'weights']) {

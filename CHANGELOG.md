@@ -112,7 +112,7 @@ Executed after final edits (`npm run typecheck` followed by `npm test`):
 - `npm run test:scripts`:
   - `node --test scripts/*.test.mjs`: **273 passed, 0 failed, 0 skipped** (`273` total)
   - `node --test scripts/baseline/*.test.mjs`: **13 passed, 0 failed, 0 skipped** (`13` total)
-- `npm run test:app` (Jest): **117 suites passed, 2 suites skipped** (`119` total); **1100 tests passed, 5 tests skipped** (`1105` total), including `src/__tests__/acceptanceSuite.test.tsx` (**14 passed, 0 failed**). The 2 skipped suites are `openMeteo.live.test.ts` and `geocoding.live.test.ts`, gated on live network env vars `RUN_LIVE_CLIMATE=1` and `RUN_LIVE_GEO=1`.
+- `npm run test:app` (Jest): **117 suites passed, 2 suites skipped** (`119` total); **1102 tests passed, 5 tests skipped** (`1107` total), including `src/__tests__/acceptanceSuite.test.tsx` (**14 passed, 0 failed**). The 2 skipped suites are `openMeteo.live.test.ts` and `geocoding.live.test.ts`, gated on live network env vars `RUN_LIVE_CLIMATE=1` and `RUN_LIVE_GEO=1`.
 - `npm run test:api` (Vitest): **11 test files passed**, **167 tests passed** (`0` failed, `0` skipped).
 
 ### Section 10 Test-by-Test Coverage Matrix
@@ -155,7 +155,7 @@ Per Spec Appendix A, these contradictions in the thesis manuscript sit outside U
 
 - **ML Model Weights & Threshold Sources:** Awaiting trained `.tflite` model weights (`manifest.json`), formal citation of lesion severity thresholds (`15%` / `40%`), and agriculturist review of `STRING_REVIEW_STATUS` entries marked `reviewed: false` (`app/src/ui/i18n/strings.ts`).
 - **Crop Encyclopedia Climate Thresholds:** `GENERAL_CROP_PROFILES` in `app/src/features/varietyInfo/VarietyInfoScreen.tsx` carry visible `"Sample"` badges until verified agronomic citations are supplied.
-- **Technical Cleanup Notes (documented in `.superpowers/sdd/2026-11-14-prutasai-uiux-redesign/progress.md`):**
-  - Unused legacy i18n key `prototypeDemoTestButton` remains in `strings.ts`/`en.json`/`fil.json` to preserve existing `i18nCoverage.test.ts` key parity (not rendered in any screen).
+- **Technical Cleanup Notes (documented in `.superpowers/sdd/2026-11-14-prutasai-uiux-redesign/progress.md` and `final-fix-report.md`):**
+  - `ConversationSidebar`, `ResetPasswordScreen`, `LanguagePickScreen`, `ConsentScreen`, `Chip`/`Segmented`/`NoticeBar`, `PrivacyScreen` (5th Gemini/offline-vs-internet card), localized in-scope `ChatScreen` suggestions, `ResultScreen` unverified remedy fallback, and `Langib` naming were updated in the final verification fix pass.
   - Internal JSDoc comments in `app/src/core/ml/registry.ts` and `SEVERITY_TOKENS` hex literal duplication in `app/src/ui/tokens.ts` remain non-user-facing code cleanup candidates.
   - `app/src/core/chat/answer.ts` and `intent.ts` still recognize variety keywords internally if queried directly in chat, though variety identification is removed from all scan, result, and encyclopedia UI surfaces.

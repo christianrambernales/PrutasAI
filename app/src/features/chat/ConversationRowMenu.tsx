@@ -35,10 +35,10 @@ export function ConversationRowMenu({ currentTitle, onRename, onDelete }: Conver
       {open ? (
         <View style={styles.menu}>
           <PressableRow onPress={() => { setOpen(false); setDraft(currentTitle); setRenaming(true); }}>
-            <AppText variant="sm">{t.rename}</AppText>
+            <AppText variant="secondary">{t.rename}</AppText>
           </PressableRow>
           <PressableRow onPress={() => { setOpen(false); onDelete(); }}>
-            <AppText variant="sm" color={COLORS.error}>{t.chatMoveToTrash}</AppText>
+            <AppText variant="secondary" color={COLORS.error}>{t.chatMoveToTrash}</AppText>
           </PressableRow>
         </View>
       ) : null}

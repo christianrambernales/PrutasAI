@@ -151,7 +151,7 @@ export function AppBar({
       <Col gap={4} style={{ flex: 1, minWidth: 0 }}>
         <AppText variant="xl" color={COLORS.surface} accessibilityRole="header">{title}</AppText>
         {subtitle ? (
-          <AppText variant="sm" color={COLORS.primarySurface}>
+          <AppText variant="secondary" color={COLORS.primarySurface}>
             {subtitle}
           </AppText>
         ) : null}
@@ -184,7 +184,7 @@ export function NoticeBar({ message, onDismiss }: { message: string; onDismiss: 
   return (
     <Row gap={SPACING.sm} style={styles.notice}>
       <Icon name="info" size={16} color={COLORS.surface} />
-      <AppText variant="xs" color={COLORS.surface} style={{ flex: 1 }}>
+      <AppText variant="secondary" color={COLORS.surface} style={{ flex: 1 }}>
         {message}
       </AppText>
       <Pressable accessibilityRole="button" accessibilityLabel={t.dismiss} onPress={onDismiss} hitSlop={12} style={styles.chromeAction}>

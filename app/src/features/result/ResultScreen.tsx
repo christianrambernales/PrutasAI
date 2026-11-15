@@ -235,9 +235,12 @@ export function ResultScreen(props: ResultScreenProps) {
     onBack,
   } = props;
 
-  const reviewStatus = props.expertReviewStatus ?? props.expert_review_status ?? null;
-  const showSampleBadge = Boolean(isSample && typeof __DEV__ !== 'undefined' && __DEV__);
   const resolved = resolveScanInputs(props);
+  const reviewStatus: ReviewStatus | null =
+    props.expertReviewStatus ??
+    props.expert_review_status ??
+    (resolved.remedy?.verified === false ? 'pending' : null);
+  const showSampleBadge = Boolean(isSample && typeof __DEV__ !== 'undefined' && __DEV__);
 
   const renderBadges = () => {
     if (!showSampleBadge && reviewStatus !== 'pending') return null;

@@ -94,7 +94,7 @@ export function SectionHeader({ title, meta, metaColor }: { title: string; meta?
     <Row justify="space-between" align="baseline" gap={SPACING.sm} wrap>
       <AppText variant="lg" accessibilityRole="header" style={{ flexShrink: 1 }}>{title}</AppText>
       {meta ? (
-        <AppText variant={metaColor ? 'smSemi' : 'xs'} color={metaColor ?? COLORS.textSecondary}>
+        <AppText variant={metaColor ? 'secondarySemi' : 'secondary'} color={metaColor ?? COLORS.textSecondary}>
           {meta}
         </AppText>
       ) : null}

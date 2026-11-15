@@ -265,9 +265,12 @@ export function ChatScreen(props: ChatScreenProps) {
               <Col gap={SPACING.sm}>
                 <Card style={styles.botCard}>
                   <Col gap={SPACING.xs}>
-                    <AppText variant="secondarySemi" color={COLORS.primary}>
-                      {`🌾 ${t.assistantBotName}`}
-                    </AppText>
+                    <Row gap={SPACING.xs} align="center">
+                      <Icon name="leaf" size={16} color={COLORS.primary} />
+                      <AppText variant="secondarySemi" color={COLORS.primary}>
+                        {t.assistantBotName}
+                      </AppText>
+                    </Row>
                     <AppText variant="body" color={COLORS.text}>
                       {greetingText}
                     </AppText>
