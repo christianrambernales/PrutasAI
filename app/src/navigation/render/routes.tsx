@@ -1,6 +1,7 @@
 import React from 'react';
 import { CONTENT_VERSION } from '../../core/db/appDatabase';
 import { findScan } from '../../core/db/repositories/scans';
+import { deleteMonitoringSession } from '../../core/db/repositories/monitoring';
 import { restoreConversation } from '../../core/db/repositories/conversations';
 import { deleteConversationEverywhere } from '../../core/sync/purgeTrash';
 import { AccountScreen } from '../../features/account/AccountScreen';
@@ -165,6 +166,15 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           expandedCheckpointDay={openCheckpoint}
           onCapturePhoto={day => push({ name: 'capture', target: { type: 'checkpoint', sessionId: r.sessionId, dayNumber: day } })}
           onOpenCheckpoint={day => setOpenCheckpoint(current => (current === day ? null : day))}
+          onStartNewCycle={() => replace({ name: 'capture' })}
+          onDeleteSession={sessionId => {
+            void deleteMonitoringSession(db, sessionId, accountScope).then(ok => {
+              if (ok) {
+                bumpData();
+                back();
+              }
+            });
+          }}
           onBack={back}
         />
       );

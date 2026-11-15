@@ -503,7 +503,7 @@ test('History shows an empty state when real scans are absent from filtered view
   expect(onScan).toHaveBeenCalledTimes(1);
 });
 
-test('Monitoring renders timeline checkpoints and SQLite observation form', () => {
+test('Monitoring renders timeline checkpoints and observation form', () => {
   const content = texts(
     render(
       <MonitoringScreen session={preview.SESSION} expandedCheckpointDay={null} onScanCheckpoint={noop} onOpenCheckpoint={noop} />,
@@ -512,7 +512,7 @@ test('Monitoring renders timeline checkpoints and SQLite observation form', () =
   expect(content).toContain('Day 1 (Baseline)');
   expect(content).toContain('Day 5');
   expect(content).toContain('Day 10');
-  expect(content).toContain('Save Observation to SQLite');
+  expect(content).toContain('Save observation');
 });
 
 test('Settings surfaces the privacy and assistant controls', () => {

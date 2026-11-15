@@ -1,5 +1,6 @@
 import React from 'react';
 import { TabItem } from '../../ui';
+import { deleteMonitoringSession } from '../../core/db/repositories/monitoring';
 import { ChatScreen } from '../../features/chat/ChatScreen';
 import { MonitoringListScreen } from '../../features/monitoring/MonitoringListScreen';
 import { RouteBody } from './routes';
@@ -27,7 +28,7 @@ export function TabBar(_props: { shell: Shell; tab: TabKey }) {
 export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
   const { t, app, dispatchApp, climate, chat, conversations, monitoringList } = shell;
   const { push, notify: _notify, selectTab } = shell.nav;
-  const { fruits, allScans, statuses, readyCount, aiAvailable } = shell.data;
+  const { db, accountScope, bumpData, fruits, allScans, statuses, readyCount, aiAvailable } = shell.data;
 
   switch (tab) {
     case 'home': {
@@ -81,7 +82,15 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
           onRetry={() => void monitoringList.reload()}
           onOpen={sourceScanId => push({ name: 'monitoring', sessionId: sourceScanId })}
           onScan={() => push({ name: 'capture' })}
-          onNewSession={() => push({ name: 'capture' })}
+          onCreateSession={() => push({ name: 'capture' })}
+          onDeleteSession={sessionId => {
+            void deleteMonitoringSession(db, sessionId, accountScope).then(ok => {
+              if (ok) {
+                bumpData();
+                void monitoringList.reload();
+              }
+            });
+          }}
           onOpenHistory={() => push({ name: 'history' })}
         />
       );

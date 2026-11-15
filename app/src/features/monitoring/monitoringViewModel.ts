@@ -67,3 +67,60 @@ export function buildMonitoringView(
     checkpoints: [day1, ...laterCheckpoints],
   };
 }
+
+export interface SessionProgress {
+  recordedCount: number;
+  totalCount: number;
+  percent: number;
+}
+
+export interface SessionProgressInput {
+  day1RecordedAt: number | string | null | undefined;
+  day5RecordedAt: number | string | null | undefined;
+  day10RecordedAt: number | string | null | undefined;
+}
+
+export function computeSessionProgress(input: SessionProgressInput): SessionProgress {
+  const slots = [input.day1RecordedAt, input.day5RecordedAt, input.day10RecordedAt];
+  const recordedCount = slots.filter((value) => {
+    if (typeof value === 'number') return Number.isFinite(value) && value > 0;
+    if (typeof value === 'string') return value.trim().length > 0;
+    return false;
+  }).length;
+  const totalCount = 3;
+  return {
+    recordedCount,
+    totalCount,
+    percent: Math.round((recordedCount / totalCount) * 100),
+  };
+}
+
+export type CheckpointComparisonTrend =
+  | 'improving'
+  | 'worsening'
+  | 'stable'
+  | 'undetermined';
+
+const STABLE_DELTA_THRESHOLD_PERCENT = 2;
+
+export function computeCheckpointComparison(
+  baselineLesionPercent: number | null | undefined,
+  currentLesionPercent: number | null | undefined,
+): CheckpointComparisonTrend {
+  if (
+    typeof baselineLesionPercent !== 'number' ||
+    !Number.isFinite(baselineLesionPercent) ||
+    typeof currentLesionPercent !== 'number' ||
+    !Number.isFinite(currentLesionPercent)
+  ) {
+    return 'undetermined';
+  }
+  const delta = currentLesionPercent - baselineLesionPercent;
+  if (delta <= -STABLE_DELTA_THRESHOLD_PERCENT) {
+    return 'improving';
+  }
+  if (delta >= STABLE_DELTA_THRESHOLD_PERCENT) {
+    return 'worsening';
+  }
+  return 'stable';
+}

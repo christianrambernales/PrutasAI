@@ -195,7 +195,7 @@ export async function completeCheckpoint(
   db: SqlDriver,
   sessionId: string,
   dayNumber: number,
-  update: { observation: string; note?: string; photoUri?: string },
+  update: { observation?: string | null; note?: string; photoUri?: string },
   scope: LocalAccountScope = { activeAccountId: null }
 ): Promise<MonitoringSession> {
   // Ensure session exists and is accessible in scope
@@ -212,7 +212,7 @@ export async function completeCheckpoint(
      SET observation = ?, note = ?, photo_uri = ?, completed_date = ? 
      WHERE id = ? RETURNING id`,
     [
-      update.observation,
+      update.observation ?? null,
       update.note ?? null,
       update.photoUri ?? null,
       Date.now(),
@@ -221,4 +221,19 @@ export async function completeCheckpoint(
   );
 
   return (await getMonitoringSession(db, sessionId, scope))!;
+}
+
+export async function deleteMonitoringSession(
+  db: SqlDriver,
+  sessionId: string,
+  scope: LocalAccountScope = { activeAccountId: null },
+): Promise<boolean> {
+  const existing = await getMonitoringSession(db, sessionId, scope);
+  if (!existing) return false;
+  const { clause, params } = buildScopeCondition(scope, 'monitoring_session');
+  db.transaction(() => {
+    db.get('DELETE FROM monitoring_checkpoint WHERE session_id = ? RETURNING id', [sessionId]);
+    db.get(`DELETE FROM monitoring_session WHERE id = ? AND ${clause} RETURNING id`, [sessionId, ...params]);
+  });
+  return true;
 }

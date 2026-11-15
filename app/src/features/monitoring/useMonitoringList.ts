@@ -9,6 +9,7 @@ export interface MonitoringListRow {
   sourceScanId: string;
   source: ScanSummary;
   checkpoints: MonitoringCheckpoint[];
+  sourceCreatedAt?: number;
 }
 
 export interface UseMonitoringListInput {
@@ -54,7 +55,15 @@ export function useMonitoringList({ db, scope, dataVersion }: UseMonitoringListI
       if (!current()) return;
       const rows = sessions.flatMap(session => {
         const source = findScan(db, session.sourceScanId, readScope);
-        return source ? [{ id: session.id, sourceScanId: session.sourceScanId, source, checkpoints: session.checkpoints }] : [];
+        return source
+          ? [{
+              id: session.id,
+              sourceScanId: session.sourceScanId,
+              source,
+              checkpoints: session.checkpoints,
+              sourceCreatedAt: session.sourceCreatedAt,
+            }]
+          : [];
       });
       if (current()) setState({ db, accountId, rows, loading: false, error: false });
     } catch {

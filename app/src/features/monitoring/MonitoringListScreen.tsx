@@ -1,40 +1,42 @@
-import React, { useState } from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import {
+  CROP_METADATA,
+  SUPPORTED_CROPS,
+  type SupportedCrop,
+} from '../../core/config/cropMatrix';
 import {
   AppText,
-  BtnForestFull,
-  BtnOutline,
-  BtnSubtle,
-  CropCircleAvatar,
-  CropType,
-  FONTS,
-  FrostedCard,
-  GreenTopCell,
+  Badge,
+  Button,
+  Card,
+  COLORS,
+  Col,
+  CropIllustration,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  FormField,
+  Header,
   Icon,
+  LoadingState,
+  RADIUS,
+  Row,
+  Screen,
+  ScreenBody,
   SPACING,
-  StatusBadge,
   useLanguage,
   useT,
 } from '../../ui';
+import { computeSessionProgress } from './monitoringViewModel';
 import type { MonitoringListRow } from './useMonitoringList';
 
-export interface MonitoringSessionItem {
-  id: string;
-  title: string;
-  crop?: CropType;
-  emoji?: string;
-  status: 'active' | 'completed' | string;
-  issue: string;
-  startDate?: string;
-  statusLabelFil?: string;
-  statusLabelEn?: string;
-  startDateFil?: string;
-  startDateEn?: string;
-}
-
-export type SessionItem = MonitoringSessionItem;
-
 export type MonitoringFilter = 'all' | 'active' | 'completed';
+
+export interface CreateMonitoringSessionInput {
+  crop: SupportedCrop;
+  label: string;
+}
 
 export interface MonitoringListScreenProps {
   rows?: MonitoringListRow[];
@@ -44,318 +46,420 @@ export interface MonitoringListScreenProps {
   onOpen?: (sourceScanId: string) => void;
   onScan?: () => void;
   onOpenHistory?: () => void;
-
-  sessions?: MonitoringSessionItem[];
+  onCreateSession?: (input: CreateMonitoringSessionInput) => void;
+  onDeleteSession?: (sessionId: string) => void;
   activeFilter?: MonitoringFilter;
   onSelectFilter?: (filter: MonitoringFilter) => void;
-  onSelectSession?: (sessionId: string) => void;
-  onNewSession?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
-const DEFAULT_SESSIONS: SessionItem[] = [
-  {
-    id: 'MON-042',
-    crop: 'mango',
-    title: 'Mangga Carabao #042',
-    issue: 'Anthracnose',
-    startDateFil: 'Okt 3, 2026',
-    startDateEn: 'Oct 3, 2026',
-    status: 'active',
-    statusLabelFil: 'Aktibong Pagsusubaybay',
-    statusLabelEn: 'Active Monitoring',
-  },
-  {
-    id: 'MON-038',
-    crop: 'banana',
-    title: 'Saging Lakatan Puno #12',
-    issue: 'Sigatoka Suspect',
-    startDateFil: 'Set 22, 2026',
-    startDateEn: 'Sep 22, 2026',
-    status: 'completed',
-    statusLabelFil: 'Tapos Na ang 10 Araw',
-    statusLabelEn: '10-Day Complete',
-  },
-];
+function getRowProgress(row: MonitoringListRow) {
+  const day1 = row.checkpoints.find((cp) => cp.dayNumber === 1);
+  const day5 = row.checkpoints.find((cp) => cp.dayNumber === 5);
+  const day10 = row.checkpoints.find((cp) => cp.dayNumber === 10);
+  const day1RecordedAt =
+    day1?.completedDate ??
+    row.sourceCreatedAt ??
+    row.source.createdAtIso ??
+    row.source.id;
+  return computeSessionProgress({
+    day1RecordedAt,
+    day5RecordedAt: day5?.completedDate ?? null,
+    day10RecordedAt: day10?.completedDate ?? null,
+  });
+}
 
 /**
- * 1:1 Prototype Implementation of Screen 5: Monitoring Sessions List (monitoringList.html)
- * Displays GreenTopCell header, filter bar (All, Active, Completed), FrostedCard session items,
- * and bottom CTA to start from a new photo.
+ * Displays persisted crop monitoring sessions scoped to the active account,
+ * derived 3-checkpoint progress, a 3-crop session creation form, and an
+ * accessible in-app confirmation dialog before deleting a session.
  */
-export function MonitoringListScreen(props: MonitoringListScreenProps) {
+export function MonitoringListScreen({
+  rows = [],
+  loading = false,
+  error = false,
+  onRetry,
+  onOpen,
+  onScan,
+  onCreateSession,
+  onDeleteSession,
+  activeFilter: controlledFilter,
+  onSelectFilter,
+  style,
+}: MonitoringListScreenProps) {
   const t = useT();
   const language = useLanguage();
   const isFil = language === 'FIL';
 
   const [internalFilter, setInternalFilter] = useState<MonitoringFilter>('all');
-  const activeFilter = props.activeFilter ?? internalFilter;
+  const activeFilter = controlledFilter ?? internalFilter;
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selectedCrop, setSelectedCrop] = useState<SupportedCrop>('mango');
+  const [sessionLabel, setSessionLabel] = useState('');
+  const [labelError, setLabelError] = useState<string | undefined>(undefined);
+  const [pendingDeleteRow, setPendingDeleteRow] = useState<MonitoringListRow | null>(null);
 
   const handleSelectFilter = (filter: MonitoringFilter) => {
     setInternalFilter(filter);
-    props.onSelectFilter?.(filter);
+    onSelectFilter?.(filter);
   };
 
   const filterOptions: Array<{ key: MonitoringFilter; label: string }> = [
-    { key: 'all', label: isFil ? 'Lahat (All)' : 'All' },
-    { key: 'active', label: isFil ? 'Aktibo' : 'Active' },
-    { key: 'completed', label: isFil ? 'Tapos Na' : 'Completed' },
+    { key: 'all', label: t.monitoringFilterAll },
+    { key: 'active', label: t.monitoringFilterActive },
+    { key: 'completed', label: t.monitoringFilterCompleted },
   ];
 
-  const mappedRows: SessionItem[] | null =
-    props.rows && props.rows.length > 0
-      ? props.rows.map(row => {
-          const allDone = row.checkpoints.every(c => Boolean(c.completedDate));
-          return {
-            id: row.sourceScanId,
-            crop: row.source.fruitKey === 'banana' ? 'banana' : 'mango',
-            title: row.source.title,
-            issue: row.source.detail || 'Observation',
-            startDateFil: row.source.timeLabel,
-            startDateEn: row.source.timeLabel,
-            status: allDone ? 'completed' : 'active',
-            statusLabelFil: allDone ? 'Tapos Na ang 10 Araw' : 'Aktibong Pagsusubaybay',
-            statusLabelEn: allDone ? '10-Day Complete' : 'Active Monitoring',
-          };
-        })
-      : null;
-  const sessionItems = props.sessions ?? mappedRows ?? DEFAULT_SESSIONS;
+  const enrichedRows = useMemo(
+    () =>
+      rows.map((row) => {
+        const progress = getRowProgress(row);
+        const completed = progress.recordedCount >= progress.totalCount;
+        return { row, progress, completed };
+      }),
+    [rows],
+  );
 
-  const filteredSessions = sessionItems.filter(sess => {
-    if (activeFilter === 'active') return sess.status === 'active';
-    if (activeFilter === 'completed') return sess.status === 'completed';
-    return true;
-  });
+  const visibleRows = useMemo(() => {
+    if (activeFilter === 'completed') {
+      return enrichedRows.filter((item) => item.completed);
+    }
+    if (activeFilter === 'active') {
+      return enrichedRows.filter((item) => !item.completed);
+    }
+    return enrichedRows;
+  }, [activeFilter, enrichedRows]);
+
+  const handleCreateSubmit = () => {
+    const trimmed = sessionLabel.trim();
+    if (!trimmed) {
+      setLabelError(t.monitoringCreateSessionRequired);
+      return;
+    }
+    setLabelError(undefined);
+    if (onCreateSession) {
+      onCreateSession({ crop: selectedCrop, label: trimmed });
+    } else {
+      onScan?.();
+    }
+    setSessionLabel('');
+    setCreateOpen(false);
+  };
 
   return (
-    <View style={[styles.container, props.style]}>
-      {/* 1. Green Top Cell Header */}
-      <GreenTopCell
-        title={isFil ? 'Mga Pagsubaybay (Monitoring)' : 'Crop Monitoring'}
-        subtitle={isFil ? 'Subaybayan ang pagbabago sa loob ng 10 araw' : 'Track crop condition across Day 1, 5, and 10'}
-        rightAction={
-          <BtnSubtle
-            label={isFil ? '+ Bago' : '+ New'}
-            textColor="#ffffff"
-            onPress={props.onNewSession ?? props.onScan}
-            style={styles.newPillButton}
-            accessibilityLabel={isFil ? '+ Bago' : '+ New'}
-          />
-        }
+    <Screen style={style}>
+      <Header
+        title={t.monitoringListTitle}
+        subtitle={t.monitoringListSubtitle}
       />
 
-      {/* 2. Filter Bar */}
-      <View style={styles.filterBar}>
-        {filterOptions.map(f => {
-          const isSelected = activeFilter === f.key;
-          return (
-            <Pressable
-              key={f.key}
-              accessibilityRole="button"
-              accessibilityLabel={f.label}
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => handleSelectFilter(f.key)}
-              style={[
-                styles.filterChip,
-                isSelected ? styles.filterChipSelected : styles.filterChipUnselected,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  isSelected ? styles.filterChipTextSelected : styles.filterChipTextUnselected,
-                ]}
-              >
-                {f.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {/* 3. Loading State */}
-      {props.loading ? (
-        <View style={styles.stateContainer}>
-          <AppText accessibilityLiveRegion="polite" color="#64748b">
-            {t.monitoringListLoading}
-          </AppText>
-        </View>
-      ) : null}
-
-      {/* 4. Error State */}
-      {props.error ? (
-        <FrostedCard style={styles.cardSpacing}>
-          <View style={{ gap: SPACING.md }}>
-            <View style={{ flexDirection: 'row', gap: SPACING.sm, alignItems: 'flex-start' }}>
-              <Icon name="warning" color="#b91c1c" />
-              <AppText accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ flex: 1 }}>
-                {t.monitoringListError}
-              </AppText>
-            </View>
-            <BtnOutline label={t.retry} onPress={props.onRetry} disabled={props.loading} />
-          </View>
-        </FrostedCard>
-      ) : null}
-
-      {/* 5. Sessions List */}
-      {filteredSessions.map(sess => {
-        const isItemActive = sess.status === 'active';
-        const badgeVariant = isItemActive ? 'warning' : 'healthy';
-        const badgeLabel = isItemActive
-          ? (isFil ? (sess.statusLabelFil ?? 'Aktibong Pagsusubaybay') : (sess.statusLabelEn ?? 'Active Monitoring'))
-          : (isFil ? (sess.statusLabelFil ?? 'Tapos Na ang 10 Araw') : (sess.statusLabelEn ?? '10-Day Complete'));
-        const dateStr = isFil
-          ? `Sinimulan: ${sess.startDateFil ?? sess.startDate ?? ''}`
-          : `Started: ${sess.startDateEn ?? sess.startDate ?? ''}`;
-
-        return (
-          <FrostedCard
-            key={sess.id}
-            accessibilityRole="button"
-            accessibilityLabel={sess.title}
-            onPress={() => {
-              props.onSelectSession?.(sess.id);
-              props.onOpen?.(sess.id);
-            }}
-            style={styles.sessionCard}
-          >
-            <View style={styles.sessionCardInner}>
-              <CropCircleAvatar
-                crop={sess.crop}
-                emoji={sess.emoji}
-                size={44}
-                backgroundColor="#eaf4ed"
-                style={styles.cropAvatar}
+      <ScreenBody>
+        <Col gap={SPACING.md}>
+          <Row gap={SPACING.sm} wrap>
+            <Button
+              label={t.monitoringNewSession}
+              variant={createOpen ? 'secondary' : 'outline'}
+              icon={createOpen ? 'close' : 'plus'}
+              onPress={() => {
+                setCreateOpen((prev) => !prev);
+                setLabelError(undefined);
+              }}
+              style={{ flex: 1 }}
+            />
+            {onScan && rows.length > 0 ? (
+              <Button
+                label={t.monitoringListNewPhoto}
+                variant="primary"
+                icon="camera"
+                onPress={onScan}
+                style={{ flex: 1 }}
               />
-              <View style={styles.sessionInfo}>
-                <View style={styles.sessionHeaderRow}>
-                  <Text style={styles.sessionTitle} numberOfLines={1}>
-                    {sess.title}
-                  </Text>
-                  <StatusBadge variant={badgeVariant} label={badgeLabel} />
-                </View>
-                <Text style={styles.sessionSubtitle} numberOfLines={1}>
-                  {sess.issue} • {dateStr}
-                </Text>
-              </View>
-              <View style={styles.chevronContainer}>
-                <Icon name="chevronRight" size={18} color="#64748b" />
-              </View>
-            </View>
-          </FrostedCard>
-        );
-      })}
+            ) : null}
+          </Row>
 
-      {/* 6. Bottom Action CTA */}
-      <View style={styles.bottomActions}>
-        <BtnForestFull
-          label={isFil ? 'Mag-log ng Bagong Pananim mula sa Litrato' : 'Start from New Photo'}
-          icon={<Icon name="camera" size={20} color="#ffffff" />}
-          onPress={props.onScan ?? props.onNewSession}
-          accessibilityLabel={t.monitoringListNewPhoto}
-        />
-      </View>
-    </View>
+          {createOpen ? (
+            <Card testID="monitoring-create-card">
+              <Col gap={SPACING.md}>
+                <AppText variant="heading" accessibilityRole="header">
+                  {t.monitoringNewSession}
+                </AppText>
+
+                <Col gap={SPACING.xs}>
+                  <AppText variant="secondarySemi" color={COLORS.textSecondary}>
+                    {t.monitoringSessionCropLabel}
+                  </AppText>
+                  <Row gap={SPACING.sm} wrap>
+                    {SUPPORTED_CROPS.map((crop) => {
+                      const cropLabel = isFil
+                        ? CROP_METADATA[crop].nameFil
+                        : CROP_METADATA[crop].nameEn;
+                      const selected = selectedCrop === crop;
+                      return (
+                        <Pressable
+                          key={crop}
+                          accessibilityRole="button"
+                          accessibilityLabel={cropLabel}
+                          accessibilityState={{ selected }}
+                          onPress={() => setSelectedCrop(crop)}
+                          style={({ pressed }) => [
+                            styles.cropChip,
+                            selected && styles.cropChipSelected,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <CropIllustration crop={crop} size={28} />
+                          <AppText
+                            variant="secondarySemi"
+                            color={selected ? COLORS.primary : COLORS.text}
+                          >
+                            {cropLabel}
+                          </AppText>
+                        </Pressable>
+                      );
+                    })}
+                  </Row>
+                </Col>
+
+                <FormField
+                  label={t.monitoringSessionNameLabel}
+                  value={sessionLabel}
+                  onChangeText={(text) => {
+                    setSessionLabel(text);
+                    if (labelError && text.trim().length > 0) {
+                      setLabelError(undefined);
+                    }
+                  }}
+                  placeholder={t.monitoringSessionLabelPlaceholder}
+                  error={labelError}
+                  required
+                />
+
+                <Button
+                  label={t.monitoringStartDay1Scan}
+                  variant="primary"
+                  icon="camera"
+                  onPress={handleCreateSubmit}
+                  fullWidth
+                />
+              </Col>
+            </Card>
+          ) : null}
+
+          <Row gap={SPACING.sm} wrap>
+            {filterOptions.map((option) => {
+              const selected = activeFilter === option.key;
+              return (
+                <Pressable
+                  key={option.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={option.label}
+                  accessibilityState={{ selected }}
+                  onPress={() => handleSelectFilter(option.key)}
+                  style={({ pressed }) => [
+                    styles.filterPill,
+                    selected && styles.filterPillSelected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <AppText
+                    variant="secondarySemi"
+                    color={selected ? COLORS.surface : COLORS.text}
+                  >
+                    {option.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </Row>
+
+          {loading && rows.length > 0 ? (
+            <LoadingState label={t.monitoringListLoading} />
+          ) : null}
+
+          {loading && rows.length === 0 ? (
+            <LoadingState label={t.monitoringListLoading} />
+          ) : error && rows.length === 0 ? (
+            <ErrorState
+              title={t.monitoringListError}
+              retryLabel={t.retry}
+              onRetry={onRetry}
+            />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              icon="leaf"
+              title={t.monitoringListEmpty}
+              description={t.monitoringListEmptyDetail}
+              actionLabel={onScan ? t.monitoringListNewPhoto : undefined}
+              onAction={onScan}
+            />
+          ) : visibleRows.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title={t.monitoringListEmpty}
+              description={t.monitoringListSubtitle}
+            />
+          ) : (
+            <Col gap={SPACING.sm}>
+              {visibleRows.map(({ row, progress, completed }) => {
+                const startLabel = row.source.timeLabel || t.monitoringListDateUnavailable;
+                return (
+                  <Card key={row.id} style={styles.sessionCard}>
+                    <Col gap={SPACING.sm}>
+                      <Row gap={SPACING.sm} align="center" justify="space-between">
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={t.monitoringListOpen(row.source.title)}
+                          onPress={() => onOpen?.(row.sourceScanId)}
+                          style={({ pressed }) => [
+                            styles.cardMainPress,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Row gap={SPACING.sm} align="center" style={{ flex: 1 }}>
+                            <CropIllustration
+                              crop={row.source.fruitKey ?? 'unknown'}
+                              size={44}
+                            />
+                            <Col gap={4} style={{ flex: 1 }}>
+                              <AppText variant="bodySemi" color={COLORS.text}>
+                                {row.source.title}
+                              </AppText>
+                              <AppText variant="secondary" color={COLORS.textSecondary}>
+                                {t.monitoringListStarted(startLabel)}
+                              </AppText>
+                            </Col>
+                          </Row>
+                        </Pressable>
+
+                        {onDeleteSession ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t.monitoringDeleteSessionLabel(row.source.title)}
+                            onPress={() => setPendingDeleteRow(row)}
+                            style={({ pressed }) => [
+                              styles.deleteBtn,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <Icon name="trash" size={20} color={COLORS.error} />
+                          </Pressable>
+                        ) : null}
+                      </Row>
+
+                      <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+                        <Badge
+                          variant={completed ? 'healthy' : 'info'}
+                          icon={completed ? 'check' : 'calendar'}
+                          label={completed ? t.monitoringListComplete : t.monitoringListPending}
+                        />
+                        <AppText variant="secondarySemi" color={COLORS.textSecondary}>
+                          {t.monitoringProgressSummary(
+                            progress.recordedCount,
+                            progress.totalCount,
+                            progress.percent,
+                          )}
+                        </AppText>
+                      </Row>
+
+                      <View style={styles.progressTrack}>
+                        <View
+                          style={[
+                            styles.progressFill,
+                            { width: `${progress.percent}%` },
+                          ]}
+                        />
+                      </View>
+                    </Col>
+                  </Card>
+                );
+              })}
+            </Col>
+          )}
+        </Col>
+      </ScreenBody>
+
+      <Dialog
+        visible={pendingDeleteRow !== null}
+        destructive
+        title={t.monitoringDeleteDialogTitle}
+        body={t.monitoringDeleteDialogBody}
+        confirmLabel={t.monitoringDeleteSession}
+        cancelLabel={t.cancel}
+        onCancel={() => setPendingDeleteRow(null)}
+        onConfirm={() => {
+          if (pendingDeleteRow) {
+            onDeleteSession?.(pendingDeleteRow.id);
+          }
+          setPendingDeleteRow(null);
+        }}
+      />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#f2f6f3',
-    padding: 14,
-    gap: 12,
-  },
-  newPillButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 999,
+  filterPill: {
     minHeight: 48,
     minWidth: 48,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  filterBar: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 2,
-    alignItems: 'center',
+  filterPillSelected: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
-  filterChip: {
+  cropChip: {
     minHeight: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
-    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACING.xs,
   },
-  filterChipSelected: {
-    backgroundColor: '#154d2e',
-  },
-  filterChipUnselected: {
-    backgroundColor: '#e2e8f0',
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-  },
-  filterChipTextSelected: {
-    color: '#ffffff',
-  },
-  filterChipTextUnselected: {
-    color: '#334155',
-  },
-  stateContainer: {
-    paddingVertical: 12,
-  },
-  cardSpacing: {
-    padding: 14,
+  cropChipSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primarySurface,
   },
   sessionCard: {
-    padding: 12,
-    gap: 10,
+    padding: SPACING.md,
   },
-  sessionCardInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  cropAvatar: {
-    borderRadius: 12,
-  },
-  sessionInfo: {
+  cardMainPress: {
     flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  sessionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sessionTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#154d2e',
-  },
-  sessionSubtitle: {
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginTop: 2,
-  },
-  chevronContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    minWidth: 24,
     minHeight: 48,
+    justifyContent: 'center',
   },
-  bottomActions: {
-    marginTop: 6,
-    gap: 8,
+  deleteBtn: {
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progressTrack: {
+    height: 8,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primarySurface,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primary,
+  },
+  pressed: {
+    opacity: 0.78,
   },
 });

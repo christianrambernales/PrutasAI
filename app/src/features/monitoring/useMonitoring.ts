@@ -5,6 +5,7 @@ import { findScan, type LocalAccountScope } from '../../core/db/repositories/sca
 import {
   completeCheckpoint,
   createMonitoringSession,
+  getMonitoringSession,
 } from '../../core/db/repositories/monitoring';
 import type { MonitoringView } from '../viewModels';
 import { buildMonitoringView } from './monitoringViewModel';
@@ -80,7 +81,9 @@ export function useMonitoring({
     setLoading(true);
     setError(false);
     try {
-      const session = await createMonitoringSession(db, sessionId, scope);
+      const session =
+        (await getMonitoringSession(db, sessionId, scope)) ??
+        (await createMonitoringSession(db, sessionId, scope));
       const source = findScan(db, session.sourceScanId, scope);
       if (!source) throw new Error('Monitoring source scan is unavailable');
       setView(buildMonitoringView(session, source));
@@ -138,7 +141,8 @@ export function useMonitoring({
   }, [draft, photoStore]);
 
   const save = useCallback(async () => {
-    if (!draft || !view || !draft.observation || !OBSERVATIONS.has(draft.observation) || saving) return false;
+    if (!draft || !view || !isDirty(draft) || saving) return false;
+    if (draft.observation !== null && !OBSERVATIONS.has(draft.observation)) return false;
     setSaving(true);
     setError(false);
     try {

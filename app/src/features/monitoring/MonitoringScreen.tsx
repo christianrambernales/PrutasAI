@@ -1,33 +1,50 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
+import { Image, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import {
   AppText,
-  BtnForestFull,
-  BtnSubtle,
+  Badge,
+  type BadgeVariant,
   Button,
+  Card,
   COLORS,
-  FONTS,
-  FrostedCard,
-  GreenTopCell,
+  Col,
+  Dialog,
+  EmptyState,
+  FormField,
+  Header,
   Icon,
+  type IconName,
+  LoadingState,
+  RADIUS,
+  Row,
+  Screen,
+  ScreenBody,
+  SPACING,
   useLanguage,
   useT,
 } from '../../ui';
+import type { MonitoringCheckpointView, MonitoringView } from '../viewModels';
+import {
+  computeCheckpointComparison,
+  computeSessionProgress,
+  type CheckpointComparisonTrend,
+} from './monitoringViewModel';
 import type { MonitoringController, Observation } from './useMonitoring';
 
 export interface MonitoringScreenProps {
   controller?: MonitoringController;
-  /** Kept temporarily for the shared screen smoke test during route migration. */
-  session?: import('../viewModels').MonitoringView;
+  /** Kept for shared screen smoke tests and static previews. */
+  session?: MonitoringView;
   expandedCheckpointDay?: number | null;
   onScanCheckpoint?: () => void;
   onOpenCheckpoint?: (day: number) => void;
   onCapturePhoto?: (day: 5 | 10) => void;
-
-  // Standalone prototype v2 props (from recovery.html & brief test)
+  baselineLesionPercent?: number | null;
+  latestLesionPercent?: number | null;
+  day10InfectionPersists?: boolean;
+  onStartNewCycle?: () => void;
+  onDeleteSession?: (sessionId: string) => void;
   checkpointTitle?: string;
-  currentDay?: string;
-  observationDate?: string;
   selectedObservation?: Observation | null;
   onSelectObservation?: (observation: Observation) => void;
   notes?: string;
@@ -41,17 +58,60 @@ function formatDate(value: number, language: 'EN' | 'FIL'): string {
   return new Date(value).toLocaleDateString(language === 'FIL' ? 'fil-PH' : 'en-US');
 }
 
+function getTrendBadgeConfig(
+  trend: CheckpointComparisonTrend,
+  t: ReturnType<typeof useT>,
+): { label: string; variant: BadgeVariant; icon: IconName } {
+  switch (trend) {
+    case 'improving':
+      return { label: t.monitoringTrendImproving, variant: 'healthy', icon: 'check' };
+    case 'worsening':
+      return { label: t.monitoringTrendWorsening, variant: 'severe', icon: 'warning' };
+    case 'stable':
+      return { label: t.monitoringTrendStable, variant: 'moderate', icon: 'info' };
+    case 'undetermined':
+    default:
+      return { label: t.monitoringTrendUndetermined, variant: 'neutral', icon: 'info' };
+  }
+}
+
+function getCheckpointStatusConfig(
+  cp: MonitoringCheckpointView | undefined,
+  t: ReturnType<typeof useT>,
+): { label: string; variant: BadgeVariant; icon: IconName } {
+  if (!cp) {
+    return { label: t.monitoringPendingSlot, variant: 'neutral', icon: 'calendar' };
+  }
+  switch (cp.status) {
+    case 'completed':
+      return { label: t.monitoringCompleted, variant: 'healthy', icon: 'check' };
+    case 'completed_late':
+      return { label: t.monitoringCompletedLate, variant: 'mild', icon: 'check' };
+    case 'due':
+      return { label: t.monitoringDue, variant: 'info', icon: 'calendar' };
+    case 'incomplete':
+    default:
+      return { label: t.monitoringIncomplete, variant: 'warning', icon: 'calendar' };
+  }
+}
+
 /**
- * Screen 6: Checkpoint Observation & Session Timeline (recovery.html)
- * 1:1 Prototype Implementation with GreenTopCell, Timeline Progress FrostedCard,
- * and 2x2 Observation Choice Grid FrostedCard.
+ * Displays an isolated monitoring session: derived 3-checkpoint progress,
+ * Day 1 / Day 5 / Day 10 timeline slots, baseline vs. latest re-scan comparison
+ * with system-computed trend, optional field note/photo capture, Day 10 cycle
+ * restart when infection persists, and accessible in-app confirmation dialogs.
  */
 export function MonitoringScreen({
   controller,
-  session: legacySession,
+  session: propSession,
+  onScanCheckpoint,
+  onCapturePhoto,
+  baselineLesionPercent = null,
+  latestLesionPercent = null,
+  day10InfectionPersists = false,
+  onStartNewCycle,
+  onDeleteSession,
   checkpointTitle,
-  currentDay,
-  observationDate,
   selectedObservation,
   onSelectObservation,
   notes,
@@ -62,16 +122,16 @@ export function MonitoringScreen({
 }: MonitoringScreenProps) {
   const t = useT();
   const language = useLanguage();
-  const isFil = language === 'FIL';
 
-  // Local state when uncontrolled
   const [internalObservation, setInternalObservation] = useState<Observation | null>(null);
-  const [internalNotes, setInternalNotes] = useState<string>('');
+  const [internalNotes, setInternalNotes] = useState('');
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
 
   const draft = controller?.draft ?? null;
-  const session = controller?.view ?? legacySession ?? null;
-  const uncompletedCp = session?.checkpoints?.find(
-    c => (c.dayNumber === 5 || c.dayNumber === 10) && c.completedDate === null,
+  const session = controller?.view ?? propSession ?? null;
+
+  const uncompletedCp = session?.checkpoints.find(
+    (c) => (c.dayNumber === 5 || c.dayNumber === 10) && c.completedDate === null,
   );
   const targetDay: 5 | 10 =
     draft?.dayNumber ?? (uncompletedCp?.dayNumber === 5 ? 5 : 10);
@@ -82,410 +142,506 @@ export function MonitoringScreen({
     }
   }, [controller, targetDay]);
 
-  const sessionTitle =
-    session?.title || (session as { scanTitle?: string } | null)?.scanTitle;
-
-  const displayTitle =
-    checkpointTitle ??
-    (sessionTitle
-      ? `${sessionTitle} • ${isFil ? 'Araw' : 'Day'} ${targetDay} Checkpoint`
-      : isFil
-      ? 'Mangga Carabao #042 • Araw 10 Checkpoint'
-      : 'Mangga Carabao #042 • Day 10 Checkpoint');
-
-  const displayCurrentDay =
-    currentDay ??
-    (isFil ? 'Araw 10 (Ngayon)' : 'Day 10 (Today)');
-
-  const draftCheckpoint =
-    session?.checkpoints?.find(c => c.dayNumber === targetDay) ??
-    session?.checkpoints?.[session.checkpoints.length - 1];
-  const displayObsDate =
-    observationDate ??
-    (draftCheckpoint?.scheduledDate
-      ? formatDate(draftCheckpoint.scheduledDate, language)
-      : isFil
-      ? 'Oktubre 9, 2026'
-      : 'October 9, 2026');
-
-  const activeObs =
-    selectedObservation !== undefined
-      ? selectedObservation
-      : draft?.observation ?? internalObservation;
-
-  const activeNotes =
-    notes !== undefined ? notes : draft?.note ?? internalNotes;
-
-  const handleSelectObs = (obs: Observation) => {
-    setInternalObservation(obs);
-    onSelectObservation?.(obs);
+  const handleBack = () => {
     if (controller) {
-      if (!controller.draft) {
-        controller.beginCheckpoint(targetDay);
-      }
+      void Promise.resolve(controller.requestBack()).then((ok) => {
+        if (ok) onBack?.();
+      });
+      return;
+    }
+    onBack?.();
+  };
+
+  const activeObservation = controller
+    ? draft?.observation ?? null
+    : selectedObservation !== undefined
+      ? selectedObservation
+      : internalObservation;
+
+  const activeNote = controller
+    ? draft?.note ?? ''
+    : notes !== undefined
+      ? notes
+      : internalNotes;
+
+  const stagedPhotoUri = controller ? draft?.stagedPhotoUri ?? null : null;
+  const saving = controller?.saving ?? false;
+
+  const handleSelectObservation = (obs: Observation) => {
+    if (controller) {
       controller.setObservation(obs);
+    } else if (onSelectObservation) {
+      onSelectObservation(obs);
+    } else {
+      setInternalObservation(obs);
     }
   };
 
-  const handleNotesChange = (text: string) => {
-    setInternalNotes(text);
-    onChangeNotes?.(text);
+  const handleChangeNotes = (value: string) => {
     if (controller) {
-      if (!controller.draft) {
-        controller.beginCheckpoint(targetDay);
-      }
-      controller.setNote(text);
+      controller.setNote(value);
+    } else if (onChangeNotes) {
+      onChangeNotes(value);
+    } else {
+      setInternalNotes(value);
     }
   };
 
   const handleSave = () => {
-    if (onSave) {
-      onSave();
-    } else if (controller) {
+    if (controller) {
       void controller.save();
+    } else {
+      onSave?.();
     }
   };
 
-  const handleBack = () => {
-    if (onBack) {
-      onBack();
-    } else if (controller) {
-      void controller.requestBack();
+  const handleCapture = () => {
+    if (onCapturePhoto) {
+      onCapturePhoto(targetDay);
+    } else {
+      onScanCheckpoint?.();
     }
   };
 
-  const observationChoices: Array<{
-    value: Observation;
-    label: string;
-    emoji: string;
-    accessibilityLabel: string;
-  }> = [
-    {
-      value: 'better',
-      label: isFil ? 'Mas Mabuti' : 'Better',
-      emoji: '🌱',
-      accessibilityLabel: t.observationBetter,
-    },
-    {
-      value: 'same',
-      label: isFil ? 'Kapareho Lang' : 'About Same',
-      emoji: '⚖️',
-      accessibilityLabel: t.observationAboutSame,
-    },
-    {
-      value: 'worse',
-      label: isFil ? 'Lumala' : 'Worse',
-      emoji: '⚠️',
-      accessibilityLabel: t.observationWorse,
-    },
-    {
-      value: 'unsure',
-      label: isFil ? 'Hindi Sigurado' : 'Unsure',
-      emoji: '❓',
-      accessibilityLabel: t.observationUnsure,
-    },
+  if (controller?.loading && !session) {
+    return (
+      <Screen style={style}>
+        <Header title={t.titleMonitoring} backLabel="Back" onBack={handleBack} />
+        <ScreenBody>
+          <LoadingState label={t.monitoringListLoading} />
+        </ScreenBody>
+      </Screen>
+    );
+  }
+
+  if (!session) {
+    return (
+      <Screen style={style}>
+        <Header title={t.titleMonitoring} backLabel="Back" onBack={handleBack} />
+        <ScreenBody>
+          {controller?.error ? (
+            <Card style={styles.errorCard}>
+              <Col gap={SPACING.sm}>
+                <AppText variant="bodySemi" color={COLORS.error} accessibilityRole="alert">
+                  {t.monitoringLoadError}
+                </AppText>
+                <Button
+                  label={t.captureRetry}
+                  variant="secondary"
+                  icon="refresh"
+                  onPress={() => void controller.reload()}
+                />
+              </Col>
+            </Card>
+          ) : (
+            <EmptyState
+              icon="leaf"
+              title={t.monitoringListEmpty}
+              description={t.monitoringListEmptyDetail}
+            />
+          )}
+        </ScreenBody>
+      </Screen>
+    );
+  }
+
+  const day1 = session.checkpoints.find((c) => c.dayNumber === 1);
+  const day5 = session.checkpoints.find((c) => c.dayNumber === 5);
+  const day10 = session.checkpoints.find((c) => c.dayNumber === 10);
+
+  const progress = computeSessionProgress({
+    day1RecordedAt: day1?.completedDate ?? null,
+    day5RecordedAt: day5?.completedDate ?? null,
+    day10RecordedAt: day10?.completedDate ?? null,
+  });
+
+  const comparisonTrend = computeCheckpointComparison(
+    baselineLesionPercent,
+    latestLesionPercent,
+  );
+  const trendConfig = getTrendBadgeConfig(comparisonTrend, t);
+
+  const baselinePhotoUri = day1?.photoUri ?? null;
+  const latestPhotoUri =
+    stagedPhotoUri ?? day10?.photoUri ?? day5?.photoUri ?? null;
+
+  const canRestartCycle = Boolean(
+    day10?.completedDate !== null &&
+      day10?.completedDate !== undefined &&
+      (day10InfectionPersists ||
+        comparisonTrend === 'worsening' ||
+        comparisonTrend === 'stable' ||
+        (day10.observation !== 'better' && comparisonTrend !== 'improving')),
+  );
+
+  const hasDraftInput =
+    Boolean(stagedPhotoUri) ||
+    activeNote.trim().length > 0 ||
+    activeObservation !== null;
+
+  const canSave = !saving && (controller ? hasDraftInput : Boolean(onSave || hasDraftInput));
+
+  const slots: Array<{ day: 1 | 5 | 10; label: string; cp: MonitoringCheckpointView | undefined }> = [
+    { day: 1, label: `${t.monitoringDay1} (${t.monitoringBaseline})`, cp: day1 },
+    { day: 5, label: t.monitoringDay5, cp: day5 },
+    { day: 10, label: t.monitoringDay10, cp: day10 },
+  ];
+
+  const observationChoices: Array<{ key: Observation; label: string; icon: IconName }> = [
+    { key: 'better', label: t.observationBetter, icon: 'check' },
+    { key: 'same', label: t.observationAboutSame, icon: 'info' },
+    { key: 'worse', label: t.observationWorse, icon: 'warning' },
+    { key: 'unsure', label: t.observationUnsure, icon: 'monitoring' },
   ];
 
   return (
-    <View style={[styles.container, style]}>
-      {/* 1. Green Top Cell Header */}
-      <GreenTopCell
-        title={isFil ? 'Pagtatala ng Obserbasyon' : 'Record Observation'}
-        subtitle={displayTitle}
-        rightAction={
-          <BtnSubtle
-            label={isFil ? '← Bumalik' : '← Back'}
-            textColor="#ffffff"
-            onPress={handleBack}
-            style={styles.backPillButton}
-            accessibilityLabel={isFil ? 'Bumalik' : 'Back'}
-          />
-        }
+    <Screen style={style}>
+      <Header
+        title={t.titleMonitoring}
+        subtitle={checkpointTitle ?? session.title}
+        backLabel="Back"
+        onBack={handleBack}
+        action={onDeleteSession ? 'trash' : undefined}
+        actionLabel={onDeleteSession ? t.monitoringDeleteSession : undefined}
+        onAction={onDeleteSession ? () => setDeleteConfirmVisible(true) : undefined}
       />
 
-      {/* 2. Timeline Progress FrostedCard */}
-      <FrostedCard style={styles.cardSpacing}>
-        <View style={styles.timelineRow}>
-          <Text style={styles.timelineDayText}>
-            {isFil ? 'Araw 1 (Baseline)' : 'Day 1 (Baseline)'}
-          </Text>
-          <Text style={styles.timelineDayText}>
-            {isFil ? 'Araw 5' : 'Day 5'}
-          </Text>
-          <Text style={[styles.timelineDayText, styles.timelineDayToday]}>
-            {displayCurrentDay}
-          </Text>
-        </View>
-        <View style={styles.progressTrack}>
-          <View style={styles.progressFill} />
-        </View>
-        <Text style={styles.observationDateText}>
-          {isFil ? 'Tunay na petsa ng pag-obserba: ' : 'Actual observation recorded on: '}
-          {displayObsDate}
-        </Text>
-      </FrostedCard>
+      <ScreenBody>
+        <Col gap={SPACING.md}>
+          {controller?.error ? (
+            <Card style={styles.errorCard}>
+              <Col gap={SPACING.sm}>
+                <AppText variant="bodySemi" color={COLORS.error} accessibilityRole="alert">
+                  {t.localErrorGeneric}
+                </AppText>
+                <Button
+                  label={t.captureRetry}
+                  variant="secondary"
+                  icon="refresh"
+                  disabled={saving}
+                  onPress={() => void controller.reload()}
+                />
+              </Col>
+            </Card>
+          ) : null}
 
-      {/* 3. Explicit User Choice (Plan MON-01: No preselection) */}
-      <FrostedCard style={styles.cardSpacing}>
-        <Text style={styles.formPromptLabel}>
-          {isFil
-            ? 'Kumusta ang kalagayan ng prutas/sugat ngayon?'
-            : 'How has the fruit/lesion condition progressed?'}
-        </Text>
-        <Text style={styles.formPromptSublabel}>
-          {isFil
-            ? 'Pumili base sa iyong sariling pagmamasid sa taniman:'
-            : 'Select based on your direct orchard inspection:'}
-        </Text>
+          <Card>
+            <Col gap={SPACING.sm}>
+              <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+                <AppText variant="heading" accessibilityRole="header">
+                  {t.monitoringTimeline}
+                </AppText>
+                <AppText variant="secondarySemi" color={COLORS.primary}>
+                  {t.monitoringProgressSummary(
+                    progress.recordedCount,
+                    progress.totalCount,
+                    progress.percent,
+                  )}
+                </AppText>
+              </Row>
 
-        {/* 2x2 Observation Choice Grid */}
-        <View style={styles.observationGrid}>
-          {observationChoices.map(opt => {
-            const isSelected = activeObs === opt.value;
-            return (
-              <Pressable
-                key={opt.value}
-                accessibilityRole="button"
-                accessibilityLabel={opt.accessibilityLabel}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => handleSelectObs(opt.value)}
-                style={({ pressed }) => [
-                  styles.obsChoiceBtn,
-                  isSelected ? styles.obsChoiceBtnSelected : styles.obsChoiceBtnUnselected,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.obsChoiceText,
-                    isSelected ? styles.obsChoiceTextSelected : styles.obsChoiceTextUnselected,
-                  ]}
-                >
-                  {opt.emoji} {opt.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[styles.progressFill, { width: `${progress.percent}%` }]}
+                />
+              </View>
 
-        {/* Notes field */}
-        <View style={styles.formGroup}>
-          <Text style={styles.formFieldLabel}>
-            {isFil ? 'Karagdagang Tala (Opsyonal)' : 'Notes / Field Observations (Optional)'}
-          </Text>
-          <TextInput
-            accessibilityLabel={
-              isFil ? 'Karagdagang Tala (Opsyonal)' : t.monitoringOptionalNote
-            }
-            value={activeNotes}
-            onChangeText={handleNotesChange}
-            multiline
-            numberOfLines={2}
-            style={styles.notesTextarea}
-            placeholder={
-              isFil
-                ? 'Hal. Natapos ang paggupit ng tuyong sanga...'
-                : 'E.g., Finished pruning canopy twigs...'
-            }
-            placeholderTextColor="#94a3b8"
-          />
-        </View>
+              <Col gap={SPACING.sm}>
+                {slots.map(({ day, label, cp }) => {
+                  const statusConfig = getCheckpointStatusConfig(cp, t);
+                  const dateLabel = cp?.completedDate
+                    ? `${t.monitoringActualCompletion}${formatDate(cp.completedDate, language)}`
+                    : cp?.scheduledDate
+                      ? `${t.monitoringScheduled}: ${formatDate(cp.scheduledDate, language)}`
+                      : t.monitoringPendingSlot;
+                  return (
+                    <View key={day} style={styles.slotRow}>
+                      <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+                        <Col gap={2} style={{ flex: 1 }}>
+                          <AppText variant="bodySemi" color={COLORS.text}>
+                            {label}
+                          </AppText>
+                          <AppText variant="secondary" color={COLORS.textSecondary}>
+                            {dateLabel}
+                          </AppText>
+                        </Col>
+                        <Badge
+                          variant={statusConfig.variant}
+                          icon={statusConfig.icon}
+                          label={statusConfig.label}
+                        />
+                      </Row>
+                    </View>
+                  );
+                })}
+              </Col>
+            </Col>
+          </Card>
 
-        {/* Submit CTA */}
-        <BtnForestFull
-          label={isFil ? 'I-save ang Obserbasyon sa SQLite' : 'Save Observation to SQLite'}
-          icon={<Icon name="check" size={18} color="#ffffff" />}
-          accessibilityLabel={
-            controller
-              ? t.monitoringSaveObservation
-              : isFil
-              ? 'I-save ang Obserbasyon sa SQLite'
-              : 'Save Observation to SQLite'
-          }
-          disabled={!activeObs || (controller ? controller.saving : false)}
-          onPress={handleSave}
-          style={{ marginTop: 10 }}
-        />
-      </FrostedCard>
+          <Card>
+            <Col gap={SPACING.sm}>
+              <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+                <AppText variant="heading" accessibilityRole="header">
+                  {t.monitoringLatestComparison}
+                </AppText>
+                <Badge
+                  variant={trendConfig.variant}
+                  icon={trendConfig.icon}
+                  label={trendConfig.label}
+                />
+              </Row>
 
-      {/* Error alert in controller mode */}
-      {controller?.error ? (
-        <FrostedCard style={styles.cardSpacing}>
-          <AppText accessibilityRole="alert" variant="sm" color={COLORS.worsening}>
-            {t.localErrorGeneric}
-          </AppText>
-          <View style={{ marginTop: 8 }}>
-            <Button
-              label={t.retry}
-              disabled={controller.saving}
-              onPress={() => void controller.save()}
-            />
-          </View>
-        </FrostedCard>
-      ) : null}
+              <Row gap={SPACING.sm}>
+                <Col gap={SPACING.xs} style={styles.photoColumn}>
+                  <AppText variant="secondarySemi" color={COLORS.textSecondary}>
+                    {t.monitoringBaselineLabel}
+                  </AppText>
+                  <View style={styles.photoFrame}>
+                    {baselinePhotoUri ? (
+                      <Image
+                        source={{ uri: baselinePhotoUri }}
+                        style={styles.photoImage}
+                        accessibilityLabel={t.monitoringBaselineLabel}
+                      />
+                    ) : (
+                      <Col gap={SPACING.xs} align="center" style={styles.photoEmpty}>
+                        <Icon name="camera" size={24} color={COLORS.textSecondary} />
+                        <AppText variant="secondary" color={COLORS.textSecondary} center>
+                          {t.monitoringNoPhotoYet}
+                        </AppText>
+                      </Col>
+                    )}
+                  </View>
+                </Col>
 
-      {/* Dirty draft discard confirmation dialog */}
-      {controller?.discardConfirmationVisible ? (
-        <FrostedCard style={styles.discardCard}>
-          <AppText variant="smSemi">{t.monitoringDiscardDraftTitle}</AppText>
-          <AppText variant="xs" color="#64748b">
-            {t.monitoringDiscardDraftDetail}
-          </AppText>
-          <View style={styles.discardButtonsRow}>
-            <Button
-              label={t.monitoringKeepEditing}
-              variant="secondary"
-              onPress={controller.cancelDiscard}
-            />
-            <Button
-              label={t.monitoringDiscardDraft}
-              variant="danger"
-              onPress={() => void controller.discard()}
-            />
-          </View>
-        </FrostedCard>
-      ) : null}
-    </View>
+                <Col gap={SPACING.xs} style={styles.photoColumn}>
+                  <AppText variant="secondarySemi" color={COLORS.textSecondary}>
+                    {t.monitoringLatestPhotoLabel}
+                  </AppText>
+                  <View style={styles.photoFrame}>
+                    {latestPhotoUri ? (
+                      <Image
+                        source={{ uri: latestPhotoUri }}
+                        style={styles.photoImage}
+                        accessibilityLabel={t.monitoringLatestPhotoLabel}
+                      />
+                    ) : (
+                      <Col gap={SPACING.xs} align="center" style={styles.photoEmpty}>
+                        <Icon name="camera" size={24} color={COLORS.textSecondary} />
+                        <AppText variant="secondary" color={COLORS.textSecondary} center>
+                          {t.monitoringNoPhotoYet}
+                        </AppText>
+                      </Col>
+                    )}
+                  </View>
+                </Col>
+              </Row>
+
+              {comparisonTrend === 'undetermined' ? (
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {t.monitoringComparisonNoMeasure}
+                </AppText>
+              ) : null}
+            </Col>
+          </Card>
+
+          {canRestartCycle && onStartNewCycle ? (
+            <Card style={styles.restartCard}>
+              <Col gap={SPACING.sm}>
+                <Button
+                  label={t.monitoringRestartCycle}
+                  variant="primary"
+                  icon="refresh"
+                  onPress={onStartNewCycle}
+                  fullWidth
+                />
+              </Col>
+            </Card>
+          ) : null}
+
+          <Card>
+            <Col gap={SPACING.md}>
+              <AppText variant="heading" accessibilityRole="header">
+                {`${day10 && targetDay === 10 ? t.monitoringDay10 : t.monitoringDay5} ${t.monitoringCheckpoints}`}
+              </AppText>
+
+              {(onCapturePhoto || onScanCheckpoint) ? (
+                <Row gap={SPACING.sm} wrap>
+                  <Button
+                    label={stagedPhotoUri ? t.monitoringReplacePhoto : t.monitoringCaptureRescan}
+                    variant="outline"
+                    icon="camera"
+                    onPress={handleCapture}
+                    style={{ flex: 1 }}
+                  />
+                  {stagedPhotoUri && controller ? (
+                    <Button
+                      label={t.monitoringRemovePhoto}
+                      variant="secondary"
+                      icon="trash"
+                      onPress={() => void controller.removeStagedPhoto()}
+                    />
+                  ) : null}
+                </Row>
+              ) : null}
+
+              <FormField
+                label={t.monitoringOptionalNote}
+                value={activeNote}
+                onChangeText={handleChangeNotes}
+                placeholder={t.monitoringOptionalNotePlaceholder}
+                multiline
+                numberOfLines={3}
+              />
+
+              <Col gap={SPACING.xs}>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {t.monitoringObservationNotDiagnosis}
+                </AppText>
+                <Row gap={SPACING.sm} wrap>
+                  {observationChoices.map((choice) => {
+                    const selected = activeObservation === choice.key;
+                    return (
+                      <Pressable
+                        key={choice.key}
+                        accessibilityRole="button"
+                        accessibilityLabel={choice.label}
+                        accessibilityState={{ selected }}
+                        onPress={() => handleSelectObservation(choice.key)}
+                        style={({ pressed }) => [
+                          styles.choiceChip,
+                          selected && styles.choiceChipSelected,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Icon
+                          name={choice.icon}
+                          size={18}
+                          color={selected ? COLORS.primary : COLORS.textSecondary}
+                        />
+                        <AppText
+                          variant="secondarySemi"
+                          color={selected ? COLORS.primary : COLORS.text}
+                        >
+                          {choice.label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </Row>
+              </Col>
+
+              <Button
+                label={t.monitoringSaveObservation}
+                variant="primary"
+                icon="check"
+                disabled={!canSave}
+                onPress={handleSave}
+                fullWidth
+              />
+            </Col>
+          </Card>
+        </Col>
+      </ScreenBody>
+
+      <Dialog
+        visible={Boolean(controller?.discardConfirmationVisible)}
+        destructive
+        title={t.monitoringDiscardDraftTitle}
+        body={t.monitoringDiscardDraftDetail}
+        confirmLabel={t.monitoringDiscardDraft}
+        cancelLabel={t.monitoringKeepEditing}
+        onCancel={() => controller?.cancelDiscard()}
+        onConfirm={() => {
+          void Promise.resolve(controller?.discard()).then((ok) => {
+            if (ok) onBack?.();
+          });
+        }}
+      />
+
+      <Dialog
+        visible={deleteConfirmVisible}
+        destructive
+        title={t.monitoringDeleteDialogTitle}
+        body={t.monitoringDeleteDialogBody}
+        confirmLabel={t.monitoringDeleteSession}
+        cancelLabel={t.cancel}
+        onCancel={() => setDeleteConfirmVisible(false)}
+        onConfirm={() => {
+          setDeleteConfirmVisible(false);
+          onDeleteSession?.(session.id);
+        }}
+      />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#f2f6f3',
-    padding: 14,
-    gap: 12,
-  },
-  backPillButton: {
-    minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cardSpacing: {
-    padding: 14,
-    gap: 8,
-  },
-  timelineRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  timelineDayText: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#64748b',
-  },
-  timelineDayToday: {
-    color: '#c2410c',
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-  },
   progressTrack: {
-    height: 6,
-    backgroundColor: '#e2e8f0',
-    borderRadius: 3,
-    position: 'relative',
+    height: 8,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primarySurface,
     overflow: 'hidden',
   },
   progressFill: {
-    width: '100%',
     height: '100%',
-    backgroundColor: '#154d2e',
-    borderRadius: 3,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primary,
   },
-  observationDateText: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginTop: 6,
+  slotRow: {
+    padding: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
   },
-  formPromptLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#0f172a',
+  photoColumn: {
+    flex: 1,
   },
-  formPromptSublabel: {
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginBottom: 6,
-  },
-  observationGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginVertical: 8,
-  },
-  obsChoiceBtn: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+  photoFrame: {
+    minHeight: 112,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  obsChoiceBtnUnselected: {
-    borderWidth: 1.5,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+  photoImage: {
+    width: '100%',
+    height: 112,
+    resizeMode: 'cover',
   },
-  obsChoiceBtnSelected: {
-    borderWidth: 1.5,
-    borderColor: '#154d2e',
-    backgroundColor: '#ecfdf5',
-    shadowColor: 'rgba(21, 77, 46, 0.2)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.8,
-    shadowRadius: 2,
-    elevation: 2,
+  photoEmpty: {
+    padding: SPACING.sm,
   },
-  obsChoiceText: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    textAlign: 'center',
-  },
-  obsChoiceTextUnselected: {
-    color: '#0f172a',
-  },
-  obsChoiceTextSelected: {
-    color: '#154d2e',
-  },
-  formGroup: {
-    marginTop: 10,
-    gap: 4,
-  },
-  formFieldLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#0f172a',
-  },
-  notesTextarea: {
-    minHeight: 56,
+  choiceChip: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-    padding: 10,
-    color: '#0f172a',
-    backgroundColor: '#ffffff',
-    textAlignVertical: 'top',
-    fontSize: 13,
-    fontFamily: FONTS.regular,
-  },
-  discardCard: {
-    backgroundColor: '#f8fafc',
-    gap: 8,
-    padding: 12,
-  },
-  discardButtonsRow: {
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  choiceChipSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primarySurface,
+  },
+  errorCard: {
+    borderColor: COLORS.error,
+    backgroundColor: COLORS.errorSurface,
+  },
+  restartCard: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primarySurface,
+  },
+  pressed: {
+    opacity: 0.78,
   },
 });

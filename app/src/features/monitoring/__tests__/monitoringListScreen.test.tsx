@@ -1,86 +1,92 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MonitoringListScreen, type MonitoringListScreenProps } from '../MonitoringListScreen';
 import type { MonitoringListRow } from '../useMonitoringList';
 import { LanguageProvider, strings } from '../../../ui';
 
 const row: MonitoringListRow = {
-  id: 'session-a', sourceScanId: 'scan-a',
-  source: { id: 'scan-a', title: 'Mango', emoji: '🥭', status: 'undetermined', detail: '', timeLabel: '',
-    fruitNameEn: 'Mango', fruitNameFil: 'Mangga', createdAtIso: '2026-10-01T00:00:00Z' },
+  id: 'session-a',
+  sourceScanId: 'scan-a',
+  source: {
+    id: 'scan-a',
+    title: 'Plot A Mango',
+    emoji: '🥭',
+    status: 'undetermined',
+    detail: 'No disease model',
+    timeLabel: 'Oct 1, 2026',
+    fruitKey: 'mango',
+    fruitNameEn: 'Mango',
+    fruitNameFil: 'Mangga',
+    createdAtIso: '2026-10-01T00:00:00Z',
+  },
   checkpoints: [
-    { id: 'cp5', dayNumber: 5, scheduledDate: Date.UTC(2026, 9, 5), completedDate: Date.UTC(2026, 9, 7), observation: 'same', note: null, photoUri: null },
-    { id: 'cp10', dayNumber: 10, scheduledDate: Date.UTC(2026, 9, 10), completedDate: null, observation: null, note: null, photoUri: null },
+    {
+      id: 'cp5',
+      dayNumber: 5,
+      scheduledDate: Date.UTC(2026, 9, 5),
+      completedDate: Date.UTC(2026, 9, 7),
+      observation: null,
+      note: 'Checked leaves',
+      photoUri: 'file:///day5.jpg',
+    },
+    {
+      id: 'cp10',
+      dayNumber: 10,
+      scheduledDate: Date.UTC(2026, 9, 10),
+      completedDate: null,
+      observation: null,
+      note: null,
+      photoUri: null,
+    },
   ],
 };
+
+const completeRow: MonitoringListRow = {
+  ...row,
+  id: 'session-b',
+  sourceScanId: 'scan-b',
+  source: {
+    ...row.source,
+    id: 'scan-b',
+    title: 'Plot B Banana',
+    fruitKey: 'banana',
+    fruitNameEn: 'Banana',
+    fruitNameFil: 'Saging',
+  },
+  checkpoints: row.checkpoints.map((cp) => ({
+    ...cp,
+    completedDate: Date.UTC(2026, 9, 12),
+    photoUri: `file:///day${cp.dayNumber}.jpg`,
+  })),
+};
+
 const props = (overrides: Partial<MonitoringListScreenProps> = {}): MonitoringListScreenProps => ({
-  rows: [], loading: false, error: false, onRetry: jest.fn(), onOpen: jest.fn(),
-  onScan: jest.fn(), onOpenHistory: jest.fn(), ...overrides,
+  rows: [],
+  loading: false,
+  error: false,
+  onRetry: jest.fn(),
+  onOpen: jest.fn(),
+  onScan: jest.fn(),
+  onOpenHistory: jest.fn(),
+  onCreateSession: jest.fn(),
+  onDeleteSession: jest.fn(),
+  ...overrides,
 });
+
 describe('MonitoringListScreen', () => {
-  it('renders MonitoringListScreen with filter chips and session cards', async () => {
-    await render(
-      <MonitoringListScreen
-        sessions={[
-          { id: '1', title: 'Carabao Mango #042', crop: 'mango', status: 'active', issue: 'Suspected Anthracnose', startDate: 'Oct 1, 2026' }
-        ]}
-        activeFilter="all"
-        onSelectFilter={jest.fn()}
-        onSelectSession={jest.fn()}
-        onNewSession={jest.fn()}
-      />
-    );
-    expect(screen.getByText(/Crop Monitoring/i)).toBeTruthy();
-    expect(screen.getByText(/Carabao Mango #042/i)).toBeTruthy();
-    expect(screen.getByText(/Suspected Anthracnose/i)).toBeTruthy();
-  });
-
-  it('maps live SQLite rows into the prototype v2 card layout without legacy timeline chips', async () => {
-    const onOpen = jest.fn();
-    await render(
-      <LanguageProvider language="EN">
-        <MonitoringListScreen
-          rows={[
-            {
-              id: 'mon-1',
-              sourceScanId: 'scan-1',
-              source: {
-                id: 'scan-1',
-                emoji: '🥭',
-                title: 'Mangga Carabao #042',
-                status: 'moderate',
-                detail: 'Anthracnose',
-                timeLabel: 'Oct 3, 2026',
-                fruitKey: 'mango',
-              },
-              checkpoints: [
-                { id: 'cp-1', dayNumber: 1, scheduledDate: Date.UTC(2026, 9, 3), completedDate: Date.UTC(2026, 9, 3), observation: 'same', note: null, photoUri: null },
-                { id: 'cp-5', dayNumber: 5, scheduledDate: Date.UTC(2026, 9, 8), completedDate: null, observation: null, note: null, photoUri: null },
-                { id: 'cp-10', dayNumber: 10, scheduledDate: Date.UTC(2026, 9, 13), completedDate: null, observation: null, note: null, photoUri: null },
-              ],
-            },
-          ]}
-          onOpen={onOpen}
-          onScan={jest.fn()}
-        />
-      </LanguageProvider>,
-    );
-
-    expect(screen.getByText('Crop Monitoring')).toBeTruthy();
-    expect(screen.getByText('Mangga Carabao #042')).toBeTruthy();
-    expect(screen.getByText('Active Monitoring')).toBeTruthy();
-    expect(screen.getByText('Start from New Photo')).toBeTruthy();
-    expect(screen.queryByText('Open Scan History')).toBeNull();
-  });
-
-  it('falls back to prototype v2 default sessions when rows is empty and triggers capture CTA', async () => {
+  it('renders honest empty state with zero hardcoded prototype sessions when rows is empty', async () => {
     const p = props();
     await render(<MonitoringListScreen {...p} />);
-    expect(screen.getByText('Mangga Carabao #042')).toBeTruthy();
-    expect(screen.getByText('Saging Lakatan Puno #12')).toBeTruthy();
+
+    expect(screen.getByText(strings('EN').monitoringListEmpty)).toBeTruthy();
+    expect(screen.queryByText(/MON-042/i)).toBeNull();
+    expect(screen.queryByText(/Mangga Carabao #042/i)).toBeNull();
+    expect(screen.queryByText(/Saging Lakatan Puno #12/i)).toBeNull();
+    expect(screen.queryByText(/Sigatoka/i)).toBeNull();
+
     await fireEvent.press(screen.getByRole('button', { name: strings('EN').monitoringListNewPhoto }));
     expect(p.onScan).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(strings('EN').monitoringListHistory)).toBeNull();
   });
 
   it('shows loading and read failure with retry without displaying an empty claim', async () => {
@@ -88,47 +94,101 @@ describe('MonitoringListScreen', () => {
     const { rerender } = await render(<MonitoringListScreen {...p} />);
     expect(screen.getByText(strings('EN').monitoringListLoading)).toBeTruthy();
     expect(screen.queryByText(strings('EN').monitoringListEmpty)).toBeNull();
+
     await rerender(<MonitoringListScreen {...p} loading={false} error />);
-    expect(screen.getByRole('alert')).toHaveTextContent(strings('EN').monitoringListError);
+    expect(screen.getByText(strings('EN').monitoringListError)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: strings('EN').retry }));
     expect(p.onRetry).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(strings('EN').monitoringListEmpty)).toBeNull();
   });
 
-  it('opens source scan ID on card press and displays prototype v2 active status badge', async () => {
-    const p = props({ rows: [row] });
+  it('derives checkpoint count and progress percentage strictly from recorded timestamps', async () => {
+    const p = props({ rows: [row, completeRow] });
     await render(<MonitoringListScreen {...p} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Mango' }));
+
+    expect(screen.getByText('Plot A Mango')).toBeTruthy();
+    expect(screen.getByText('2 / 3 (67%)')).toBeTruthy();
+    expect(screen.getByText('Plot B Banana')).toBeTruthy();
+    expect(screen.getByText('3 / 3 (100%)')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').monitoringListOpen('Plot A Mango') }));
     expect(p.onOpen).toHaveBeenCalledWith('scan-a');
-    expect(screen.getByText('Active Monitoring')).toBeTruthy();
-    expect(screen.queryByText(strings('EN').monitoringListProgress(1, 2))).toBeNull();
-    expect(screen.queryByText(/recovery|improving|%/i)).toBeNull();
   });
 
-  it('localizes header, filter pills, status badge, and CTA in Filipino', async () => {
-    const p = props({ rows: [row] });
-    await render(<LanguageProvider language="FIL"><MonitoringListScreen {...p} /></LanguageProvider>);
-    expect(screen.getByText('Mga Pagsubaybay (Monitoring)')).toBeTruthy();
-    expect(screen.getByText('Aktibong Pagsusubaybay')).toBeTruthy();
-    expect(screen.getByText('Mag-log ng Bagong Pananim mula sa Litrato')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Mango' }));
-    expect(p.onOpen).toHaveBeenCalledWith('scan-a');
+  it('filters active vs completed sessions cleanly in EN and FIL without code-switching', async () => {
+    const p = props({ rows: [row, completeRow] });
+    const { rerender } = await render(
+      <LanguageProvider language="EN">
+        <MonitoringListScreen {...p} />
+      </LanguageProvider>,
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Completed' }));
+    expect(screen.queryByText('Plot A Mango')).toBeNull();
+    expect(screen.getByText('Plot B Banana')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Active' }));
+    expect(screen.getByText('Plot A Mango')).toBeTruthy();
+    expect(screen.queryByText('Plot B Banana')).toBeNull();
+
+    await rerender(
+      <LanguageProvider language="FIL">
+        <MonitoringListScreen {...p} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByText(strings('FIL').monitoringListTitle)).toBeTruthy();
+    expect(screen.queryByText(/Lahat \(All\)/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Lahat' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Aktibo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tapos na' })).toBeTruthy();
+  });
+
+  it('supports creating a new monitoring session with banana/mango/papaya only and required label', async () => {
+    const onCreateSession = jest.fn();
+    await render(<MonitoringListScreen {...props({ onCreateSession })} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'New monitoring session' }));
+
+    expect(screen.getByRole('button', { name: 'Banana' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mango' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Papaya' })).toBeTruthy();
+    expect(screen.queryByText(/Lakatan|Carabao|Solo/i)).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start Day 1 baseline scan' }));
+    expect(onCreateSession).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Papaya' }));
+    await fireEvent.changeText(screen.getByLabelText('Tree or plot label'), 'North Plot #4');
+    await fireEvent.press(screen.getByRole('button', { name: 'Start Day 1 baseline scan' }));
+
+    expect(onCreateSession).toHaveBeenCalledWith({
+      crop: 'papaya',
+      label: 'North Plot #4',
+    });
+  });
+
+  it('guards session deletion with an accessible in-app Dialog instead of Alert.alert', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert');
+    const onDeleteSession = jest.fn();
+    await render(<MonitoringListScreen {...props({ rows: [row], onDeleteSession })} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete session: Plot A Mango' }));
+    expect(alertSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('confirm-dialog')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: strings('EN').cancel }));
+    expect(onDeleteSession).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete session: Plot A Mango' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete session' }));
+    expect(onDeleteSession).toHaveBeenCalledWith('session-a');
+
+    alertSpy.mockRestore();
   });
 
   it('keeps existing rows usable while refreshing', async () => {
     await render(<MonitoringListScreen {...props({ rows: [row], loading: true })} />);
     expect(screen.getByText(strings('EN').monitoringListLoading)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Mango' })).toBeTruthy();
-  });
-
-  it('marks finished entries with 10-Day Complete status badge and filters by Completed', async () => {
-    const completeRow: MonitoringListRow = {
-      ...row,
-      checkpoints: row.checkpoints.map(checkpoint => ({ ...checkpoint, completedDate: Date.UTC(2026, 9, 12), observation: 'unsure' })),
-    };
-    await render(<MonitoringListScreen {...props({ rows: [completeRow] })} />);
-    expect(screen.getByText('10-Day Complete')).toBeTruthy();
-    expect(screen.queryByText(strings('EN').monitoringListPending)).toBeNull();
-    expect(screen.queryByText(strings('EN').monitoringListComplete)).toBeNull();
+    expect(screen.getByText('Plot A Mango')).toBeTruthy();
   });
 });
