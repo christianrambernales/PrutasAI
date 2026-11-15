@@ -50,6 +50,8 @@ export function FruitChip({
   const t = useT();
   const language = useLanguage();
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [changeFocused, setChangeFocused] = useState(false);
+  const [focusedOption, setFocusedOption] = useState<SupportedCrop | null>(null);
 
   const normalized = typeof crop === 'string' ? crop.trim().toLowerCase() : '';
   const validCrop = isSupportedCrop(normalized) ? normalized : null;
@@ -85,9 +87,12 @@ export function FruitChip({
               accessibilityLabel={t.cropNotRightChange}
               accessibilityState={{ expanded: switcherOpen }}
               onPress={() => setSwitcherOpen(prev => !prev)}
+              onFocus={() => setChangeFocused(true)}
+              onBlur={() => setChangeFocused(false)}
               style={({ pressed }) => [
                 styles.changeCropBtn,
                 pressed && { backgroundColor: COLORS.primarySurface },
+                changeFocused && styles.focusedControl,
               ]}
             >
               <AppText variant="secondarySemi" color={COLORS.primary}>
@@ -120,10 +125,13 @@ export function FruitChip({
                       onChangeCrop(option);
                       setSwitcherOpen(false);
                     }}
+                    onFocus={() => setFocusedOption(option)}
+                    onBlur={() => setFocusedOption(cur => (cur === option ? null : cur))}
                     style={({ pressed }) => [
                       styles.cropOption,
                       selected && styles.cropOptionSelected,
                       pressed && !selected && { backgroundColor: COLORS.primarySurface },
+                      focusedOption === option && styles.focusedControl,
                     ]}
                   >
                     <CropIllustration crop={option} size={28} />
@@ -591,6 +599,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.primary,
     backgroundColor: COLORS.surface,
+  },
+  focusedControl: {
+    borderColor: COLORS.focus,
+    borderWidth: 2,
   },
   switcherBox: {
     paddingTop: SPACING.sm,

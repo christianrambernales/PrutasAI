@@ -15,7 +15,7 @@ import {
   type SupportedCrop,
 } from '../core/config/cropMatrix';
 import { countScans } from '../core/db/repositories/scans';
-import { freshDb, seededDb } from '../core/db/testing/scanFixtures';
+import { seededDb } from '../core/db/testing/scanFixtures';
 import type { PhotoStore } from '../core/files/photoStore';
 import {
   AppViewport,
@@ -614,6 +614,15 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
             <SegmentedControl options={['One', 'Two']} value="One" onChange={noop} />
             <Toggle on={false} accessibilityLabel="Switch" onPress={noop} />
             <FormField label="Email" value="" onChangeText={noop} testID="focus-input" />
+            <FruitChip crop="mango" confidencePct={null} onChangeCrop={noop} />
+            <Tabs
+              items={[
+                { key: 'a', label: 'Tab A' },
+                { key: 'b', label: 'Tab B' },
+              ]}
+              activeKey="a"
+              onChange={noop}
+            />
           </View>
         </LanguageProvider>,
       );
@@ -641,6 +650,24 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
       expect(StyleSheet.flatten(sw.props.style).borderColor).toBe(COLORS.focus);
       await fireEvent(sw, 'blur');
       expect(StyleSheet.flatten(sw.props.style).borderColor).not.toBe(COLORS.focus);
+
+      const formInput = screen.getByTestId('focus-input');
+      await fireEvent(formInput, 'focus');
+      expect(StyleSheet.flatten(formInput.parent?.props.style).borderColor).toBe(COLORS.focus);
+      await fireEvent(formInput, 'blur');
+      expect(StyleSheet.flatten(formInput.parent?.props.style).borderColor).not.toBe(COLORS.focus);
+
+      const changeCropBtn = screen.getByRole('button', { name: 'Not right? Change' });
+      await fireEvent(changeCropBtn, 'focus');
+      expect(StyleSheet.flatten(changeCropBtn.props.style).borderColor).toBe(COLORS.focus);
+      await fireEvent(changeCropBtn, 'blur');
+      expect(StyleSheet.flatten(changeCropBtn.props.style).borderColor).not.toBe(COLORS.focus);
+
+      const tabB = screen.getByRole('tab', { name: 'Tab B' });
+      await fireEvent(tabB, 'focus');
+      expect(StyleSheet.flatten(tabB.props.style).borderColor).toBe(COLORS.focus);
+      await fireEvent(tabB, 'blur');
+      expect(StyleSheet.flatten(tabB.props.style).borderColor).not.toBe(COLORS.focus);
     });
   });
 
