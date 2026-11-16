@@ -63,25 +63,25 @@ describe('Shared accessible components (Deliverable 4)', () => {
     const onScan = jest.fn();
     const { rerender } = await render(
       <LanguageProvider language="EN">
-        <BottomNav active="records" onSelect={onSelect} onScan={onScan} />
+        <BottomNav active="monitoring" onSelect={onSelect} onScan={onScan} />
       </LanguageProvider>,
     );
     expect(screen.getByRole('tab', { name: 'Home' })).toBeTruthy();
-    const recordsTab = screen.getByRole('tab', { name: 'Records' });
-    expect(recordsTab.props.accessibilityState.selected).toBe(true);
+    const monitoringTab = screen.getByRole('tab', { name: 'Monitoring' });
+    expect(monitoringTab.props.accessibilityState.selected).toBe(true);
     expect(screen.getByRole('button', { name: 'Scan a fruit' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Assistant' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Account, Settings' })).toBeTruthy();
 
-    await fireEvent.press(recordsTab);
-    expect(onSelect).toHaveBeenCalledWith('records');
+    await fireEvent.press(monitoringTab);
+    expect(onSelect).toHaveBeenCalledWith('monitoring');
 
     await rerender(
       <LanguageProvider language="FIL">
         <BottomNav active="account" onSelect={onSelect} onScan={onScan} />
       </LanguageProvider>,
     );
-    expect(screen.getByRole('tab', { name: 'Mga Tala' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Pagsubaybay' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Akawnt, Mga Setting' }).props.accessibilityState.selected).toBe(true);
   });
 

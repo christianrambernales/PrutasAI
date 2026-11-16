@@ -1,10 +1,9 @@
 import React from 'react';
 import { TabItem } from '../../ui';
 import { deleteMonitoringSession } from '../../core/db/repositories/monitoring';
-import { restoreScan, softDeleteScan } from '../../core/db/repositories/scans';
 import { ChatScreen } from '../../features/chat/ChatScreen';
 import { HomeScreen } from '../../features/home/HomeScreen';
-import { RecordsScreen } from '../../features/records/RecordsScreen';
+import { MonitoringListScreen } from '../../features/monitoring/MonitoringListScreen';
 import type { TabKey } from '../navState';
 import type { Shell } from '../shell';
 import { RouteBody } from './routes';
@@ -15,7 +14,7 @@ type Strings = Shell['t'];
 export function tabItems(t: Strings): TabItem[] {
   return [
     { key: 'home', label: t.tabHome, icon: 'home' },
-    { key: 'records', label: t.tabRecords, icon: 'records' },
+    { key: 'monitoring', label: t.tabMonitoring, icon: 'monitoring' },
     { key: 'chat', label: t.tabAssistant, icon: 'chat' },
     { key: 'account', label: t.tabAccount, icon: 'account' },
   ];
@@ -26,7 +25,7 @@ export function TabBar(_props: { shell: Shell; tab: TabKey }) {
 }
 
 export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
-  const { t, app, dispatchApp, climate, history, chat, conversations, monitoringList, account } = shell;
+  const { t, app, dispatchApp, climate, chat, conversations, monitoringList } = shell;
   const { push, selectTab } = shell.nav;
   const { db, accountScope, bumpData, fruits, allScans, statuses, readyCount, aiAvailable } = shell.data;
 
@@ -70,54 +69,37 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
           onOpenClimate={() => push({ name: 'climate' })}
           onViewAllScans={() => push({ name: 'history' })}
           onOpenChat={() => selectTab('chat')}
-          onOpenMonitoring={() => selectTab('records')}
+          onOpenMonitoring={() => selectTab('monitoring')}
         />
       );
     }
-    case 'records':
+    case 'monitoring': {
+      const handleDeleteSession = (sessionId: string) => {
+        void deleteMonitoringSession(db, sessionId, accountScope).then(ok => {
+          if (ok) {
+            bumpData();
+            void monitoringList.reload();
+          }
+        });
+      };
       return (
-        <RecordsScreen
-          historyProps={{
-            groups: history.visibleGroups,
-            allCount: allScans.length,
-            filters: history.filters,
-            activeFilterKey: app.historyFilter,
-            query: app.historyQuery,
-            totalLabel: t.scansShown(history.visibleCount, allScans.length),
-            onChangeQuery: query => dispatchApp({ type: 'setHistoryQuery', query }),
-            onFilter: key => dispatchApp({ type: 'setHistoryFilter', filter: key }),
-            onOpenScan: scanId => push({ name: 'result', scanId }),
-            onDeleteScan: scanId => {
-              softDeleteScan(db, scanId, new Date().toISOString(), accountScope);
-              bumpData();
-            },
-            onUndoDeleteScan: scanId => {
-              restoreScan(db, scanId, new Date().toISOString(), accountScope);
-              bumpData();
-            },
-            onScan: () => push({ name: 'capture' }),
-            offline: account.account.syncMode === 'offline',
-          }}
-          monitoringProps={{
-            rows: monitoringList.rows,
-            loading: monitoringList.loading,
-            error: monitoringList.error,
-            onRetry: () => void monitoringList.reload(),
-            onOpen: sourceScanId => push({ name: 'monitoring', sessionId: sourceScanId }),
-            onScan: () => push({ name: 'capture' }),
-            onCreateSession: ({ crop, label }) =>
-              push({ name: 'capture', target: { type: 'baseline', crop, label } }),
-            onDeleteSession: sessionId => {
-              void deleteMonitoringSession(db, sessionId, accountScope).then(ok => {
-                if (ok) {
-                  bumpData();
-                  void monitoringList.reload();
-                }
-              });
-            },
-          }}
+        <MonitoringListScreen
+          rows={monitoringList.rows}
+          loading={monitoringList.loading}
+          error={monitoringList.error}
+          onRetry={() => void monitoringList.reload()}
+          onOpen={sourceScanId => push({ name: 'monitoring', sessionId: sourceScanId })}
+          onScan={() => push({ name: 'capture' })}
+          onNewSession={() => push({ name: 'capture' })}
+          onCreateSession={({ crop, label }) =>
+            push({ name: 'capture', target: { type: 'baseline', crop, label } })
+          }
+          onDelete={handleDeleteSession}
+          onDeleteSession={handleDeleteSession}
+          onOpenHistory={() => push({ name: 'history' })}
         />
       );
+    }
     case 'chat': {
       const activeConv = conversations.list.find(c => c.uuid === chat.conversationId);
       return (

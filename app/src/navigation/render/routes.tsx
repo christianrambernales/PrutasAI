@@ -111,7 +111,7 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       if (r.scanId === 'demo-sample' || !record) {
         return (
           <ResultScreen
-            onStartMonitoring={() => selectTab('records')}
+            onStartMonitoring={() => selectTab('monitoring')}
             onAskAssistant={() => selectTab('chat')}
           />
         );

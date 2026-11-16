@@ -45,8 +45,11 @@ export interface MonitoringListScreenProps {
   onRetry?: () => void;
   onOpen?: (sourceScanId: string) => void;
   onScan?: () => void;
+  onNewSession?: () => void;
   onCreateSession?: (input: CreateMonitoringSessionInput) => void;
+  onDelete?: (sessionId: string) => void;
   onDeleteSession?: (sessionId: string) => void;
+  onOpenHistory?: () => void;
   activeFilter?: MonitoringFilter;
   onSelectFilter?: (filter: MonitoringFilter) => void;
   embedded?: boolean;
@@ -88,8 +91,11 @@ export function MonitoringListScreen({
   onRetry,
   onOpen,
   onScan,
+  onNewSession: _onNewSession,
   onCreateSession,
+  onDelete,
   onDeleteSession,
+  onOpenHistory: _onOpenHistory,
   activeFilter: controlledFilter,
   onSelectFilter,
   embedded = false,
@@ -359,7 +365,7 @@ export function MonitoringListScreen({
                           </Row>
                         </Pressable>
 
-                        {onDeleteSession ? (
+                        {onDeleteSession || onDelete ? (
                           <IconButton
                             icon="trash"
                             size={20}
@@ -414,6 +420,9 @@ export function MonitoringListScreen({
         onConfirm={() => {
           if (pendingDeleteRow) {
             onDeleteSession?.(pendingDeleteRow.id);
+            if (onDelete && onDelete !== onDeleteSession) {
+              onDelete(pendingDeleteRow.id);
+            }
           }
           setPendingDeleteRow(null);
         }}

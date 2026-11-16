@@ -12,8 +12,7 @@ import { MonitoringScreen } from '../../features/monitoring/MonitoringScreen';
 
 async function openMonitoring(tree: ReactTestRenderer, db: ReturnType<typeof seedStoredScans>) {
   const source = db.get<{ uuid: string }>('SELECT uuid FROM scan LIMIT 1')!;
-  await act(async () => { tree.root.findAll(node => node.type === BottomNav)[0].props.onSelect('records'); });
-  await act(async () => { findPressable(tree, 'Monitoring').props.onPress(); });
+  await act(async () => { tree.root.findAll(node => node.type === BottomNav)[0].props.onSelect('monitoring'); });
   const list = tree.root.findAll(node => node.type === MonitoringListScreen)[0];
   await act(async () => { list.props.onOpen(source.uuid); });
 }
@@ -87,7 +86,6 @@ test('app-bar and hardware Back keep a dirty checkpoint draft until discard is c
   await act(async () => { await findPressable(tree, 'Discard draft').props.onPress(); });
   expect(textOf(tree.root)).not.toContain('Discard this observation?');
   expect(tree.root.findAll(node => node.type === MonitoringScreen)).toHaveLength(0);
-  await act(async () => { findPressable(tree, 'Monitoring').props.onPress(); });
   expect(tree.root.findAll(node => node.type === MonitoringListScreen)).toHaveLength(1);
   listener.mockRestore();
 });
@@ -126,7 +124,6 @@ test('Back from a new observation session refreshes the persisted monitoring lis
   await act(async () => { tree = renderer.create(<AppNavigator db={db} />); });
   await openMonitoring(tree, db);
   await act(async () => { findPressable(tree, 'Go back').props.onPress(); });
-  await act(async () => { findPressable(tree, 'Monitoring').props.onPress(); });
   expect(tree.root.findAll(node => node.type === MonitoringListScreen)[0].props.rows).toHaveLength(1);
   act(() => tree.unmount());
 });

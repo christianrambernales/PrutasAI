@@ -9,7 +9,7 @@ import { textOf, findPressable } from '../../testing/interaction';
 type ExhaustiveTabKey = Record<TabKey, true>;
 const LIVE_TABS: ExhaustiveTabKey = {
   home: true,
-  records: true,
+  monitoring: true,
   chat: true,
   account: true,
 };

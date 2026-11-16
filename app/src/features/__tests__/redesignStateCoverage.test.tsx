@@ -142,27 +142,17 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
     expect(text).not.toContain('Heatmap');
   });
 
-  test('Screen 5 (Records & Monitoring List): renders Records tab with segmented switch and monitoring list view', () => {
+  test('Screen 5 (Monitoring List): renders Monitoring tab with monitoring list view', () => {
     const shell = makeShell();
     let tree!: ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<TabBody shell={shell} tab="records" />);
-    });
-    const recordsText = textOf(tree.root);
-    expect(recordsText).toContain('Records');
-    expect(recordsText).toContain('Scan History');
-    expect(recordsText).toContain('Monitoring');
-
-    const monTab = tree.root.findAll(
-      node => typeof node.props.onPress === 'function' && (node.props.accessibilityLabel === 'Monitoring' || textOf(node) === 'Monitoring'),
-    )[0];
-    act(() => {
-      monTab.props.onPress();
+      tree = renderer.create(<TabBody shell={shell} tab="monitoring" />);
     });
     const monText = textOf(tree.root);
     act(() => {
       tree.unmount();
     });
+    expect(monText).toContain('Crop monitoring');
     expect(monText).toContain('New monitoring session');
     expect(monText).toContain('No monitoring sessions yet');
   });

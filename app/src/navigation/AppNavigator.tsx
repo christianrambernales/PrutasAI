@@ -48,8 +48,7 @@ export function activeNavKey(tab: TabKey, route: Route | null): TabKey | 'scan' 
     case 'result':
       return 'scan';
     case 'monitoring':
-    case 'history':
-      return 'records';
+      return 'monitoring';
     case 'account':
     case 'login':
     case 'signup':
@@ -60,6 +59,7 @@ export function activeNavKey(tab: TabKey, route: Route | null): TabKey | 'scan' 
     case 'settings':
     case 'privacy':
       return 'account';
+    case 'history':
     case 'climate':
     case 'locationPicker':
     case 'varietyInfo':
@@ -272,7 +272,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   useEffect(() => {
     // A detail visit may create a new persisted session without saving a
     // checkpoint. Refresh the root list when it becomes visible again.
-    if (nav.tab === 'records' && !route) void monitoringList.reload();
+    if (nav.tab === 'monitoring' && !route) void monitoringList.reload();
   }, [nav.tab, route?.name, monitoringList.reload]);
 
   // Using ExpoPhotoStore for handling scan images

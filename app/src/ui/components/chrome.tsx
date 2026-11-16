@@ -216,7 +216,7 @@ export function BottomNav({
   const [focused, setFocused] = useState<string | null>(null);
   const resolvedTabs: TabItem[] = tabs ?? [
     { key: 'home', label: t.tabHome, icon: 'home' },
-    { key: 'records', label: t.tabRecords, icon: 'records' },
+    { key: 'monitoring', label: t.tabMonitoring, icon: 'monitoring' },
     { key: 'chat', label: t.tabAssistant, icon: 'chat' },
     { key: 'account', label: t.tabAccount, icon: 'account' },
   ];

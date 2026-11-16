@@ -4,7 +4,7 @@
  * and so no navigation dependency is needed for an offline-first app.
  */
 
-export type TabKey = 'home' | 'records' | 'chat' | 'account';
+export type TabKey = 'home' | 'monitoring' | 'chat' | 'account';
 
 export type CaptureTarget = 
   | { type: 'baseline'; crop?: 'banana' | 'mango' | 'papaya'; label?: string } 
