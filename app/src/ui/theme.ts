@@ -1,59 +1,59 @@
 // PrutasAI Mobile App Theme & Design System
 export const COLORS = {
-  // Primary - deep forest green (WCAG AA/AAA verified on white)
-  primary: '#123D24',
+  // Primary - deep forest green
+  primary: '#154d2e',
   primaryLight: '#226b42',
   primaryDark: '#0b2b19',
   primarySurface: '#eaf4ed',
 
-  // Accent - high-contrast warm harvest amber/terracotta
-  accent: '#9A3412',
+  // Accent - vibrant tropical hue
+  accent: '#c2410c',
   accentLight: '#fef3c7',
-  accentDark: '#7C2D12',
+  accentDark: '#9a3412',
 
-  // Semantic palette aliases
-  canopyDeep: '#123D24',
-  fieldParchment: '#F4F6F3',
-  cardSurface: '#FFFFFF',
-  leafBorder: 'rgba(18, 61, 36, 0.14)',
-  soilInk: '#0F1D14',
-  barkMuted: '#3B4F41',
-  harvestAmber: '#9A3412',
+  // Semantic palette aliases (preserved for screen/component compatibility)
+  canopyDeep: '#154d2e',
+  fieldParchment: '#f2f6f3',
+  cardSurface: '#ffffff',
+  leafBorder: 'rgba(21, 77, 46, 0.14)',
+  soilInk: '#0f1d14',
+  barkMuted: '#3f5246',
+  harvestAmber: '#c2410c',
 
-  // Severity colors (WCAG 2.2 AA paired with respective surfaces)
-  severityMild: '#854D0E',
-  severityEarly: '#854D0E',
-  severityModerate: '#9A3412',
-  severitySevere: '#991B1B',
-  healthy: '#14532D',
-  awareness: '#1E3A8A',
-  healthySurface: '#DCFCE7',
-  mildSurface: '#FEF9C3',
-  moderateSurface: '#FFEDD5',
-  severeSurface: '#FEE2E2',
-  awarenessSurface: '#DBEAFE',
-  warningSurface: '#FEF9C3',
-  warningText: '#854D0E',
-  errorSurface: '#FEE2E2',
-  infoSurface: '#DBEAFE',
+  // Severity colors
+  severityMild: '#b45309',
+  severityEarly: '#b45309',
+  severityModerate: '#c2410c',
+  severitySevere: '#b91c1c',
+  healthy: '#166534',
+  awareness: '#1e3a8a',
+  healthySurface: '#dcfce7',
+  mildSurface: '#fef9c3',
+  moderateSurface: '#ffedd5',
+  severeSurface: '#fee2e2',
+  awarenessSurface: '#dbeafe',
+  warningSurface: '#fef3c7',
+  warningText: '#92400e',
+  errorSurface: '#fee2e2',
+  infoSurface: '#e0f2fe',
   focus: '#0284c7',
 
   // Progress status
-  improving: '#14532D',
-  worsening: '#991B1B',
+  improving: '#166534',
+  worsening: '#b91c1c',
   stable: '#0369a1',
-  newDisease: '#991B1B',
+  newDisease: '#9b2226',
   resolved: '#226b42',
 
   // Neutrals
-  background: '#F4F6F3',
-  surface: '#FFFFFF',
+  background: '#f2f6f3',
+  surface: '#ffffff',
   surfaceAlt: '#eaf4ed',
-  text: '#0F1D14',
-  textSecondary: '#3B4F41',
+  text: '#0f1d14',
+  textSecondary: '#3f5246',
   textLight: '#4f6356',
-  border: 'rgba(18, 61, 36, 0.14)',
-  borderStrong: '#4A5D50',
+  border: 'rgba(21, 77, 46, 0.14)',
+  borderStrong: '#4a5d50',
 
   // Dark mode
   darkBg: '#0d1117',
@@ -62,26 +62,20 @@ export const COLORS = {
   darkBorder: '#30363d',
 
   // Alerts
-  error: '#991B1B',
-  warning: '#854D0E',
-  success: '#14532D',
-  info: '#1E3A8A',
+  error: '#b91c1c',
+  warning: '#b45309',
+  success: '#166534',
+  info: '#0369a1',
 } as const;
 
 export const FONTS = {
   regular: 'PlusJakartaSans-Regular',
-  medium: 'PlusJakartaSans-SemiBold',
+  medium: 'PlusJakartaSans-Medium',
   semiBold: 'PlusJakartaSans-SemiBold',
   bold: 'PlusJakartaSans-Bold',
-  extraBold: 'PlusJakartaSans-Bold',
+  extraBold: 'PlusJakartaSans-ExtraBold',
   sizes: {
-    // Redesign 16/14/12 dp type scale
-    badge: 12,
-    secondary: 14,
-    body: 16,
-    heading: 18,
-    display: 24,
-    // Legacy scale preserved for screen-by-screen migration
+    // Original f29cb2a 5-weight scale
     xs: 11,
     sm: 13,
     md: 15,
@@ -90,6 +84,12 @@ export const FONTS = {
     xxl: 24,
     title: 28,
     hero: 34,
+    // Semantic aliases preserved for screen-by-screen migration
+    badge: 12,
+    secondary: 14,
+    body: 16,
+    heading: 18,
+    display: 24,
   },
 } as const;
 

@@ -173,6 +173,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.medium,
     marginTop: 4,
     maxWidth: '100%',
+    textAlign: 'justify',
   },
   centeredText: {
     textAlign: 'center',

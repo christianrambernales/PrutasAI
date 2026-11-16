@@ -231,7 +231,7 @@ export function Dialog({
                 {title}
               </AppText>
             </Row>
-            <AppText variant="body" color={COLORS.textSecondary}>
+            <AppText variant="body" color={COLORS.textSecondary} style={{ textAlign: 'justify' }}>
               {body}
             </AppText>
             <Row gap={SPACING.sm} justify="flex-end" wrap>

@@ -3,6 +3,25 @@ import { COLORS, FONTS, SEVERITY_TOKENS, SPACING, TEXT } from '../tokens';
 import { contrastRatio } from '../contrast';
 
 describe('Design tokens and WCAG 2.2 AA contrast (Deliverable 2)', () => {
+  it('restores f29cb2a 5-weight font scale and xs..hero typography ramp', () => {
+    expect(FONTS.medium).toBe('PlusJakartaSans-Medium');
+    expect(FONTS.extraBold).toBe('PlusJakartaSans-ExtraBold');
+    expect(FONTS.sizes).toMatchObject({
+      xs: 11,
+      sm: 13,
+      md: 15,
+      lg: 17,
+      xl: 20,
+      xxl: 24,
+      title: 28,
+      hero: 34,
+    });
+    expect(TEXT.xs.fontSize).toBe(11);
+    expect(TEXT.sm.fontSize).toBe(13);
+    expect(TEXT.md.fontSize).toBe(15);
+    expect(TEXT.hero.fontSize).toBe(34);
+  });
+
   it('enforces 16dp body, 14dp secondary, and 12dp badge floor', () => {
     expect(FONTS.sizes.body).toBe(16);
     expect(FONTS.sizes.secondary).toBe(14);

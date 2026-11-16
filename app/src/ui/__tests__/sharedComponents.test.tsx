@@ -261,6 +261,7 @@ describe('Shared accessible components (Deliverable 4)', () => {
 
     const dialog = screen.getByTestId('confirm-dialog');
     expect(dialog.props.accessibilityViewIsModal).toBe(true);
+    expect(StyleSheet.flatten(screen.getByText('This cannot be undone.').props.style).textAlign).toBe('justify');
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));

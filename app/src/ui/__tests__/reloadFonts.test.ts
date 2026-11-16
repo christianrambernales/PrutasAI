@@ -7,6 +7,16 @@ jest.mock('expo-font', () => ({ loadAsync: jest.fn(), unloadAsync: jest.fn() }))
 
 afterEach(() => jest.restoreAllMocks());
 
+test('bundles all 5 PlusJakartaSans static weights', () => {
+  expect(Object.keys(fontAssets)).toEqual([
+    'PlusJakartaSans-Regular',
+    'PlusJakartaSans-Medium',
+    'PlusJakartaSans-SemiBold',
+    'PlusJakartaSans-Bold',
+    'PlusJakartaSans-ExtraBold',
+  ]);
+});
+
 test('native retry loads local fonts without unloading faces or accessing document', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');
   jest.clearAllMocks();
@@ -99,7 +109,7 @@ test('web recovery removes quoted owned rules in descending order and preserves 
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { fonts: browserFonts, getElementById: () => ({ sheet }) } });
   try {
     await expect(reloadLocalFonts()).resolves.toBeUndefined();
-    expect(deletions).toEqual([3, 2, 1]);
+    expect(deletions).toEqual([5, 4, 3, 2, 1]);
     expect(rules[0].style.fontFamily).toBe('UnrelatedFont');
     expect(rules[1].type).toBe(1);
     expect(faces.get('UnrelatedFont')).toEqual({ family: 'UnrelatedFont', status: 'loaded' });

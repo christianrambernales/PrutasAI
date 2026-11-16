@@ -15,7 +15,7 @@ export type IconName =
   | 'refresh' | 'trash' | 'download' | 'pin' | 'droplet' | 'mountain' | 'sun'
   | 'leaf' | 'thermometer' | 'trendingDown' | 'wifi' | 'wifiOff' | 'globe'
   | 'shield' | 'package' | 'file' | 'calendar' | 'image' | 'menu' | 'moreHorizontal'
-  | 'monitoring' | 'account' | 'user' | 'logout' | 'mail' | 'lock' | 'flip' | 'flash'
+  | 'monitoring' | 'account' | 'user' | 'logout' | 'mail' | 'lock' | 'flip' | 'flash' | 'flashOff'
   | 'eye' | 'eyeOff' | 'records' | 'table' | 'chart' | 'layers';
 
 interface IconProps {
@@ -114,10 +114,14 @@ function draw(name: IconName, s: number, c: string): React.ReactElement[] {
         chevron('bTip', c, s * 0.23, t, 135, { left: s * 0.17, top: s * 0.61 }),
       ];
     case 'flash':
+    case 'flashOff':
       return [
         bar('a', c, s * 0.55, t * 1.3, { left: s * 0.2, top: s * 0.28, transform: [{ rotate: '-55deg' }] }),
         bar('b', c, s * 0.45, t * 1.3, { left: s * 0.27, top: mid }),
         bar('c', c, s * 0.55, t * 1.3, { left: s * 0.25, top: s * 0.72, transform: [{ rotate: '-55deg' }] }),
+        ...(name === 'flashOff'
+          ? [bar('slash', c, s * 0.92, t, { left: s * 0.04, top: mid - t / 2, transform: [{ rotate: '45deg' }] })]
+          : []),
       ];
     case 'home':
       return [

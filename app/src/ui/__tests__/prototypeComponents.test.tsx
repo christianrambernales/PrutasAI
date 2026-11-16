@@ -30,7 +30,9 @@ describe('Prototype Primitives', () => {
       const titleEl = screen.getByText('Good day!');
       expect(titleEl).toBeTruthy();
       expect(titleEl.props.accessibilityRole).toBe('header');
-      expect(screen.getByText('Decision-support for your fruit crops')).toBeTruthy();
+      const subtitleEl = screen.getByText('Decision-support for your fruit crops');
+      expect(subtitleEl).toBeTruthy();
+      expect(StyleSheet.flatten(subtitleEl.props.style).textAlign).toBe('justify');
       expect(screen.getByText('Local Offline Mode')).toBeTruthy();
     });
 
@@ -40,14 +42,16 @@ describe('Prototype Primitives', () => {
           title="Centered Title"
           subtitle="Centered Subtitle"
           badge={{ label: 'Centered Badge', variant: 'offline' }}
-          headerIcon={<Text testID="header-icon">🌾</Text>}
-          leftAction={<Text testID="left-action">←</Text>}
+          headerIcon={<Text testID="header-icon">Icon</Text>}
+          leftAction={<Text testID="left-action">Back</Text>}
           rightAction={<Text testID="right-action">Settings</Text>}
           centered
         />
       );
       expect(screen.getByText('Centered Title')).toBeTruthy();
-      expect(screen.getByText('Centered Subtitle')).toBeTruthy();
+      const centeredSubtitle = screen.getByText('Centered Subtitle');
+      expect(centeredSubtitle).toBeTruthy();
+      expect(StyleSheet.flatten(centeredSubtitle.props.style).textAlign).toBe('center');
       expect(screen.getByTestId('header-icon')).toBeTruthy();
       expect(screen.getByTestId('left-action')).toBeTruthy();
       expect(screen.getByTestId('right-action')).toBeTruthy();
@@ -166,7 +170,7 @@ describe('Prototype Primitives', () => {
         <BtnSubtle
           label="Custom Color"
           textColor="#c2410c"
-          icon={<Text testID="subtle-icon">🔍</Text>}
+          icon={<Text testID="subtle-icon">Search</Text>}
         />
       );
       expect(screen.getByText('Custom Color')).toBeTruthy();
@@ -196,23 +200,31 @@ describe('Prototype Primitives', () => {
   });
 
   describe('CropCircleAvatar', () => {
-    it('renders correct emoji for known crops and custom emoji', async () => {
+    const emojiPattern = /[\u{1F300}-\u{1FAFF}]/u;
+
+    it('renders monochrome line-art crop vectors with zero emojis', async () => {
       const { rerender } = await render(<CropCircleAvatar crop="mango" size={48} testID="crop-avatar" />);
-      expect(screen.getByText('🥭')).toBeTruthy();
+      expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
+      expect(screen.queryByText(emojiPattern)).toBeNull();
       const avatar = screen.getByTestId('crop-avatar');
       expect(avatar.props.accessible).toBe(false);
+      expect(StyleSheet.flatten(avatar.props.style).backgroundColor).toBe('#eaf4ed');
 
       await rerender(<CropCircleAvatar crop="banana" />);
-      expect(screen.getByText('🍌')).toBeTruthy();
+      expect(screen.getByTestId('crop-vector-banana')).toBeTruthy();
+      expect(screen.queryByText(emojiPattern)).toBeNull();
 
       await rerender(<CropCircleAvatar crop="papaya" />);
-      expect(screen.getByText('🍈')).toBeTruthy();
+      expect(screen.getByTestId('crop-vector-papaya')).toBeTruthy();
+      expect(screen.queryByText(emojiPattern)).toBeNull();
 
       await rerender(<CropCircleAvatar crop="unknown" />);
-      expect(screen.getByText('🌱')).toBeTruthy();
+      expect(screen.getByTestId('crop-vector-unknown')).toBeTruthy();
+      expect(screen.queryByText(emojiPattern)).toBeNull();
 
-      await rerender(<CropCircleAvatar emoji="🍎" accessibilityLabel="Apple fruit" testID="crop-avatar-labeled" />);
-      expect(screen.getByText('🍎')).toBeTruthy();
+      await rerender(<CropCircleAvatar emoji={'\u{1F34E}'} accessibilityLabel="Apple fruit" testID="crop-avatar-labeled" />);
+      expect(screen.getByTestId('crop-vector-unknown')).toBeTruthy();
+      expect(screen.queryByText('\u{1F34E}')).toBeNull();
       const labeledAvatar = screen.getByTestId('crop-avatar-labeled');
       expect(labeledAvatar.props.accessibilityLabel).toBe('Apple fruit');
       expect(labeledAvatar.props.accessibilityRole).toBe('image');

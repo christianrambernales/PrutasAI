@@ -94,7 +94,7 @@ export function SectionHeader({ title, meta, metaColor }: { title: string; meta?
     <Row justify="space-between" align="baseline" gap={SPACING.sm} wrap>
       <AppText variant="lg" accessibilityRole="header" style={{ flexShrink: 1 }}>{title}</AppText>
       {meta ? (
-        <AppText variant={metaColor ? 'secondarySemi' : 'secondary'} color={metaColor ?? COLORS.textSecondary}>
+        <AppText variant={metaColor ? 'smSemi' : 'xs'} color={metaColor ?? COLORS.textSecondary}>
           {meta}
         </AppText>
       ) : null}
@@ -104,9 +104,9 @@ export function SectionHeader({ title, meta, metaColor }: { title: string; meta?
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.cardSurface,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.leafBorder,
+    borderColor: COLORS.border,
     borderRadius: RADIUS.card,
     padding: SPACING.md,
     shadowColor: '#0f2316',

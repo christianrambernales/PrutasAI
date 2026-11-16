@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleProp, StyleSheet, View, ViewProps, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLORS, FONTS, RADIUS, SPACING } from '../tokens';
+import { COLORS, RADIUS, SPACING } from '../tokens';
 import { Icon, IconName } from './Icon';
 import { AppText, Col, Row } from './primitives';
 import { useT } from '../i18n/LanguageContext';
@@ -151,7 +151,7 @@ export function AppBar({
       <Col gap={4} style={{ flex: 1, minWidth: 0 }}>
         <AppText variant="xl" color={COLORS.surface} accessibilityRole="header">{title}</AppText>
         {subtitle ? (
-          <AppText variant="secondary" color={COLORS.primarySurface}>
+          <AppText variant="sm" color={COLORS.primarySurface}>
             {subtitle}
           </AppText>
         ) : null}
@@ -184,7 +184,7 @@ export function NoticeBar({ message, onDismiss }: { message: string; onDismiss: 
   return (
     <Row gap={SPACING.sm} style={styles.notice}>
       <Icon name="info" size={16} color={COLORS.surface} />
-      <AppText variant="secondary" color={COLORS.surface} style={{ flex: 1 }}>
+      <AppText variant="xs" color={COLORS.surface} style={{ flex: 1 }}>
         {message}
       </AppText>
       <Pressable accessibilityRole="button" accessibilityLabel={t.dismiss} onPress={onDismiss} hitSlop={12} style={styles.chromeAction}>
@@ -238,11 +238,11 @@ export function BottomNav({
         style={[styles.navItem, focused === tab.key && styles.navFocus]}
       >
         <View style={[styles.navPill, on && styles.navPillOn]}>
-          <Icon name={tab.icon} size={22} color={on ? COLORS.primary : COLORS.textSecondary} />
+          <Icon name={tab.icon} size={22} color={on ? COLORS.primary : '#64748b'} />
         </View>
         <AppText
-          variant="badge"
-          color={on ? COLORS.primary : COLORS.textSecondary}
+          variant={on ? 'xsSemi' : 'xs'}
+          color={on ? COLORS.primary : '#64748b'}
           center
           style={[styles.navLabel, on && styles.navLabelActive]}
         >
@@ -276,8 +276,8 @@ export function BottomNav({
             <Icon name="camera" size={25} color="#ffffff" />
           </LinearGradient>
           <AppText
-            variant="badge"
-            color={active === 'scan' ? '#c2410c' : COLORS.textSecondary}
+            variant="xsSemi"
+            color={active === 'scan' ? '#c2410c' : '#64748b'}
             center
             style={[
               styles.navLabel,
@@ -349,10 +349,10 @@ const styles = StyleSheet.create({
   navLabel: {
     alignSelf: 'stretch',
     flexShrink: 1,
-    fontSize: FONTS.sizes.badge,
-    lineHeight: 15,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: '#64748b',
   },
   navLabelActive: {
     fontWeight: '800',
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   centerScanContainer: { minHeight: 48 },
   centerScanLabel: {
     fontWeight: '700',
-    color: COLORS.textSecondary,
+    color: '#64748b',
     marginTop: 3,
   },
   centerScanLabelActive: {

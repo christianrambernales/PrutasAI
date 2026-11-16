@@ -60,12 +60,12 @@ function ErrorFallback({ detail }: { detail: string }) {
         <AppText variant="lg" color={COLORS.error} center accessibilityRole="header">
           {t.unexpectedErrorTitle}
         </AppText>
-        <AppText variant="secondary" color={COLORS.textSecondary} center style={{ marginTop: SPACING.sm }}>
+        <AppText variant="sm" color={COLORS.textSecondary} style={{ marginTop: SPACING.sm, textAlign: 'justify' }}>
           {t.startupFailedBody}
         </AppText>
         {/* The raw message. Unreadable to a grower, but it is the difference
             between a bug report that can be acted on and "it went white". */}
-        <AppText variant="secondary" color={COLORS.textLight} center style={{ marginTop: SPACING.lg }}>
+        <AppText variant="xs" color={COLORS.textLight} center style={{ marginTop: SPACING.lg }}>
           {detail}
         </AppText>
       </Card>
