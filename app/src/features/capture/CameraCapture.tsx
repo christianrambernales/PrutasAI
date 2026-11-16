@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CameraType, CameraView, FlashMode, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,18 +9,20 @@ import {
 } from '../../core/config/cropMatrix';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
+  BtnForestFull,
+  BtnOrangeFull,
+  BtnOutline,
+  BtnSubtle,
   Col,
   COLORS,
-  CropIllustration,
-  ErrorState,
-  Header,
-  Icon,
+  CropCircleAvatar,
+  FONTS,
+  FrostedCard,
+  GreenTopCell,
   RADIUS,
   Row,
   SPACING,
+  StatusBadge,
   useT,
 } from '../../ui';
 import { CaptureScreen } from './CaptureScreen';
@@ -229,20 +231,61 @@ export function CameraCapture({
 
   if (scanState?.phase === 'error') {
     return (
-      <View testID="scan-error-screen" style={[styles.reviewRoot, { paddingTop: insets.top }]}>
-        <Header
-          title={t.titleCapture}
-          onBack={handleRetake}
-          backLabel={t.a11yBack}
-        />
-        <ErrorState
-          title={t.localErrorGeneric}
-          description={scanState.errorMessage ?? undefined}
-          retryLabel={t.retakePhoto}
-          onRetry={handleRetake}
-          secondaryActionLabel={onDiscardScan ? t.discardScan : undefined}
-          onSecondaryAction={onDiscardScan ? () => void handleDiscard() : undefined}
-        />
+      <View
+        testID="scan-error-screen"
+        style={[styles.reviewRoot, { paddingTop: insets.top + SPACING.sm }]}
+      >
+        <ScrollView
+          contentContainerStyle={[
+            styles.reviewContent,
+            { paddingBottom: insets.bottom + SPACING.lg },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <GreenTopCell
+            title={t.titleCapture}
+            badge={{ label: t.resultAnalysisUnavailable, variant: 'severe' }}
+            leftAction={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.a11yBack}
+                onPress={handleRetake}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
+              >
+                <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
+              </Pressable>
+            }
+          />
+          <FrostedCard accentBorder="severe" surfaceColor="#fef2f2">
+            <Col gap={SPACING.sm}>
+              <AppText variant="heading" accessibilityRole="header" color={COLORS.error} allowFontScaling>
+                {t.localErrorGeneric}
+              </AppText>
+              {scanState.errorMessage ? (
+                <AppText
+                  variant="body"
+                  color={COLORS.textSecondary}
+                  style={styles.justifiedText}
+                  allowFontScaling
+                >
+                  {scanState.errorMessage}
+                </AppText>
+              ) : null}
+            </Col>
+          </FrostedCard>
+          <Col gap={SPACING.sm}>
+            <BtnOrangeFull label={t.retakePhoto} onPress={handleRetake} />
+            {onDiscardScan ? (
+              <BtnOutline
+                label={t.discardScan}
+                onPress={() => void handleDiscard()}
+                style={styles.discardBtn}
+                textStyle={styles.discardBtnText}
+              />
+            ) : null}
+          </Col>
+        </ScrollView>
       </View>
     );
   }
@@ -253,17 +296,35 @@ export function CameraCapture({
     scanState.stagedUri
   ) {
     return (
-      <View testID="staged-review-screen" style={[styles.reviewRoot, { paddingTop: insets.top }]}>
-        <Header
-          title={t.titleCapture}
-          onBack={handleRetake}
-          backLabel={t.a11yBack}
-        />
+      <View
+        testID="staged-review-screen"
+        style={[styles.reviewRoot, { paddingTop: insets.top + SPACING.sm }]}
+      >
         <ScrollView
-          contentContainerStyle={[styles.reviewContent, { paddingBottom: insets.bottom + SPACING.lg }]}
+          contentContainerStyle={[
+            styles.reviewContent,
+            { paddingBottom: insets.bottom + SPACING.lg },
+          ]}
           showsVerticalScrollIndicator={false}
         >
-          <Card>
+          <GreenTopCell
+            title={t.titleCapture}
+            subtitle={t.photoStaysHere}
+            badge={{ label: t.captureOnDeviceBadge, variant: 'offline' }}
+            leftAction={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.a11yBack}
+                onPress={handleRetake}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
+              >
+                <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
+              </Pressable>
+            }
+          />
+
+          <FrostedCard accentBorder="forest">
             <Col gap={SPACING.md}>
               <Image
                 source={{ uri: scanState.stagedUri }}
@@ -278,21 +339,31 @@ export function CameraCapture({
                     {scanState.savedScanId ? t.resultNoModelHeadline : t.reviewBeforeSaveHeadline}
                   </AppText>
                   {scanState.selectedFruit ? (
-                    <Badge label={cropLabel(scanState.selectedFruit)} variant="primary" />
+                    <StatusBadge variant="info" label={cropLabel(scanState.selectedFruit)} />
                   ) : null}
                 </Row>
-                <AppText variant="body" color={COLORS.textSecondary} allowFontScaling>
+                <AppText
+                  variant="body"
+                  color={COLORS.textSecondary}
+                  style={styles.justifiedText}
+                  allowFontScaling
+                >
                   {scanState.savedScanId ? t.resultNoModelBody : t.reviewNoModelBody}
                 </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary} allowFontScaling>
+                <AppText
+                  variant="secondary"
+                  color={COLORS.textSecondary}
+                  style={styles.justifiedText}
+                  allowFontScaling
+                >
                   {t.photoStaysHere}
                 </AppText>
               </Col>
             </Col>
-          </Card>
+          </FrostedCard>
 
           {onSelectManualFruit ? (
-            <Card>
+            <FrostedCard accentBorder="forest">
               <Col gap={SPACING.sm}>
                 <AppText variant="bodySemi" accessibilityRole="header" allowFontScaling>
                   {t.selectFruitLabel}
@@ -314,7 +385,11 @@ export function CameraCapture({
                           selected && styles.cropPillSelected,
                         ]}
                       >
-                        <CropIllustration crop={crop} size={24} decorative />
+                        <CropCircleAvatar
+                          crop={crop}
+                          size={28}
+                          backgroundColor={selected ? '#eaf4ed' : '#f2f6f3'}
+                        />
                         <AppText
                           variant="secondarySemi"
                           color={selected ? COLORS.surface : COLORS.text}
@@ -327,45 +402,44 @@ export function CameraCapture({
                   })}
                 </Row>
               </Col>
-            </Card>
+            </FrostedCard>
           ) : null}
 
           {reviewError ? (
-            <AppText accessibilityRole="alert" variant="bodySemi" color={COLORS.error} allowFontScaling>
+            <AppText
+              accessibilityRole="alert"
+              variant="bodySemi"
+              color={COLORS.error}
+              style={styles.justifiedText}
+              allowFontScaling
+            >
               {reviewError}
             </AppText>
           ) : null}
 
           <Col gap={SPACING.sm}>
             {onSaveScan ? (
-              <Button
+              <BtnForestFull
                 label={t.saveScan}
-                variant="primary"
-                icon="check"
                 onPress={() => void handleSave()}
                 disabled={busy}
-                fullWidth
                 testID="save-scan-button"
               />
             ) : null}
             {onDiscardScan ? (
-              <Button
+              <BtnOutline
                 label={t.discardScan}
-                variant="outline"
-                icon="trash"
                 onPress={() => void handleDiscard()}
                 disabled={busy}
-                fullWidth
                 testID="discard-scan-button"
+                style={styles.discardBtn}
+                textStyle={styles.discardBtnText}
               />
             ) : null}
-            <Button
+            <BtnSubtle
               label={t.retakePhoto}
-              variant="ghost"
-              icon="camera"
               onPress={handleRetake}
               disabled={busy}
-              fullWidth
               testID="retake-scan-button"
             />
           </Col>
@@ -421,21 +495,18 @@ function UnavailablePrompt({ onPickGallery }: { onPickGallery: () => void }) {
   const t = useT();
   return (
     <View style={styles.prompt} testID="camera-unavailable-prompt">
-      <Col gap={SPACING.md} align="center">
-        <Icon name="camera" size={40} color={COLORS.surface} />
-        <AppText variant="heading" color={COLORS.surface} center accessibilityRole="header" allowFontScaling>
-          {t.cameraUnavailableTitle}
-        </AppText>
-        <AppText variant="body" color="#E2E8F0" center allowFontScaling>
-          {t.cameraUnavailableBody}
-        </AppText>
-        <Button
-          label={t.cameraGalleryFallback}
-          variant="accent"
-          icon="image"
-          onPress={onPickGallery}
-        />
-      </Col>
+      <FrostedCard accentBorder="amber" style={styles.promptCard}>
+        <Col gap={SPACING.md}>
+          <GreenTopCell
+            title={t.cameraUnavailableTitle}
+            subtitle={t.cameraUnavailableBody}
+          />
+          <BtnForestFull
+            label={t.cameraGalleryFallback}
+            onPress={onPickGallery}
+          />
+        </Col>
+      </FrostedCard>
     </View>
   );
 }
@@ -458,58 +529,63 @@ function PermissionPrompt({
   if (!asked) {
     return (
       <View style={styles.prompt}>
-        <Col gap={SPACING.md} align="center">
-          <AppText variant="secondary" color={COLORS.surface} center allowFontScaling>
-            {t.captureStartingCamera}
-          </AppText>
-          <Button
-            label={t.cameraGalleryFallback}
-            variant="secondary"
-            icon="image"
-            onPress={onPickGallery}
-          />
-        </Col>
+        <FrostedCard accentBorder="forest" style={styles.promptCard}>
+          <Col gap={SPACING.md}>
+            <AppText
+              variant="secondary"
+              color={COLORS.text}
+              style={styles.justifiedText}
+              allowFontScaling
+            >
+              {t.captureStartingCamera}
+            </AppText>
+            <BtnOutline
+              label={t.cameraGalleryFallback}
+              onPress={onPickGallery}
+            />
+          </Col>
+        </FrostedCard>
       </View>
     );
   }
 
   return (
     <View style={styles.prompt} testID="camera-permission-denied">
-      <Col gap={SPACING.md} align="center">
-        <Icon name="camera" size={40} color={COLORS.surface} />
-        <AppText variant="mdSemi" color={COLORS.surface} center accessibilityRole="header" allowFontScaling>
-          {t.captureCameraAccessNeeded}
-        </AppText>
-        <AppText variant="secondary" color="#E2E8F0" center allowFontScaling>
-          {t.cameraPermissionDeniedBody}
-        </AppText>
-        <AppText variant="secondary" color="rgba(255,255,255,0.75)" center allowFontScaling>
-          {photoStaysHere}
-        </AppText>
-        <Col gap={SPACING.sm} align="center" style={styles.promptActions}>
-          {canAskAgain ? (
-            <Button
-              label={t.captureAllowCameraAccess}
-              variant="accent"
-              onPress={onRequest}
-            />
-          ) : (
-            <Button
-              label={t.openSettings}
-              variant="accent"
-              onPress={() => {
-                void Linking.openSettings();
-              }}
-            />
-          )}
-          <Button
-            label={t.cameraGalleryFallback}
-            variant="secondary"
-            icon="image"
-            onPress={onPickGallery}
+      <FrostedCard accentBorder="amber" style={styles.promptCard}>
+        <Col gap={SPACING.md}>
+          <GreenTopCell
+            title={t.captureCameraAccessNeeded}
+            subtitle={t.cameraPermissionDeniedBody}
           />
+          <AppText
+            variant="secondary"
+            color={COLORS.textSecondary}
+            style={styles.justifiedText}
+            allowFontScaling
+          >
+            {photoStaysHere}
+          </AppText>
+          <Col gap={SPACING.sm}>
+            {canAskAgain ? (
+              <BtnForestFull
+                label={t.captureAllowCameraAccess}
+                onPress={onRequest}
+              />
+            ) : (
+              <BtnForestFull
+                label={t.openSettings}
+                onPress={() => {
+                  void Linking.openSettings();
+                }}
+              />
+            )}
+            <BtnOutline
+              label={t.cameraGalleryFallback}
+              onPress={onPickGallery}
+            />
+          </Col>
         </Col>
-      </Col>
+      </FrostedCard>
     </View>
   );
 }
@@ -519,11 +595,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.md,
     backgroundColor: '#0c140e',
   },
-  promptActions: {
-    marginTop: SPACING.xs,
+  promptCard: {
     width: '100%',
   },
   reviewRoot: {
@@ -532,13 +607,30 @@ const styles = StyleSheet.create({
   },
   reviewContent: {
     padding: SPACING.md,
-    gap: SPACING.md,
+    gap: 12,
+  },
+  topCellBackBtn: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topCellBackText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
   },
   stagedImage: {
     width: '100%',
     height: 220,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.darkBg,
+    backgroundColor: '#16241a',
   },
   cropPill: {
     minHeight: 48,
@@ -556,5 +648,14 @@ const styles = StyleSheet.create({
   cropPillSelected: {
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
+  },
+  discardBtn: {
+    borderColor: COLORS.error,
+  },
+  discardBtnText: {
+    color: COLORS.error,
+  },
+  justifiedText: {
+    textAlign: 'justify',
   },
 });

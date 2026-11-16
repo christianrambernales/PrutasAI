@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getCropScientificName,
@@ -8,17 +8,18 @@ import {
 } from '../../core/config/cropMatrix';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
+  BtnForestFull,
+  BtnOutline,
   Col,
   COLORS,
-  CropIllustration,
-  Header,
-  Icon,
+  CropCircleAvatar,
+  FONTS,
+  FrostedCard,
+  GreenTopCell,
   RADIUS,
   Row,
   SPACING,
+  StatusBadge,
   useT,
 } from '../../ui';
 
@@ -32,7 +33,9 @@ export interface UnsupportedFruitScreenProps {
 
 /**
  * Recovery screen shown when fruit confidence is below 85% or the crop is not
- * Banana, Mango, or Papaya. Offers Retake and manual crop choice only (no varieties).
+ * Banana, Mango, or Papaya. Restores `GreenTopCell` / `FrostedCard` / `BtnForestFull` /
+ * `BtnOutline` chrome while keeping Banana/Mango/Papaya-only selection (zero varieties,
+ * zero emojis, justified body copy).
  */
 export function UnsupportedFruitScreen({
   photoUri,
@@ -56,31 +59,46 @@ export function UnsupportedFruitScreen({
   };
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Header
-        title={t.titleCapture}
-        onBack={onBack ?? onRetake}
-        backLabel={t.a11yBack}
-      />
+    <View style={[styles.root, { paddingTop: insets.top + SPACING.sm }]}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.lg }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + SPACING.lg },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <Card style={styles.noticeCard}>
+        <GreenTopCell
+          title={t.titleCapture}
+          subtitle={t.cropEncyclopediaNoVarietiesNotice}
+          badge={{ label: t.resultAnalysisUnavailable, variant: 'warning' }}
+          leftAction={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.a11yBack}
+              onPress={onBack ?? onRetake}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
+            </Pressable>
+          }
+        />
+
+        <FrostedCard accentBorder="amber" surfaceColor="#fffbeb">
           <Col gap={SPACING.md}>
-            <Row gap={SPACING.sm} align="flex-start">
-              <View style={styles.iconWrap}>
-                <Icon name="warning" size={22} color={COLORS.warningText} />
-              </View>
-              <Col gap={SPACING.xs} style={styles.flexText}>
-                <AppText variant="heading" accessibilityRole="header" allowFontScaling>
-                  {t.unsupportedFruitTitle}
-                </AppText>
-                <AppText variant="body" color={COLORS.textSecondary} allowFontScaling>
-                  {t.unsupportedFruitBody}
-                </AppText>
-              </Col>
-            </Row>
+            <Col gap={SPACING.xs}>
+              <AppText variant="heading" accessibilityRole="header" color={COLORS.warningText} allowFontScaling>
+                {t.unsupportedFruitTitle}
+              </AppText>
+              <AppText
+                variant="body"
+                color={COLORS.textSecondary}
+                style={styles.justifiedText}
+                allowFontScaling
+              >
+                {t.unsupportedFruitBody}
+              </AppText>
+            </Col>
 
             {photoUri ? (
               <Image
@@ -93,63 +111,62 @@ export function UnsupportedFruitScreen({
             ) : null}
 
             <Col gap={SPACING.sm}>
-              <Button
+              <BtnForestFull
                 label={t.retakePhoto}
-                variant="accent"
-                icon="camera"
                 onPress={onRetake}
-                fullWidth
                 testID="unsupported-retake-button"
               />
               {onDiscard ? (
-                <Button
+                <BtnOutline
                   label={t.discardScan}
-                  variant="outline"
                   onPress={onDiscard}
-                  fullWidth
                   testID="unsupported-discard-button"
+                  style={styles.discardBtn}
+                  textStyle={styles.discardBtnText}
                 />
               ) : null}
             </Col>
           </Col>
-        </Card>
+        </FrostedCard>
 
-        <Col gap={SPACING.sm}>
-          <AppText variant="heading" accessibilityRole="header" allowFontScaling>
-            {t.unsupportedFruitChooseManually}
-          </AppText>
+        <FrostedCard accentBorder="forest">
           <Col gap={SPACING.sm}>
-            {SUPPORTED_CROPS.map((crop) => {
-              const label = cropLabel(crop);
-              return (
-                <Pressable
-                  key={crop}
-                  testID={`manual-crop-${crop}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  onPress={() => onSelectFruit(crop)}
-                  style={({ pressed }) => [
-                    styles.cropOption,
-                    pressed && styles.cropOptionPressed,
-                  ]}
-                >
-                  <Row gap={SPACING.md} align="center" style={styles.cropOptionRow}>
-                    <CropIllustration crop={crop} size={44} decorative />
-                    <Col gap={2} style={styles.flexText}>
-                      <AppText variant="bodySemi" allowFontScaling>
-                        {label}
-                      </AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary} allowFontScaling>
-                        {getCropScientificName(crop)}
-                      </AppText>
-                    </Col>
-                    <Badge label={t.selectFruitLabel} variant="primary" />
-                  </Row>
-                </Pressable>
-              );
-            })}
+            <AppText variant="heading" accessibilityRole="header" allowFontScaling>
+              {t.unsupportedFruitChooseManually}
+            </AppText>
+            <Col gap={SPACING.sm}>
+              {SUPPORTED_CROPS.map((crop) => {
+                const label = cropLabel(crop);
+                return (
+                  <Pressable
+                    key={crop}
+                    testID={`manual-crop-${crop}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    onPress={() => onSelectFruit(crop)}
+                    style={({ pressed }) => [
+                      styles.cropOption,
+                      pressed && styles.cropOptionPressed,
+                    ]}
+                  >
+                    <Row gap={SPACING.md} align="center" style={styles.cropOptionRow}>
+                      <CropCircleAvatar crop={crop} size={42} />
+                      <Col gap={2} style={styles.flexText}>
+                        <AppText variant="bodySemi" allowFontScaling>
+                          {label}
+                        </AppText>
+                        <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic} allowFontScaling>
+                          {getCropScientificName(crop)}
+                        </AppText>
+                      </Col>
+                      <StatusBadge variant="healthy" label={t.selectFruitLabel} />
+                    </Row>
+                  </Pressable>
+                );
+              })}
+            </Col>
           </Col>
-        </Col>
+        </FrostedCard>
       </ScrollView>
     </View>
   );
@@ -162,28 +179,46 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: SPACING.md,
-    gap: SPACING.md,
+    gap: 12,
   },
-  noticeCard: {
-    borderColor: COLORS.warningText,
-  },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.warningSurface,
+  topCellBackBtn: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  topCellBackText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
   },
   flexText: {
     flex: 1,
     minWidth: 0,
   },
+  justifiedText: {
+    textAlign: 'justify',
+  },
+  italic: {
+    fontStyle: 'italic',
+  },
   previewImage: {
     width: '100%',
     height: 160,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.darkBg,
+    backgroundColor: '#16241a',
+  },
+  discardBtn: {
+    borderColor: COLORS.error,
+  },
+  discardBtnText: {
+    color: COLORS.error,
   },
   cropOption: {
     minHeight: 56,

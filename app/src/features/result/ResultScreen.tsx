@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DISEASE_METADATA,
   DiseaseClassKey,
@@ -11,23 +12,25 @@ import {
 import { assessSeverity, Severity } from '../../core/severity';
 import {
   AppText,
-  Badge,
   BoundingBox,
-  Button,
-  Card,
-  COLORS,
+  BtnForestFull,
+  BtnOrangeFull,
+  BtnOutline,
+  BtnSubtle,
   Col,
+  COLORS,
+  FONTS,
+  FrostedCard,
   FruitChip,
-  Header,
+  GreenTopCell,
   HeatmapOverlay,
   Icon,
   RADIUS,
   Row,
-  Screen,
-  ScreenBody,
   SeverityBadge,
   SeverityBadgeLevel,
   SPACING,
+  StatusBadge,
   useT,
 } from '../../ui';
 import type { Remedy, ScanResult } from '../viewModels';
@@ -207,9 +210,11 @@ function getDiseaseLocalizedCopy(
 }
 
 /**
- * Three-template agricultural scan result screen (P0-1, P0-3, P0-4, P0-5, C4, C9):
+ * Three-template agricultural scan result screen restored to `f29cb2a` visual chrome
+ * (`GreenTopCell` hero, `FrostedCard`, `StatusBadge`, `BtnForestFull`/`BtnOrangeFull`/`BtnOutline`/`BtnSubtle`)
+ * with zero emojis and justified explanatory paragraphs:
  * 1. `disease`: Grad-CAM toggle, severity badge + 3-band legend, cause/prevention/treatment,
- *    weather timing + offline notice, draft review badge, and safety warning.
+ *    weather timing + offline notice, draft review badge, and chemical safety warning.
  * 2. `awareness`: awareness notice, cause, hygiene/prevention, extension-worker advice.
  *    Strictly suppresses severity %, Mild/Moderate/Severe, Grad-CAM, and chemical treatment.
  * 3. `healthy`: clear healthy status, preventive orchard care, and monitoring action.
@@ -217,6 +222,7 @@ function getDiseaseLocalizedCopy(
  */
 export function ResultScreen(props: ResultScreenProps) {
   const t = useT();
+  const insets = useSafeAreaInsets();
   const [showHeatmap, setShowHeatmap] = useState(false);
 
   const {
@@ -242,74 +248,94 @@ export function ResultScreen(props: ResultScreenProps) {
     (resolved.remedy?.verified === false ? 'pending' : null);
   const showSampleBadge = Boolean(isSample && typeof __DEV__ !== 'undefined' && __DEV__);
 
+  const renderHero = (badge?: { label: string; variant: 'offline' | 'sample' | 'healthy' | 'warning' | 'info' | 'severe' }) => (
+    <GreenTopCell
+      testID="result-hero"
+      title={t.resultHeaderTitle}
+      subtitle={t.aboutPlainSummary}
+      badge={badge}
+      leftAction={
+        onBack ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.a11yBack}
+            onPress={onBack}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
+          >
+            <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
+          </Pressable>
+        ) : undefined
+      }
+    />
+  );
+
   const renderBadges = () => {
     if (!showSampleBadge && reviewStatus !== 'pending') return null;
     return (
       <Row gap={SPACING.sm} wrap>
         {showSampleBadge ? (
-          <Badge label={t.sampleBadge} variant="sample" testID="sample-badge" />
+          <StatusBadge label={t.sampleBadge} variant="sample" testID="sample-badge" />
         ) : null}
         {reviewStatus === 'pending' ? (
-          <Badge label={t.draftReviewBadge} variant="warning" icon="info" testID="draft-review-badge" />
+          <StatusBadge label={t.draftReviewBadge} variant="warning" testID="draft-review-badge" />
         ) : null}
       </Row>
     );
   };
 
-  const renderActionButtons = () => (
+  const renderActionButtons = (useOrangePrimary = false) => (
     <Col gap={SPACING.sm}>
       {onStartMonitoring ? (
-        <Button
-          label={t.resultActionStartMonitoring}
-          onPress={onStartMonitoring}
-          variant="primary"
-          icon="monitoring"
-          fullWidth
-        />
+        useOrangePrimary ? (
+          <BtnOrangeFull
+            label={t.resultActionStartMonitoring}
+            onPress={onStartMonitoring}
+          />
+        ) : (
+          <BtnForestFull
+            label={t.resultActionStartMonitoring}
+            onPress={onStartMonitoring}
+          />
+        )
       ) : null}
       {onAskAssistant ? (
-        <Button
-          label={t.resultAskAssistant}
-          onPress={onAskAssistant}
-          variant={onStartMonitoring ? 'secondary' : 'primary'}
-          icon="chat"
-          fullWidth
-        />
+        onStartMonitoring ? (
+          <BtnOutline
+            label={t.resultAskAssistant}
+            onPress={onAskAssistant}
+          />
+        ) : (
+          <BtnForestFull
+            label={t.resultAskAssistant}
+            onPress={onAskAssistant}
+          />
+        )
       ) : null}
       {onBrowseKnowledge ? (
-        <Button
+        <BtnOutline
           label={t.resultBrowseCropKnowledge}
           onPress={onBrowseKnowledge}
-          variant="outline"
-          icon="records"
-          fullWidth
         />
       ) : null}
       {onSave ? (
-        <Button
+        <BtnOutline
           label={t.saveScan}
           onPress={onSave}
-          variant="outline"
-          icon="check"
-          fullWidth
         />
       ) : null}
       {onDiscard ? (
-        <Button
+        <BtnOutline
           label={t.discardScan}
           onPress={onDiscard}
-          variant="danger"
-          icon="trash"
-          fullWidth
+          style={styles.discardBtn}
+          textStyle={styles.discardBtnText}
         />
       ) : null}
       {onRetake ? (
-        <Button
+        <BtnSubtle
           label={t.retakePhoto}
           onPress={onRetake}
-          variant="ghost"
-          icon="camera"
-          fullWidth
         />
       ) : null}
     </Col>
@@ -318,27 +344,35 @@ export function ResultScreen(props: ResultScreenProps) {
   // Honest fallback when no valid scan classification was produced (e.g. demo-sample or unloaded model)
   if (!resolved.cropKey || !resolved.diseaseKey) {
     return (
-      <Screen testID="result-no-model-screen">
-        <Header title={t.resultHeaderTitle} onBack={onBack} />
-        <ScreenBody>
-          <Col gap={SPACING.md}>
-            {renderBadges()}
-            <Card testID="result-no-model-card" style={styles.infoCard}>
-              <Col gap={SPACING.sm}>
-                <Badge label={t.resultNotAnalyzed} variant="info" icon="info" />
-                <AppText variant="heading" color={COLORS.text}>
-                  {t.resultNoModelHeadline}
-                </AppText>
-                <AppText variant="body" color={COLORS.textSecondary}>
-                  {t.resultNoModelBody}
-                </AppText>
-              </Col>
-            </Card>
-            {renderActionButtons()}
-            <View style={styles.bottomSpacer} />
+      <ScrollView
+        testID="result-no-model-screen"
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderBadges()}
+        <FrostedCard testID="result-no-model-card" accentBorder="amber" surfaceColor="#fffbeb">
+          <Col gap={SPACING.sm}>
+            <StatusBadge label={t.resultNotAnalyzed} variant="info" />
+            <AppText variant="heading" accessibilityRole="header" color={COLORS.text}>
+              {t.resultNoModelHeadline}
+            </AppText>
+            <AppText
+              variant="body"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {t.resultNoModelBody}
+            </AppText>
           </Col>
-        </ScreenBody>
-      </Screen>
+        </FrostedCard>
+        {renderActionButtons()}
+        <View style={styles.bottomSpacer} />
+      </ScrollView>
     );
   }
 
@@ -347,28 +381,36 @@ export function ResultScreen(props: ResultScreenProps) {
   // Thesis Table 3.3.6 applicability guard: reject crop+disease pairs not in CROP_DISEASE_MATRIX
   if (!template) {
     return (
-      <Screen testID="result-unsupported-screen">
-        <Header title={t.resultHeaderTitle} onBack={onBack} />
-        <ScreenBody>
-          <Col gap={SPACING.md}>
-            {renderBadges()}
-            <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
-            <Card testID="result-unsupported-card" style={styles.warningCard}>
-              <Col gap={SPACING.sm}>
-                <Badge label={t.resultAnalysisUnavailable} variant="warning" icon="warning" />
-                <AppText variant="heading" color={COLORS.text}>
-                  {t.resultUnsupportedCombinationHeadline}
-                </AppText>
-                <AppText variant="body" color={COLORS.textSecondary}>
-                  {t.resultUnsupportedCombinationBody}
-                </AppText>
-              </Col>
-            </Card>
-            {renderActionButtons()}
-            <View style={styles.bottomSpacer} />
+      <ScrollView
+        testID="result-unsupported-screen"
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderBadges()}
+        <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+        <FrostedCard testID="result-unsupported-card" accentBorder="severe" surfaceColor="#fef2f2">
+          <Col gap={SPACING.sm}>
+            <StatusBadge label={t.resultAnalysisUnavailable} variant="warning" />
+            <AppText variant="heading" accessibilityRole="header" color={COLORS.text}>
+              {t.resultUnsupportedCombinationHeadline}
+            </AppText>
+            <AppText
+              variant="body"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {t.resultUnsupportedCombinationBody}
+            </AppText>
           </Col>
-        </ScreenBody>
-      </Screen>
+        </FrostedCard>
+        {renderActionButtons()}
+        <View style={styles.bottomSpacer} />
+      </ScrollView>
     );
   }
 
@@ -379,48 +421,60 @@ export function ResultScreen(props: ResultScreenProps) {
   // Template 3: Healthy
   if (template === 'healthy') {
     return (
-      <Screen testID="result-healthy-screen">
-        <Header title={t.resultHeaderTitle} onBack={onBack} />
-        <ScreenBody>
-          <Col gap={SPACING.md}>
-            {renderBadges()}
-            <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
-            {hasPhoto ? (
-              <Card>
-                <Image
-                  source={{ uri: photoUri as string }}
-                  accessibilityLabel={t.resultHeaderTitle}
-                  resizeMode="cover"
-                  style={styles.photoPreview}
-                />
-              </Card>
-            ) : null}
-            <Card testID="result-healthy-card" style={styles.healthyCard}>
-              <Col gap={SPACING.sm}>
-                <Badge label={t.severityHealthy} variant="healthy" icon="check" />
-                <AppText variant="heading" color={COLORS.text}>
-                  {t.resultHealthyHeadline}
-                </AppText>
-                <AppText variant="body" color={COLORS.textSecondary}>
-                  {t.resultHealthyBody}
-                </AppText>
-              </Col>
-            </Card>
-            <Card testID="result-healthy-prevention-card">
-              <Col gap={SPACING.xs}>
-                <AppText variant="bodySemi" color={COLORS.text}>
-                  {t.resultPreventionLabel}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {props.prevention ?? resolved.remedy?.prevention ?? copy.prevention}
-                </AppText>
-              </Col>
-            </Card>
-            {renderActionButtons()}
-            <View style={styles.bottomSpacer} />
+      <ScrollView
+        testID="result-healthy-screen"
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderBadges()}
+        <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+        {hasPhoto ? (
+          <FrostedCard accentBorder="forest">
+            <Image
+              source={{ uri: photoUri as string }}
+              accessibilityLabel={t.resultHeaderTitle}
+              resizeMode="cover"
+              style={styles.photoPreview}
+            />
+          </FrostedCard>
+        ) : null}
+        <FrostedCard testID="result-healthy-card" accentBorder="healthy" surfaceColor="#f0fdf4">
+          <Col gap={SPACING.sm}>
+            <StatusBadge label={t.severityHealthy} variant="healthy" />
+            <AppText variant="heading" accessibilityRole="header" color={COLORS.text}>
+              {t.resultHealthyHeadline}
+            </AppText>
+            <AppText
+              variant="body"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {t.resultHealthyBody}
+            </AppText>
           </Col>
-        </ScreenBody>
-      </Screen>
+        </FrostedCard>
+        <FrostedCard testID="result-healthy-prevention-card" accentBorder="forest">
+          <Col gap={SPACING.xs}>
+            <AppText variant="bodySemi" color={COLORS.primary}>
+              {t.resultPreventionLabel}
+            </AppText>
+            <AppText
+              variant="secondary"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {props.prevention ?? resolved.remedy?.prevention ?? copy.prevention}
+            </AppText>
+          </Col>
+        </FrostedCard>
+        {renderActionButtons()}
+        <View style={styles.bottomSpacer} />
+      </ScrollView>
     );
   }
 
@@ -430,73 +484,93 @@ export function ResultScreen(props: ResultScreenProps) {
     const awarenessCause = props.cause ?? copy.cause;
     const awarenessPrevention = props.prevention ?? resolved.remedy?.prevention ?? copy.prevention;
     return (
-      <Screen testID="result-awareness-screen">
-        <Header title={t.resultHeaderTitle} onBack={onBack} />
-        <ScreenBody>
-          <Col gap={SPACING.md}>
-            {renderBadges()}
-            <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
-            {hasPhoto ? (
-              <Card>
-                <Image
-                  source={{ uri: photoUri as string }}
-                  accessibilityLabel={copy.title}
-                  resizeMode="cover"
-                  style={styles.photoPreview}
-                />
-              </Card>
+      <ScrollView
+        testID="result-awareness-screen"
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderBadges()}
+        <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+        {hasPhoto ? (
+          <FrostedCard accentBorder="forest">
+            <Image
+              source={{ uri: photoUri as string }}
+              accessibilityLabel={copy.title}
+              resizeMode="cover"
+              style={styles.photoPreview}
+            />
+          </FrostedCard>
+        ) : null}
+
+        <FrostedCard testID="result-awareness-card" accentBorder="amber" surfaceColor="#fffbeb">
+          <Col gap={SPACING.sm}>
+            <StatusBadge label={t.severityAwareness} variant="warning" />
+            <AppText variant="display" color={COLORS.text}>
+              {copy.title}
+            </AppText>
+            {scientificName ? (
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic}>
+                {scientificName}
+              </AppText>
             ) : null}
-
-            <Card testID="result-awareness-card" style={styles.awarenessCard}>
-              <Col gap={SPACING.sm}>
-                <Badge label={t.severityAwareness} variant="awareness" icon="info" />
-                <AppText variant="display" color={COLORS.text}>
-                  {copy.title}
-                </AppText>
-                {scientificName ? (
-                  <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic}>
-                    {scientificName}
-                  </AppText>
-                ) : null}
-                <AppText variant="body" color={COLORS.text}>
-                  {t.resultAwarenessNotice}
-                </AppText>
-              </Col>
-            </Card>
-
-            <Card testID="result-awareness-cause-card">
-              <Col gap={SPACING.xs}>
-                <AppText variant="bodySemi" color={COLORS.text}>
-                  {t.resultCauseLabel}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {awarenessCause}
-                </AppText>
-              </Col>
-            </Card>
-
-            <Card testID="result-awareness-hygiene-card">
-              <Col gap={SPACING.sm}>
-                <AppText variant="bodySemi" color={COLORS.text}>
-                  {t.resultAwarenessHygieneLabel}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {awarenessPrevention}
-                </AppText>
-                <Row gap={SPACING.sm} align="flex-start">
-                  <Icon name="shield" size={18} color={COLORS.info} />
-                  <AppText variant="secondary" color={COLORS.text} style={{ flex: 1 }}>
-                    {t.resultAwarenessExtensionGuidance}
-                  </AppText>
-                </Row>
-              </Col>
-            </Card>
-
-            {renderActionButtons()}
-            <View style={styles.bottomSpacer} />
+            <AppText
+              variant="body"
+              color={COLORS.text}
+              style={styles.justifiedText}
+            >
+              {t.resultAwarenessNotice}
+            </AppText>
           </Col>
-        </ScreenBody>
-      </Screen>
+        </FrostedCard>
+
+        <FrostedCard testID="result-awareness-cause-card" accentBorder="forest">
+          <Col gap={SPACING.xs}>
+            <AppText variant="bodySemi" color={COLORS.primary}>
+              {t.resultCauseLabel}
+            </AppText>
+            <AppText
+              variant="secondary"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {awarenessCause}
+            </AppText>
+          </Col>
+        </FrostedCard>
+
+        <FrostedCard testID="result-awareness-hygiene-card" accentBorder="forest">
+          <Col gap={SPACING.sm}>
+            <AppText variant="bodySemi" color={COLORS.primary}>
+              {t.resultAwarenessHygieneLabel}
+            </AppText>
+            <AppText
+              variant="secondary"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {awarenessPrevention}
+            </AppText>
+            <Row gap={SPACING.sm} align="flex-start">
+              <Icon name="shield" size={18} color={COLORS.info} />
+              <AppText
+                variant="secondary"
+                color={COLORS.text}
+                style={[styles.flexText, styles.justifiedText]}
+              >
+                {t.resultAwarenessExtensionGuidance}
+              </AppText>
+            </Row>
+          </Col>
+        </FrostedCard>
+
+        {renderActionButtons()}
+        <View style={styles.bottomSpacer} />
+      </ScrollView>
     );
   }
 
@@ -507,120 +581,161 @@ export function ResultScreen(props: ResultScreenProps) {
   const diseaseTiming = props.timing ?? resolved.remedy?.timing ?? copy.timing;
 
   return (
-    <Screen testID="result-disease-screen">
-      <Header title={t.resultHeaderTitle} onBack={onBack} />
-      <ScreenBody>
-        <Col gap={SPACING.md}>
-          {renderBadges()}
-          <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
+    <ScrollView
+      testID="result-disease-screen"
+      style={styles.scroll}
+      contentContainerStyle={[
+        styles.scrollContainer,
+        { paddingBottom: insets.bottom + 24 },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+      {renderBadges()}
+      <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
 
-          <HeatmapOverlay
-            imageUri={photoUri ?? ''}
-            gradCamUri={gradCamUri ?? null}
-            bbox={bbox ?? null}
-            showHeatmap={showHeatmap}
-            onToggleHeatmap={setShowHeatmap}
-            imageAccessibilityLabel={copy.title}
-          />
+      <HeatmapOverlay
+        imageUri={photoUri ?? ''}
+        gradCamUri={gradCamUri ?? null}
+        bbox={bbox ?? null}
+        showHeatmap={showHeatmap}
+        onToggleHeatmap={setShowHeatmap}
+        imageAccessibilityLabel={copy.title}
+      />
 
-          <SeverityBadge
-            severity={resolved.severity}
-            percent={resolved.lesionPercent}
-            showLegend
-          />
+      <SeverityBadge
+        severity={resolved.severity}
+        percent={resolved.lesionPercent}
+        showLegend
+      />
 
-          <Card testID="result-disease-overview-card">
-            <Col gap={SPACING.xs}>
-              <AppText variant="display" color={COLORS.text}>
-                {copy.title}
-              </AppText>
-              {scientificName ? (
-                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic}>
-                  {scientificName}
-                </AppText>
-              ) : null}
-              <AppText variant="bodySemi" color={COLORS.text} style={styles.sectionTop}>
-                {t.resultCauseLabel}
-              </AppText>
-              <AppText variant="secondary" color={COLORS.textSecondary}>
-                {diseaseCause}
-              </AppText>
-            </Col>
-          </Card>
-
-          <Card testID="result-disease-guidance-card">
-            <Col gap={SPACING.md}>
-              <Col gap={SPACING.xs}>
-                <AppText variant="bodySemi" color={COLORS.text}>
-                  {t.resultPreventionLabel}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {diseasePrevention}
-                </AppText>
-              </Col>
-
-              <Col gap={SPACING.xs}>
-                <AppText variant="bodySemi" color={COLORS.text}>
-                  {t.resultTreatmentLabel}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {diseaseTreatment}
-                </AppText>
-              </Col>
-
-              <Col gap={SPACING.xs}>
-                <AppText variant="bodySemi" color={COLORS.text}>
-                  {t.resultTimingLabel}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {diseaseTiming}
-                </AppText>
-                {!isOnline ? (
-                  <View testID="offline-timing-notice" style={styles.offlineNoticeBox}>
-                    <Row gap={SPACING.sm} align="flex-start">
-                      <Icon name="wifiOff" size={18} color={COLORS.warning} />
-                      <AppText variant="secondary" color={COLORS.warningText} style={{ flex: 1 }}>
-                        {t.resultTimingNeedsInternet}
-                      </AppText>
-                    </Row>
-                  </View>
-                ) : null}
-              </Col>
-            </Col>
-          </Card>
-
-          <Card testID="chemical-safety-warning" style={styles.warningCard}>
-            <Row gap={SPACING.sm} align="flex-start">
-              <Icon name="warning" size={20} color={COLORS.warning} />
-              <AppText variant="secondary" color={COLORS.warningText} style={{ flex: 1 }}>
-                {t.resultChemicalSafetyWarning}
-              </AppText>
-            </Row>
-          </Card>
-
-          {renderActionButtons()}
-          <View style={styles.bottomSpacer} />
+      <FrostedCard
+        testID="result-disease-overview-card"
+        accentBorder={resolved.severity === 'severe' ? 'severe' : 'orange'}
+      >
+        <Col gap={SPACING.xs}>
+          <AppText variant="display" color={COLORS.text}>
+            {copy.title}
+          </AppText>
+          {scientificName ? (
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic}>
+              {scientificName}
+            </AppText>
+          ) : null}
+          <AppText variant="bodySemi" color={COLORS.primary} style={styles.sectionTop}>
+            {t.resultCauseLabel}
+          </AppText>
+          <AppText
+            variant="secondary"
+            color={COLORS.textSecondary}
+            style={styles.justifiedText}
+          >
+            {diseaseCause}
+          </AppText>
         </Col>
-      </ScreenBody>
-    </Screen>
+      </FrostedCard>
+
+      <FrostedCard testID="result-disease-guidance-card" accentBorder="forest">
+        <Col gap={SPACING.md}>
+          <Col gap={SPACING.xs}>
+            <AppText variant="bodySemi" color={COLORS.primary}>
+              {t.resultPreventionLabel}
+            </AppText>
+            <AppText
+              variant="secondary"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {diseasePrevention}
+            </AppText>
+          </Col>
+
+          <Col gap={SPACING.xs}>
+            <AppText variant="bodySemi" color={COLORS.primary}>
+              {t.resultTreatmentLabel}
+            </AppText>
+            <AppText
+              variant="secondary"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {diseaseTreatment}
+            </AppText>
+          </Col>
+
+          <Col gap={SPACING.xs}>
+            <AppText variant="bodySemi" color={COLORS.primary}>
+              {t.resultTimingLabel}
+            </AppText>
+            <AppText
+              variant="secondary"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {diseaseTiming}
+            </AppText>
+            {!isOnline ? (
+              <View testID="offline-timing-notice" style={styles.offlineNoticeBox}>
+                <Row gap={SPACING.sm} align="flex-start">
+                  <Icon name="wifiOff" size={18} color={COLORS.warning} />
+                  <AppText
+                    variant="secondary"
+                    color={COLORS.warningText}
+                    style={[styles.flexText, styles.justifiedText]}
+                  >
+                    {t.resultTimingNeedsInternet}
+                  </AppText>
+                </Row>
+              </View>
+            ) : null}
+          </Col>
+        </Col>
+      </FrostedCard>
+
+      <FrostedCard testID="chemical-safety-warning" accentBorder="amber" surfaceColor="#fffbeb">
+        <Row gap={SPACING.sm} align="flex-start">
+          <Icon name="warning" size={20} color={COLORS.warning} />
+          <AppText
+            variant="secondary"
+            color={COLORS.warningText}
+            style={[styles.flexText, styles.justifiedText]}
+          >
+            {t.resultChemicalSafetyWarning}
+          </AppText>
+        </Row>
+      </FrostedCard>
+
+      {renderActionButtons(true)}
+      <View style={styles.bottomSpacer} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  infoCard: {
-    borderColor: COLORS.primary,
+  scroll: {
+    flex: 1,
+    backgroundColor: COLORS.background,
   },
-  healthyCard: {
-    backgroundColor: COLORS.healthySurface,
-    borderColor: COLORS.primary,
+  scrollContainer: {
+    padding: 16,
+    gap: 12,
   },
-  awarenessCard: {
-    backgroundColor: COLORS.infoSurface,
-    borderColor: COLORS.info,
+  topCellBackBtn: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  warningCard: {
-    backgroundColor: COLORS.warningSurface,
-    borderColor: COLORS.warning,
+  topCellBackText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
   },
   offlineNoticeBox: {
     marginTop: SPACING.xs,
@@ -632,13 +747,25 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 196,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: '#16241a',
+  },
+  flexText: {
+    flex: 1,
+  },
+  justifiedText: {
+    textAlign: 'justify',
   },
   italic: {
     fontStyle: 'italic',
   },
   sectionTop: {
     marginTop: SPACING.xs,
+  },
+  discardBtn: {
+    borderColor: COLORS.error,
+  },
+  discardBtnText: {
+    color: COLORS.error,
   },
   bottomSpacer: {
     height: SPACING.md,

@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSupportedCrop, SupportedCrop } from '../../core/config/cropMatrix';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
-  COLORS,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   Col,
+  COLORS,
+  FONTS,
+  FrostedCard,
   FruitChip,
-  Header,
+  GreenTopCell,
   Icon,
   RADIUS,
   Row,
-  Screen,
-  ScreenBody,
   SPACING,
+  StatusBadge,
   useT,
 } from '../../ui';
 
@@ -53,10 +55,9 @@ function normalizeCrop(value: SupportedCrop | string | null | undefined): Suppor
 }
 
 /**
- * Honest no-model capture result screen (P0-1, P0-5, P0-6).
- * Reports clearly that no detection model is installed, avoids inventing any
- * classification, variety, or percentage, lets the grower pick a crop manually,
- * and exposes explicit save/discard/retake/browse/monitoring actions.
+ * Honest no-model capture result screen restored to `f29cb2a` visual design
+ * (`GreenTopCell`, `FrostedCard`, `StatusBadge`, `BtnForestFull`, `BtnOutline`, `BtnSubtle`),
+ * zero emojis, `textAlign: 'justify'` on descriptions/notices, and zero fabricated demo data.
  */
 export function CaptureResultScreen({
   photoUri,
@@ -78,6 +79,7 @@ export function CaptureResultScreen({
   isSample = false,
 }: CaptureResultScreenProps) {
   const t = useT();
+  const insets = useSafeAreaInsets();
   const [localFruit, setLocalFruit] = useState<SupportedCrop | null>(() =>
     normalizeCrop(selectedFruit),
   );
@@ -102,201 +104,299 @@ export function CaptureResultScreen({
   if (view === 'photo') {
     const backAction = onBackToSummary ?? onBack;
     return (
-      <Screen testID="capture-result-photo-screen">
-        <Header title={t.resultActionReviewPhoto} onBack={backAction} />
-        <ScreenBody>
-          <Col gap={SPACING.md}>
-            {hasPhoto ? (
-              <Card>
-                <Col gap={SPACING.sm}>
-                  <Image
-                    source={{ uri: photoUri as string }}
-                    accessible
-                    accessibilityLabel={t.resultActionReviewPhoto}
-                    resizeMode="cover"
-                    style={styles.fullPhoto}
-                  />
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {t.photoStaysHere}
-                  </AppText>
-                </Col>
-              </Card>
-            ) : (
-              <Card>
-                <Row gap={SPACING.sm} align="center">
-                  <Icon name="camera" size={22} color={COLORS.textSecondary} />
-                  <AppText variant="body" color={COLORS.textSecondary} style={{ flex: 1 }}>
-                    {t.photoNotOnThisDevice}
-                  </AppText>
-                </Row>
-              </Card>
-            )}
-            {backAction ? (
-              <Button
-                label={t.resultBackToSummary}
+      <ScrollView
+        testID="capture-result-photo-screen"
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: insets.bottom + 24 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <GreenTopCell
+          testID="capture-result-top-cell"
+          title={t.resultActionReviewPhoto}
+          badge={{ label: t.captureOnDeviceBadge, variant: 'offline' }}
+          leftAction={
+            backAction ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.a11yBack}
                 onPress={backAction}
-                variant="primary"
-                fullWidth
-              />
-            ) : null}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
+              >
+                <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
+              </Pressable>
+            ) : undefined
+          }
+        />
+
+        <FrostedCard accentBorder="forest">
+          <Col gap={SPACING.sm}>
+            {hasPhoto ? (
+              <>
+                <Image
+                  source={{ uri: photoUri as string }}
+                  accessible
+                  accessibilityLabel={t.resultActionReviewPhoto}
+                  resizeMode="cover"
+                  style={styles.fullPhoto}
+                />
+                <AppText
+                  variant="secondary"
+                  color={COLORS.textSecondary}
+                  style={styles.justifiedText}
+                >
+                  {t.photoStaysHere}
+                </AppText>
+              </>
+            ) : (
+              <Row gap={SPACING.sm} align="center">
+                <Icon name="camera" size={22} color={COLORS.textSecondary} />
+                <AppText
+                  variant="body"
+                  color={COLORS.textSecondary}
+                  style={[styles.flexText, styles.justifiedText]}
+                >
+                  {t.photoNotOnThisDevice}
+                </AppText>
+              </Row>
+            )}
           </Col>
-        </ScreenBody>
-      </Screen>
+        </FrostedCard>
+
+        {backAction ? (
+          <BtnForestFull
+            label={t.resultBackToSummary}
+            onPress={backAction}
+          />
+        ) : null}
+      </ScrollView>
     );
   }
 
+  const backHandler = onBack ?? onBackToSummary;
+
   return (
-    <Screen testID="capture-result-screen">
-      <Header title={t.resultHeaderTitle} onBack={onBack ?? onBackToSummary} />
-      <ScreenBody>
-        <Col gap={SPACING.md}>
-          {showSampleBadge ? (
-            <Row gap={SPACING.sm}>
-              <Badge label={t.sampleBadge} variant="sample" testID="sample-badge" />
-            </Row>
-          ) : null}
+    <ScrollView
+      testID="capture-result-screen"
+      style={styles.scroll}
+      contentContainerStyle={[
+        styles.scrollContainer,
+        { paddingBottom: insets.bottom + 24 },
+      ]}
+      showsVerticalScrollIndicator={false}
+    >
+      <GreenTopCell
+        testID="capture-result-top-cell"
+        title={t.resultHeaderTitle}
+        subtitle={t.aboutPlainSummary}
+        badge={{ label: t.captureOnDeviceBadge, variant: 'offline' }}
+        leftAction={
+          backHandler ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.a11yBack}
+              onPress={backHandler}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
 
-          <Card testID="no-model-card" style={styles.noticeCard}>
-            <Col gap={SPACING.sm}>
-              <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
-                <Badge label={t.resultNotAnalyzed} variant="info" icon="info" />
-                {savedScanId || record ? (
-                  <Badge label={t.offlineSavedLocally} variant="neutral" icon="check" />
-                ) : null}
-              </Row>
-              <AppText variant="heading" accessibilityRole="header" color={COLORS.text}>
-                {t.resultNoModelHeadline}
-              </AppText>
-              <AppText variant="body" color={COLORS.textSecondary}>
-                {t.resultNoModelBody}
-              </AppText>
-            </Col>
-          </Card>
+      {showSampleBadge ? (
+        <Row gap={SPACING.sm}>
+          <StatusBadge label={t.sampleBadge} variant="sample" testID="sample-badge" />
+        </Row>
+      ) : null}
 
-          {record ? (
-            <Card testID="saved-scan-record-card">
-              <Col gap={SPACING.xs}>
-                <AppText variant="bodySemi" color={COLORS.text}>
-                  {record.title}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {record.detail}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {record.timeLabel}
-                </AppText>
-              </Col>
-            </Card>
-          ) : null}
-
-          <Card testID="capture-photo-card">
-            <Col gap={SPACING.sm}>
-              {hasPhoto ? (
-                <>
-                  <Image
-                    source={{ uri: photoUri as string }}
-                    accessible
-                    accessibilityLabel={t.resultActionReviewPhoto}
-                    resizeMode="cover"
-                    style={styles.photoPreview}
-                  />
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {savedScanId || record ? t.offlineSavedLocally : t.photoStaysHere}
-                  </AppText>
-                  {onReviewPhoto ? (
-                    <Button
-                      label={t.resultActionReviewPhoto}
-                      onPress={onReviewPhoto}
-                      variant="outline"
-                      icon="eye"
-                      fullWidth
-                    />
-                  ) : null}
-                </>
-              ) : (
-                <Row gap={SPACING.sm} align="center">
-                  <Icon name="camera" size={20} color={COLORS.textSecondary} />
-                  <AppText variant="secondary" color={COLORS.textSecondary} style={{ flex: 1 }}>
-                    {record ? t.photoNotOnThisDevice : t.missingPhoto}
-                  </AppText>
-                </Row>
-              )}
-            </Col>
-          </Card>
-
-          <FruitChip crop={activeFruit} onChangeCrop={handleSelectFruit} />
-
-          <Col gap={SPACING.sm}>
-            {onSave ? (
-              <Button
-                label={t.saveScan}
-                onPress={onSave}
-                variant="primary"
-                icon="check"
-                fullWidth
-              />
+      <FrostedCard
+        testID="no-model-card"
+        accentBorder="amber"
+        surfaceColor="#fffbeb"
+      >
+        <Col gap={SPACING.sm}>
+          <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+            <StatusBadge label={t.resultNotAnalyzed} variant="info" />
+            {savedScanId || record ? (
+              <StatusBadge label={t.offlineSavedLocally} variant="offline" />
             ) : null}
-            {onDiscard ? (
-              <Button
-                label={t.discardScan}
-                onPress={onDiscard}
-                variant="danger"
-                icon="trash"
-                fullWidth
-              />
-            ) : null}
-            {onStartMonitoring ? (
-              <Button
-                label={t.resultActionStartMonitoring}
-                onPress={onStartMonitoring}
-                variant={onSave ? 'secondary' : 'primary'}
-                icon="monitoring"
-                fullWidth
-              />
-            ) : null}
-            {browseHandler ? (
-              <Button
-                label={t.resultBrowseCropKnowledge}
-                onPress={browseHandler}
-                variant="outline"
-                icon="records"
-                fullWidth
-              />
-            ) : null}
-            {onRetake ? (
-              <Button
-                label={t.retakePhoto}
-                onPress={onRetake}
-                variant="ghost"
-                icon="camera"
-                fullWidth
-              />
-            ) : null}
-          </Col>
-
-          <View style={styles.bottomSpacer} />
+          </Row>
+          <AppText variant="heading" accessibilityRole="header" color={COLORS.text}>
+            {t.resultNoModelHeadline}
+          </AppText>
+          <AppText
+            variant="body"
+            color={COLORS.textSecondary}
+            style={styles.justifiedText}
+          >
+            {t.resultNoModelBody}
+          </AppText>
         </Col>
-      </ScreenBody>
-    </Screen>
+      </FrostedCard>
+
+      {record ? (
+        <FrostedCard testID="saved-scan-record-card" accentBorder="forest">
+          <Col gap={SPACING.xs}>
+            <AppText variant="bodySemi" color={COLORS.text}>
+              {record.title}
+            </AppText>
+            <AppText
+              variant="secondary"
+              color={COLORS.textSecondary}
+              style={styles.justifiedText}
+            >
+              {record.detail}
+            </AppText>
+            <AppText variant="secondary" color={COLORS.textSecondary}>
+              {record.timeLabel}
+            </AppText>
+          </Col>
+        </FrostedCard>
+      ) : null}
+
+      <FrostedCard testID="capture-photo-card" accentBorder="forest">
+        <Col gap={SPACING.sm}>
+          {hasPhoto ? (
+            <>
+              <Image
+                source={{ uri: photoUri as string }}
+                accessible
+                accessibilityLabel={t.resultActionReviewPhoto}
+                resizeMode="cover"
+                style={styles.photoPreview}
+              />
+              <AppText
+                variant="secondary"
+                color={COLORS.textSecondary}
+                style={styles.justifiedText}
+              >
+                {savedScanId || record ? t.offlineSavedLocally : t.photoStaysHere}
+              </AppText>
+              {onReviewPhoto ? (
+                <BtnOutline
+                  label={t.resultActionReviewPhoto}
+                  onPress={onReviewPhoto}
+                />
+              ) : null}
+            </>
+          ) : (
+            <Row gap={SPACING.sm} align="center">
+              <Icon name="camera" size={20} color={COLORS.textSecondary} />
+              <AppText
+                variant="secondary"
+                color={COLORS.textSecondary}
+                style={[styles.flexText, styles.justifiedText]}
+              >
+                {record ? t.photoNotOnThisDevice : t.missingPhoto}
+              </AppText>
+            </Row>
+          )}
+        </Col>
+      </FrostedCard>
+
+      <FruitChip crop={activeFruit} onChangeCrop={handleSelectFruit} />
+
+      <Col gap={SPACING.sm}>
+        {onSave ? (
+          <BtnForestFull
+            label={t.saveScan}
+            onPress={onSave}
+          />
+        ) : null}
+        {onDiscard ? (
+          <BtnOutline
+            label={t.discardScan}
+            onPress={onDiscard}
+            style={styles.discardBtn}
+            textStyle={styles.discardBtnText}
+          />
+        ) : null}
+        {onStartMonitoring ? (
+          onSave ? (
+            <BtnOutline
+              label={t.resultActionStartMonitoring}
+              onPress={onStartMonitoring}
+            />
+          ) : (
+            <BtnForestFull
+              label={t.resultActionStartMonitoring}
+              onPress={onStartMonitoring}
+            />
+          )
+        ) : null}
+        {browseHandler ? (
+          <BtnOutline
+            label={t.resultBrowseCropKnowledge}
+            onPress={browseHandler}
+          />
+        ) : null}
+        {onRetake ? (
+          <BtnSubtle
+            label={t.retakePhoto}
+            onPress={onRetake}
+          />
+        ) : null}
+      </Col>
+
+      <View style={styles.bottomSpacer} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  noticeCard: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.surface,
+  scroll: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  scrollContainer: {
+    padding: 16,
+    gap: 12,
+  },
+  topCellBackBtn: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topCellBackText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+  },
+  flexText: {
+    flex: 1,
+  },
+  justifiedText: {
+    textAlign: 'justify',
   },
   photoPreview: {
     width: '100%',
     height: 196,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: '#16241a',
   },
   fullPhoto: {
     width: '100%',
     height: 320,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: '#16241a',
+  },
+  discardBtn: {
+    borderColor: COLORS.error,
+  },
+  discardBtnText: {
+    color: COLORS.error,
   },
   bottomSpacer: {
     height: SPACING.md,

@@ -2,7 +2,20 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Button, Col, COLORS, Icon, type IconName, RADIUS, Row, SPACING, useT } from '../../ui';
+import {
+  AppText,
+  BtnForestFull,
+  BtnOutline,
+  Col,
+  COLORS,
+  FONTS,
+  FrostedCard,
+  Icon,
+  RADIUS,
+  Row,
+  SPACING,
+  useT,
+} from '../../ui';
 import type { BlurStatus, DistanceStatus, LightingStatus } from './scanStateMachine';
 
 export interface CaptureScreenProps {
@@ -36,17 +49,11 @@ export interface CaptureScreenProps {
   onRetry?: () => void;
 }
 
-interface PillTone {
-  bg: string;
-  fg: string;
-  border: string;
-  icon: IconName;
-  label: string;
-}
-
 /**
- * Camera viewfinder with guidance and live quality feedback pills positioned
- * strictly ABOVE the reticle frame so the fruit subject stays unobstructed (P2-5).
+ * Dark `#0c140e` camera viewfinder restored from `f29cb2a` with approved
+ * line-art controls (flash on/off, gallery, rotate/flip), plain-text `Close`
+ * and `On-Device Only` chrome, guidance strictly above the reticle, and
+ * zero emojis.
  */
 export function CaptureScreen(props: CaptureScreenProps) {
   const t = useT();
@@ -56,7 +63,9 @@ export function CaptureScreen(props: CaptureScreenProps) {
   const lightingStatus: LightingStatus = props.lightingStatus ?? 'good';
   const blurStatus: BlurStatus = props.blurStatus ?? 'sharp';
   const distanceAllowsCapture = distanceStatus === 'optimal';
-  const canCapture = props.canCapture !== false && distanceAllowsCapture && !props.busy && !props.error;
+  const canCapture =
+    props.canCapture !== false && distanceAllowsCapture && !props.busy && !props.error;
+  const flashOff = props.flashMode === 'off';
 
   const handlePickGallery = () => {
     if (props.onPickGallery) {
@@ -76,37 +85,19 @@ export function CaptureScreen(props: CaptureScreenProps) {
     }
   };
 
-  const frameHeading = t.captureFrameHeading;
-  const frameSubtitle = t.captureFocusHint;
-
-  const distancePill: PillTone =
+  const distanceLabel =
     distanceStatus === 'optimal'
-      ? {
-          bg: COLORS.healthySurface,
-          fg: COLORS.healthy,
-          border: COLORS.healthy,
-          icon: 'check',
-          label: t.cameraDistanceOptimal,
-        }
-      : {
-          bg: COLORS.warningSurface,
-          fg: COLORS.warningText,
-          border: COLORS.warningText,
-          icon: 'warning',
-          label:
-            distanceStatus === 'too-close'
-              ? t.cameraDistanceTooClose
-              : t.cameraDistanceTooFar,
-        };
+      ? t.cameraDistanceOptimal
+      : distanceStatus === 'too-close'
+        ? t.cameraDistanceTooClose
+        : t.cameraDistanceTooFar;
 
   return (
     <View style={styles.root}>
-      {/* Live Preview (fills entire container behind chrome) */}
-      <View style={styles.viewfinder}>
-        {props.preview}
-      </View>
+      {/* Live Preview (fills entire container behind overlays) */}
+      <View style={styles.viewfinder}>{props.preview}</View>
 
-      {/* Top Controls: Close left, On-Device Only badge center, Flash toggle right */}
+      {/* Top Controls: Plain Close text button, plain On-Device Only pill, circular flash vector */}
       <Row
         justify="space-between"
         align="center"
@@ -114,78 +105,108 @@ export function CaptureScreen(props: CaptureScreenProps) {
         style={[styles.top, { paddingTop: insets.top + SPACING.sm }]}
       >
         <Pressable
+          testID="camera-close-button"
           accessibilityRole="button"
           accessibilityLabel={t.captureCloseCamera}
           accessibilityState={{ disabled: Boolean(props.busy) }}
           onPress={props.onClose}
           hitSlop={10}
           disabled={props.busy}
-          style={[styles.topButton, props.busy && styles.controlDisabled]}
+          style={[styles.closePillButton, props.busy && styles.controlDisabled]}
         >
-          <Icon name="close" size={20} color={COLORS.surface} />
+          <AppText style={styles.closePillText} allowFontScaling>
+            {t.a11yClose}
+          </AppText>
         </Pressable>
 
-        <View style={styles.onDeviceBadge}>
-          <Row gap={SPACING.xs} align="center">
-            <Icon name="lock" size={13} color={COLORS.surface} />
-            <AppText style={styles.onDeviceBadgeText} allowFontScaling>
-              {t.captureOnDeviceBadge}
-            </AppText>
-          </Row>
+        <View testID="camera-on-device-pill" style={styles.onDeviceBadge}>
+          <AppText style={styles.onDeviceBadgeText} allowFontScaling>
+            {t.captureOnDeviceBadge}
+          </AppText>
         </View>
 
         <Pressable
+          testID="camera-flash-button"
           accessibilityRole="button"
           accessibilityLabel={t.captureFlash ?? 'Toggle flash'}
           accessibilityState={{ disabled: Boolean(props.busy) }}
           onPress={props.onToggleFlash}
           hitSlop={10}
           disabled={props.busy}
-          style={[styles.topButton, props.busy && styles.controlDisabled]}
+          style={[
+            styles.topIconButton,
+            props.flashMode === 'on' && styles.flashActiveButton,
+            props.busy && styles.controlDisabled,
+          ]}
         >
-          <View style={props.flashMode === 'off' ? styles.flashOff : undefined}>
-            <Icon name="flash" size={20} color={COLORS.surface} />
+          <View style={flashOff ? styles.flashOff : undefined}>
+            <Icon
+              name={flashOff ? 'flashOff' : 'flash'}
+              size={20}
+              color={props.flashMode === 'on' ? '#facc15' : COLORS.surface}
+            />
           </View>
         </Pressable>
       </Row>
 
-      {/* Guidance & Distance/Lighting/Blur Feedback Pills ABOVE the viewfinder frame (P2-5) */}
+      {/* Guidance & Distance/Lighting/Blur Feedback Pills strictly ABOVE the reticle */}
       {!props.error ? (
-        <View style={styles.guidanceSection} testID="camera-guidance-header" pointerEvents="none">
-          <AppText variant="secondarySemi" color={COLORS.surface} center style={styles.frameTitle} allowFontScaling>
-            {props.busy ? t.captureSavingLocally : frameHeading}
+        <View
+          style={styles.guidanceSection}
+          testID="camera-guidance-header"
+          pointerEvents="none"
+        >
+          <AppText
+            variant="secondarySemi"
+            color={COLORS.surface}
+            style={styles.frameTitle}
+            allowFontScaling
+          >
+            {props.busy ? t.captureSavingLocally : t.captureFrameHeading}
           </AppText>
           <AppText style={styles.srOnly}>{t.captureFrameHint}</AppText>
           {!props.busy ? (
-            <AppText variant="secondary" color="#E2E8F0" center style={styles.frameSubtitle} allowFontScaling>
-              {frameSubtitle}
+            <AppText
+              variant="secondary"
+              color="#E2E8F0"
+              style={styles.frameSubtitle}
+              allowFontScaling
+            >
+              {t.captureFocusHint}
             </AppText>
           ) : null}
 
-          <Row gap={SPACING.sm} wrap justify="center" style={styles.feedbackRow}>
+          <Row gap={SPACING.xs} wrap justify="flex-start" style={styles.feedbackRow}>
             <View
               testID="camera-distance-pill"
               style={[
                 styles.feedbackPill,
-                { backgroundColor: distancePill.bg, borderColor: distancePill.border },
+                distanceStatus === 'optimal'
+                  ? styles.feedbackPillOk
+                  : styles.feedbackPillWarn,
               ]}
             >
-              <Icon name={distancePill.icon} size={14} color={distancePill.fg} />
-              <AppText variant="badge" color={distancePill.fg} allowFontScaling>
-                {distancePill.label}
+              <AppText
+                variant="badge"
+                color={distanceStatus === 'optimal' ? '#dcfce7' : '#ffedd5'}
+                style={styles.pillText}
+                allowFontScaling
+              >
+                {distanceLabel}
               </AppText>
             </View>
 
             {lightingStatus !== 'good' ? (
               <View
                 testID="camera-lighting-pill"
-                style={[
-                  styles.feedbackPill,
-                  { backgroundColor: COLORS.warningSurface, borderColor: COLORS.warningText },
-                ]}
+                style={[styles.feedbackPill, styles.feedbackPillWarn]}
               >
-                <Icon name="sun" size={14} color={COLORS.warningText} />
-                <AppText variant="badge" color={COLORS.warningText} allowFontScaling>
+                <AppText
+                  variant="badge"
+                  color="#ffedd5"
+                  style={styles.pillText}
+                  allowFontScaling
+                >
                   {t.cameraLightingHint}
                 </AppText>
               </View>
@@ -194,13 +215,14 @@ export function CaptureScreen(props: CaptureScreenProps) {
             {blurStatus === 'blurry' ? (
               <View
                 testID="camera-blur-pill"
-                style={[
-                  styles.feedbackPill,
-                  { backgroundColor: COLORS.errorSurface, borderColor: COLORS.error },
-                ]}
+                style={[styles.feedbackPill, styles.feedbackPillError]}
               >
-                <Icon name="warning" size={14} color={COLORS.error} />
-                <AppText variant="badge" color={COLORS.error} allowFontScaling>
+                <AppText
+                  variant="badge"
+                  color="#fee2e2"
+                  style={styles.pillText}
+                  allowFontScaling
+                >
                   {t.cameraBlurWarning}
                 </AppText>
               </View>
@@ -209,27 +231,47 @@ export function CaptureScreen(props: CaptureScreenProps) {
         </View>
       ) : null}
 
-      {/* Unobstructed Viewfinder Reticle Area (P2-5) / Error Overlay */}
+      {/* Unobstructed Viewfinder Reticle Area / Error Overlay */}
       <View style={styles.reticleArea} pointerEvents={props.error ? 'auto' : 'none'}>
         {props.error ? (
           <View style={styles.errorOverlay}>
-            <Col gap={SPACING.md} align="center">
-              <Icon name="warning" size={32} color={COLORS.surface} />
-              <AppText accessibilityRole="alert" variant="mdSemi" color={COLORS.surface} center allowFontScaling>
-                {props.error}
-              </AppText>
-              <Row gap={SPACING.sm} wrap justify="center">
-                <Button label={t.captureRetry} variant="accent" onPress={props.onRetry} />
-                <Button label={t.captureChooseAnotherPhoto} variant="secondary" onPress={handlePickGallery} />
-              </Row>
-            </Col>
+            <FrostedCard accentBorder="severe" style={styles.errorCard}>
+              <Col gap={SPACING.md}>
+                <AppText
+                  accessibilityRole="alert"
+                  variant="mdSemi"
+                  color={COLORS.text}
+                  style={styles.justifiedText}
+                  allowFontScaling
+                >
+                  {props.error}
+                </AppText>
+                <Col gap={SPACING.sm}>
+                  <BtnForestFull
+                    label={t.captureRetry}
+                    onPress={props.onRetry}
+                  />
+                  <BtnOutline
+                    label={t.captureChooseAnotherPhoto}
+                    onPress={handlePickGallery}
+                  />
+                </Col>
+              </Col>
+            </FrostedCard>
           </View>
         ) : (
-          <View style={styles.targetFrame} testID="camera-target-frame" pointerEvents="none" />
+          <View
+            style={[
+              styles.targetFrame,
+              !distanceAllowsCapture && styles.targetFrameWarn,
+            ]}
+            testID="camera-target-frame"
+            pointerEvents="none"
+          />
         )}
       </View>
 
-      {/* Bottom Shutter & Picker Bar */}
+      {/* Bottom Shutter & Picker Bar: gallery vector, 76px orange shutter, rotate/flip vector */}
       <Row
         justify="space-around"
         align="center"
@@ -237,6 +279,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
         style={[styles.controls, { paddingBottom: insets.bottom + SPACING.sm }]}
       >
         <Pressable
+          testID="camera-gallery-button"
           accessibilityRole="button"
           accessibilityLabel={t.captureChoosePhoto}
           accessibilityState={{ disabled: Boolean(props.busy) }}
@@ -248,6 +291,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
         </Pressable>
 
         <Pressable
+          testID="camera-shutter-button"
           accessibilityRole="button"
           accessibilityLabel={t.captureTakePhoto}
           accessibilityState={{ disabled: !canCapture }}
@@ -264,6 +308,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
         </Pressable>
 
         <Pressable
+          testID="camera-flip-button"
           accessibilityRole="button"
           accessibilityLabel={t.captureFlipCamera}
           accessibilityState={{ disabled: Boolean(props.busy) }}
@@ -294,7 +339,24 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xs,
     zIndex: 10,
   },
-  topButton: {
+  closePillButton: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.full,
+    backgroundColor: 'rgba(0,0,0,0.58)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closePillText: {
+    color: '#ffffff',
+    fontSize: 12.5,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+  },
+  topIconButton: {
     width: 48,
     height: 48,
     minWidth: 48,
@@ -306,11 +368,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  flashActiveButton: {
+    borderColor: '#facc15',
+  },
   flashOff: {
-    opacity: 0.45,
+    opacity: 0.65,
   },
   onDeviceBadge: {
-    backgroundColor: 'rgba(0,0,0,0.72)',
+    backgroundColor: 'rgba(0,0,0,0.68)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
@@ -323,6 +388,7 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 12,
     fontWeight: '700',
+    fontFamily: FONTS.bold,
     letterSpacing: 0.2,
   },
   viewfinder: {
@@ -335,26 +401,35 @@ const styles = StyleSheet.create({
   guidanceSection: {
     marginHorizontal: SPACING.md,
     marginBottom: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
-    backgroundColor: 'rgba(12, 20, 14, 0.78)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(15, 29, 20, 0.88)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'rgba(74, 222, 128, 0.35)',
     zIndex: 10,
-    gap: SPACING.xs,
+    gap: 6,
   },
   feedbackRow: {
-    marginTop: SPACING.xs,
+    marginTop: 2,
   },
   feedbackPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.xs,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: SPACING.xs,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: RADIUS.full,
-    borderWidth: 1,
+  },
+  feedbackPillOk: {
+    backgroundColor: '#166534',
+  },
+  feedbackPillWarn: {
+    backgroundColor: '#9a3412',
+  },
+  feedbackPillError: {
+    backgroundColor: '#991b1b',
+  },
+  pillText: {
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
   },
   reticleArea: {
     flex: 1,
@@ -370,17 +445,23 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: 'rgba(74, 222, 128, 0.85)',
     borderRadius: 24,
-    backgroundColor: 'rgba(34, 197, 94, 0.05)',
+    backgroundColor: 'rgba(21, 77, 46, 0.14)',
+  },
+  targetFrameWarn: {
+    borderColor: '#f97316',
+    backgroundColor: 'rgba(194, 65, 12, 0.1)',
   },
   frameTitle: {
     color: '#ffffff',
     fontWeight: '700',
-    textAlign: 'center',
+    fontFamily: FONTS.bold,
   },
   frameSubtitle: {
     color: '#e2e8f0',
-    fontWeight: '600',
-    textAlign: 'center',
+    fontWeight: '500',
+    fontFamily: FONTS.medium,
+    textAlign: 'justify',
+    lineHeight: 18,
   },
   controls: {
     paddingHorizontal: SPACING.lg,
@@ -394,9 +475,9 @@ const styles = StyleSheet.create({
     minWidth: 48,
     minHeight: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: 'rgba(255,255,255,0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -406,8 +487,8 @@ const styles = StyleSheet.create({
     minWidth: 48,
     minHeight: 48,
     borderRadius: 38,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    borderWidth: 2,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 3.5,
     borderColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
@@ -427,12 +508,18 @@ const styles = StyleSheet.create({
   },
   errorOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    backgroundColor: 'rgba(0,0,0,0.82)',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: SPACING.md,
     zIndex: 20,
     borderRadius: RADIUS.lg,
+  },
+  errorCard: {
+    width: '100%',
+  },
+  justifiedText: {
+    textAlign: 'justify',
   },
   srOnly: {
     position: 'absolute',

@@ -8,6 +8,8 @@ import { ResultScreen } from '../result/ResultScreen';
 import { LanguageProvider, strings } from '../../ui';
 import * as preview from '../../preview/previewContent';
 
+const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+
 const noop = () => {};
 
 function render(element: React.ReactElement): ReactTestRenderer {
@@ -61,6 +63,8 @@ describe.each([
       expect(button(busy, label).props.accessibilityState).toMatchObject({ disabled: true });
     }
     expect(text(busy, t.captureSavingLocally)).toBeTruthy();
+    const allCaptureText = busy.root.findAllByType(Text).map(n => String(n.props.children)).join(' ');
+    expect(allCaptureText).not.toMatch(EMOJI_PATTERN);
   });
 
 });
@@ -100,6 +104,8 @@ describe.each(['EN', 'FIL'] as const)('capture result accessibility in %s (R08/R
 
     const rendered = tree.root.findAllByType(Text).map(node => String(node.props.children)).join(' ');
     expect(rendered).not.toMatch(/severity|confidence|lesion|healthy|diagnos(?:ed|is)|anthracnose/i);
+    expect(rendered).not.toMatch(EMOJI_PATTERN);
+    expect(tree.root.find(node => node.props.testID === 'capture-result-top-cell')).toBeTruthy();
   });
 
   test('photo review Back remains a localized, reachable button', () => {
@@ -134,4 +140,6 @@ test('result presentation renders grounded disease view, safety notice, and moni
   expect(allText).toContain('Anthracnose');
   expect(allText).toContain('Lesion Area: 27.0%');
   expect(allText).toContain('Decision support only.');
+  expect(allText).not.toMatch(EMOJI_PATTERN);
+  expect(tree.root.find(node => node.props.testID === 'result-hero')).toBeTruthy();
 });

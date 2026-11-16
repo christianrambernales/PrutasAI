@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { CaptureScreen, CaptureScreenProps } from '../CaptureScreen';
 import { CameraCapture } from '../CameraCapture';
@@ -7,6 +7,8 @@ import { UnsupportedFruitScreen } from '../UnsupportedFruitScreen';
 import { initialScanMachineState } from '../scanStateMachine';
 import { LanguageProvider, strings } from '../../../ui';
 import * as ImagePicker from 'expo-image-picker';
+
+const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
 // Mock expo-camera and expo-image-picker for CameraCapture container tests
 const mockTakePictureAsync = jest.fn();
@@ -69,14 +71,19 @@ describe('CaptureScreen camera controls', () => {
     );
 
     expect(screen.getByLabelText(/isara ang camera|close camera/i)).toBeTruthy();
+    expect(screen.getByText('Close')).toBeTruthy();
     expect(screen.getByText(/On-Device Only|Lokal na Device Lamang/i)).toBeTruthy();
     expect(screen.getByText(/Center the fruit within the frame|Itapat ang prutas/i)).toBeTruthy();
-    expect(screen.getByText(/Ensure natural lighting and steady focus on lesions/i)).toBeTruthy();
+    const guidanceSubtitle = screen.getByText(/Ensure natural lighting and steady focus on lesions/i);
+    expect(guidanceSubtitle).toBeTruthy();
+    expect(StyleSheet.flatten(guidanceSubtitle.props.style).textAlign).toBe('justify');
     expect(screen.getByTestId('camera-guidance-header')).toBeTruthy();
     expect(screen.getByTestId('camera-target-frame')).toBeTruthy();
     // Target frame has no overlaid guidance text inside it (P2-5)
     expect(screen.getByTestId('camera-target-frame').props.children).toBeUndefined();
     expect(screen.getByText(strings('EN').cameraDistanceOptimal)).toBeTruthy();
+    expect(screen.queryByText(EMOJI_PATTERN)).toBeNull();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(EMOJI_PATTERN);
   });
 
   it('triggers onFlipCamera and onPickGallery when provided', async () => {
@@ -449,7 +456,14 @@ describe('UnsupportedFruitScreen', () => {
     );
 
     expect(screen.getByText(strings('FIL').unsupportedFruitTitle)).toBeTruthy();
-    expect(screen.getByText(strings('FIL').unsupportedFruitBody)).toBeTruthy();
+    const bodyEl = screen.getByText(strings('FIL').unsupportedFruitBody);
+    expect(bodyEl).toBeTruthy();
+    expect(StyleSheet.flatten(bodyEl.props.style).textAlign).toBe('justify');
+    expect(screen.getByTestId('crop-vector-banana')).toBeTruthy();
+    expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
+    expect(screen.getByTestId('crop-vector-papaya')).toBeTruthy();
+    expect(screen.queryByText(EMOJI_PATTERN)).toBeNull();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(EMOJI_PATTERN);
 
     await fireEvent.press(screen.getByRole('button', { name: strings('FIL').retakePhoto }));
     expect(onRetake).toHaveBeenCalledTimes(1);

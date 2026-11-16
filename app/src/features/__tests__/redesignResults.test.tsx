@@ -1,8 +1,11 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { LanguageProvider } from '../../ui';
 import { CaptureResultScreen } from '../result/CaptureResultScreen';
 import { ResultScreen } from '../result/ResultScreen';
+
+const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
 async function renderWithLang(
   ui: React.ReactElement,
@@ -39,10 +42,11 @@ describe('Task 6: CaptureResultScreen honest no-model state', () => {
     );
 
     const serialized = collectText();
-    expect(serialized).not.toContain('96%');
-    expect(serialized).not.toContain('Carabao');
-    expect(serialized).not.toContain('SCAN-2026-0043');
-    expect(serialized).not.toContain('14.17');
+    expect(screen.getByTestId('capture-result-top-cell')).toBeTruthy();
+    expect(serialized).not.toMatch(/96%/);
+    expect(serialized).not.toMatch(/Carabao/i);
+    expect(serialized).not.toMatch(/SCAN-2026-0043/);
+    expect(serialized).not.toMatch(/14\.17/);
     expect(serialized).not.toContain('[Demo Test]');
     expect(serialized).not.toContain('Early Stage');
     expect(serialized).not.toContain('SQLite');
@@ -50,8 +54,12 @@ describe('Task 6: CaptureResultScreen honest no-model state', () => {
     expect(serialized).not.toContain('Geo-tag');
     expect(serialized).not.toContain('Severity');
     expect(serialized).not.toContain('Confidence');
+    expect(serialized).not.toMatch(EMOJI_PATTERN);
+    expect(screen.queryByText(EMOJI_PATTERN)).toBeNull();
 
-    expect(screen.getByText(/No detection model is installed/i)).toBeTruthy();
+    const noModelBody = screen.getByText(/No detection model is installed in this release/i);
+    expect(noModelBody).toBeTruthy();
+    expect(StyleSheet.flatten(noModelBody.props.style).textAlign).toBe('justify');
     expect(screen.getByText('Mango')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Save scan'));
@@ -176,6 +184,9 @@ describe('Task 6: ResultScreen three templates & safety/honesty gates', () => {
     expect(serialized).not.toContain('[Demo Test]');
     expect(serialized).not.toContain('Early Stage');
     expect(serialized).not.toContain('BPI Technical Notes');
+    expect(serialized).not.toMatch(EMOJI_PATTERN);
+    expect(screen.queryByText(EMOJI_PATTERN)).toBeNull();
+    expect(screen.getByTestId('result-hero')).toBeTruthy();
 
     expect(screen.getByText('Mango')).toBeTruthy();
     expect(screen.getByText(/Anthracnose/i)).toBeTruthy();
@@ -190,12 +201,14 @@ describe('Task 6: ResultScreen three templates & safety/honesty gates', () => {
     expect(screen.getByText('Prevention')).toBeTruthy();
     expect(screen.getByText('Care & Treatment')).toBeTruthy();
     expect(screen.getByText('Timing')).toBeTruthy();
-    expect(screen.getByText(/needs internet/i)).toBeTruthy();
-    expect(
-      screen.getByText(
-        /Decision support only\. Ask a local agricultural officer or extension worker before using chemical treatments\./i,
-      ),
-    ).toBeTruthy();
+    const timingNotice = screen.getByText(/needs internet/i);
+    expect(timingNotice).toBeTruthy();
+    expect(StyleSheet.flatten(timingNotice.props.style).textAlign).toBe('justify');
+    const safetyNotice = screen.getByText(
+      /Decision support only\. Ask a local agricultural officer or extension worker before using chemical treatments\./i,
+    );
+    expect(safetyNotice).toBeTruthy();
+    expect(StyleSheet.flatten(safetyNotice.props.style).textAlign).toBe('justify');
     expect(screen.getByText('Draft · Pending expert review')).toBeTruthy();
 
     const toggle = screen.getByRole('switch');
