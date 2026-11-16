@@ -1,30 +1,39 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleProp,
+  StyleSheet,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import {
   CROP_METADATA,
+  isSupportedCrop,
   SUPPORTED_CROPS,
   type SupportedCrop,
 } from '../../core/config/cropMatrix';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
-  COLORS,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   Col,
-  CropIllustration,
+  COLORS,
+  CropCircleAvatar,
   Dialog,
-  EmptyState,
-  ErrorState,
+  FONTS,
   FormField,
-  Header,
-  IconButton,
-  LoadingState,
+  FrostedCard,
+  GreenTopCell,
+  Icon,
   RADIUS,
   Row,
   Screen,
-  ScreenBody,
   SPACING,
+  StatusBadge,
   useLanguage,
   useT,
 } from '../../ui';
@@ -95,7 +104,7 @@ export function MonitoringListScreen({
   onCreateSession,
   onDelete,
   onDeleteSession,
-  onOpenHistory: _onOpenHistory,
+  onOpenHistory,
   activeFilter: controlledFilter,
   onSelectFilter,
   embedded = false,
@@ -162,290 +171,412 @@ export function MonitoringListScreen({
     setCreateOpen(false);
   };
 
-  return (
-    <Screen style={style}>
+  const loadingCard = (
+    <FrostedCard testID="loading-state">
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel={t.monitoringListLoading}
+        accessibilityState={{ busy: true }}
+        accessibilityLiveRegion="polite"
+      >
+        <Row gap={SPACING.md} align="center">
+          <ActivityIndicator size="small" color={COLORS.primary} />
+          <AppText variant="bodySemi">{t.monitoringListLoading}</AppText>
+        </Row>
+      </View>
+    </FrostedCard>
+  );
+
+  const content = (
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
       {!embedded ? (
-        <Header
+        <GreenTopCell
           title={t.monitoringListTitle}
           subtitle={t.monitoringListSubtitle}
+          rightAction={
+            onOpenHistory ? (
+              <BtnSubtle
+                label={t.tabHistory}
+                textColor="#ffffff"
+                onPress={onOpenHistory}
+                accessibilityLabel={t.tabHistory}
+                style={styles.topActionBtn}
+              />
+            ) : undefined
+          }
         />
       ) : null}
 
-      <ScreenBody>
-        <Col gap={SPACING.md}>
-          <Row gap={SPACING.sm} wrap>
-            <Button
-              label={t.monitoringNewSession}
-              variant={createOpen ? 'secondary' : 'outline'}
-              icon={createOpen ? 'close' : 'plus'}
-              onPress={() => {
-                setCreateOpen((prev) => !prev);
-                setLabelError(undefined);
+      <Row gap={SPACING.sm} wrap>
+        <BtnOutline
+          label={t.monitoringNewSession}
+          icon={<Icon name={createOpen ? 'close' : 'plus'} size={18} color="#154d2e" />}
+          onPress={() => {
+            setCreateOpen((prev) => !prev);
+            setLabelError(undefined);
+          }}
+          style={[styles.actionBtn, createOpen && styles.actionBtnActive]}
+        />
+        {onScan && rows.length > 0 ? (
+          <BtnForestFull
+            label={t.monitoringListNewPhoto}
+            icon={<Icon name="camera" size={18} color="#ffffff" />}
+            onPress={onScan}
+            style={styles.actionBtn}
+          />
+        ) : null}
+      </Row>
+
+      {createOpen ? (
+        <FrostedCard testID="monitoring-create-card" accentBorder="forest">
+          <Col gap={SPACING.md}>
+            <AppText variant="heading" accessibilityRole="header">
+              {t.monitoringNewSession}
+            </AppText>
+
+            <Col gap={SPACING.xs}>
+              <AppText variant="secondarySemi" color={COLORS.textSecondary}>
+                {t.monitoringSessionCropLabel}
+              </AppText>
+              <Row gap={SPACING.sm} wrap>
+                {SUPPORTED_CROPS.map((crop) => {
+                  const cropLabel = isFil
+                    ? CROP_METADATA[crop].nameFil
+                    : CROP_METADATA[crop].nameEn;
+                  const selected = selectedCrop === crop;
+                  const focusId = `crop-${crop}`;
+                  return (
+                    <Pressable
+                      key={crop}
+                      accessibilityRole="button"
+                      accessibilityLabel={cropLabel}
+                      accessibilityState={{ selected }}
+                      onPress={() => setSelectedCrop(crop)}
+                      onFocus={() => setFocusedKey(focusId)}
+                      onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
+                      style={({ pressed }) => [
+                        styles.cropChip,
+                        selected && styles.cropChipSelected,
+                        focusedKey === focusId && styles.focused,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <CropCircleAvatar crop={crop} size={28} backgroundColor="#eaf4ed" />
+                      <AppText
+                        variant="secondarySemi"
+                        color={selected ? COLORS.primary : COLORS.text}
+                      >
+                        {cropLabel}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </Row>
+            </Col>
+
+            <FormField
+              label={t.monitoringSessionNameLabel}
+              value={sessionLabel}
+              onChangeText={(text) => {
+                setSessionLabel(text);
+                if (labelError && text.trim().length > 0) {
+                  setLabelError(undefined);
+                }
               }}
-              style={{ flex: 1 }}
+              placeholder={t.monitoringSessionLabelPlaceholder}
+              error={labelError}
+              required
             />
-            {onScan && rows.length > 0 ? (
-              <Button
+
+            <BtnForestFull
+              label={t.monitoringStartDay1Scan}
+              icon={<Icon name="camera" size={18} color="#ffffff" />}
+              onPress={handleCreateSubmit}
+            />
+          </Col>
+        </FrostedCard>
+      ) : null}
+
+      <View style={styles.filterBar}>
+        {filterOptions.map((option) => {
+          const selected = activeFilter === option.key;
+          const focusId = `filter-${option.key}`;
+          return (
+            <Pressable
+              key={option.key}
+              accessibilityRole="button"
+              accessibilityLabel={option.label}
+              accessibilityState={{ selected }}
+              onPress={() => handleSelectFilter(option.key)}
+              onFocus={() => setFocusedKey(focusId)}
+              onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
+              style={({ pressed }) => [
+                styles.filterPill,
+                selected ? styles.filterPillSelected : styles.filterPillUnselected,
+                focusedKey === focusId && styles.focused,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterPillText,
+                  selected ? styles.filterPillTextSelected : styles.filterPillTextUnselected,
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {loading ? loadingCard : null}
+
+      {!loading && error && rows.length === 0 ? (
+        <FrostedCard testID="error-state" accentBorder="severe">
+          <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Col gap={SPACING.md}>
+              <Row gap={SPACING.sm} align="flex-start">
+                <Icon name="warning" size={20} color="#b91c1c" />
+                <AppText variant="secondarySemi" color="#b91c1c" style={[styles.flexText, styles.justified]}>
+                  {t.monitoringListError}
+                </AppText>
+              </Row>
+              {onRetry ? <BtnOutline label={t.retry} onPress={onRetry} /> : null}
+            </Col>
+          </View>
+        </FrostedCard>
+      ) : !loading && rows.length === 0 ? (
+        <FrostedCard testID="empty-state">
+          <Col gap={SPACING.md} align="center">
+            <View style={styles.emptyIconCircle}>
+              <Icon name="leaf" size={24} color="#154d2e" />
+            </View>
+            <Col gap={SPACING.xs} align="center" style={styles.emptyTextCol}>
+              <AppText variant="heading" center accessibilityRole="header">
+                {t.monitoringListEmpty}
+              </AppText>
+              <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+                {t.monitoringListEmptyDetail}
+              </AppText>
+            </Col>
+            {onScan ? (
+              <BtnForestFull
                 label={t.monitoringListNewPhoto}
-                variant="primary"
-                icon="camera"
+                icon={<Icon name="camera" size={18} color="#ffffff" />}
                 onPress={onScan}
-                style={{ flex: 1 }}
               />
             ) : null}
-          </Row>
+          </Col>
+        </FrostedCard>
+      ) : rows.length > 0 && visibleRows.length === 0 ? (
+        <FrostedCard testID="empty-state">
+          <Col gap={SPACING.sm} align="center" style={styles.emptyTextCol}>
+            <View style={styles.emptyIconCircle}>
+              <Icon name="search" size={24} color="#154d2e" />
+            </View>
+            <AppText variant="heading" center accessibilityRole="header">
+              {t.monitoringListEmpty}
+            </AppText>
+            <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+              {t.monitoringListSubtitle}
+            </AppText>
+          </Col>
+        </FrostedCard>
+      ) : visibleRows.length > 0 ? (
+        <Col gap={SPACING.sm}>
+          {visibleRows.map(({ row, progress, completed }) => {
+            const displayTitle = getLocalizedRowTitle(row, isFil);
+            const cropSubtitle = isFil ? row.source.fruitNameFil : row.source.fruitNameEn;
+            const startLabel = row.source.timeLabel || t.monitoringListDateUnavailable;
+            const openFocusId = `open-${row.id}`;
+            const cropKey =
+              row.source.fruitKey && isSupportedCrop(row.source.fruitKey)
+                ? row.source.fruitKey
+                : 'unknown';
 
-          {createOpen ? (
-            <Card testID="monitoring-create-card">
-              <Col gap={SPACING.md}>
-                <AppText variant="heading" accessibilityRole="header">
-                  {t.monitoringNewSession}
-                </AppText>
+            return (
+              <FrostedCard key={row.id} style={styles.sessionCard}>
+                <Col gap={SPACING.sm}>
+                  <Row gap={SPACING.xs} align="center" justify="space-between">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t.monitoringListOpen(displayTitle)}
+                      onPress={() => onOpen?.(row.sourceScanId)}
+                      onFocus={() => setFocusedKey(openFocusId)}
+                      onBlur={() => setFocusedKey((prev) => (prev === openFocusId ? null : prev))}
+                      style={({ pressed }) => [
+                        styles.cardMainPress,
+                        focusedKey === openFocusId && styles.focusedCardPress,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Row gap={SPACING.sm} align="center" style={styles.flexText}>
+                        <CropCircleAvatar
+                          crop={cropKey}
+                          size={44}
+                          backgroundColor="#eaf4ed"
+                        />
+                        <Col gap={3} style={styles.flexText}>
+                          <Text style={styles.sessionTitle} numberOfLines={1}>
+                            {displayTitle}
+                          </Text>
+                          <Text style={[styles.sessionSubtitle, styles.justified]} numberOfLines={2}>
+                            {cropSubtitle && cropSubtitle !== displayTitle
+                              ? `${cropSubtitle} · ${t.monitoringListStarted(startLabel)}`
+                              : t.monitoringListStarted(startLabel)}
+                          </Text>
+                        </Col>
+                      </Row>
+                    </Pressable>
 
-                <Col gap={SPACING.xs}>
-                  <AppText variant="secondarySemi" color={COLORS.textSecondary}>
-                    {t.monitoringSessionCropLabel}
-                  </AppText>
-                  <Row gap={SPACING.sm} wrap>
-                    {SUPPORTED_CROPS.map((crop) => {
-                      const cropLabel = isFil
-                        ? CROP_METADATA[crop].nameFil
-                        : CROP_METADATA[crop].nameEn;
-                      const selected = selectedCrop === crop;
-                      const focusId = `crop-${crop}`;
-                      return (
-                        <Pressable
-                          key={crop}
-                          accessibilityRole="button"
-                          accessibilityLabel={cropLabel}
-                          accessibilityState={{ selected }}
-                          onPress={() => setSelectedCrop(crop)}
-                          onFocus={() => setFocusedKey(focusId)}
-                          onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
-                          style={({ pressed }) => [
-                            styles.cropChip,
-                            selected && styles.cropChipSelected,
-                            focusedKey === focusId && styles.focused,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <CropIllustration crop={crop} size={28} />
-                          <AppText
-                            variant="secondarySemi"
-                            color={selected ? COLORS.primary : COLORS.text}
-                          >
-                            {cropLabel}
-                          </AppText>
-                        </Pressable>
-                      );
-                    })}
+                    {onDeleteSession || onDelete ? (
+                      <BtnSubtle
+                        label={t.delete}
+                        textColor={COLORS.error}
+                        accessibilityLabel={t.monitoringDeleteSessionLabel(displayTitle)}
+                        onPress={() => setPendingDeleteRow(row)}
+                        style={styles.deleteBtn}
+                      />
+                    ) : null}
                   </Row>
+
+                  <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+                    <StatusBadge
+                      variant={completed ? 'healthy' : 'warning'}
+                      label={completed ? t.monitoringListComplete : t.monitoringListPending}
+                    />
+                    <AppText variant="secondarySemi" color={COLORS.textSecondary}>
+                      {t.monitoringProgressSummary(
+                        progress.recordedCount,
+                        progress.totalCount,
+                        progress.percent,
+                      )}
+                    </AppText>
+                  </Row>
+
+                  <View style={styles.progressTrack}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        { width: `${progress.percent}%` },
+                      ]}
+                    />
+                  </View>
                 </Col>
-
-                <FormField
-                  label={t.monitoringSessionNameLabel}
-                  value={sessionLabel}
-                  onChangeText={(text) => {
-                    setSessionLabel(text);
-                    if (labelError && text.trim().length > 0) {
-                      setLabelError(undefined);
-                    }
-                  }}
-                  placeholder={t.monitoringSessionLabelPlaceholder}
-                  error={labelError}
-                  required
-                />
-
-                <Button
-                  label={t.monitoringStartDay1Scan}
-                  variant="primary"
-                  icon="camera"
-                  onPress={handleCreateSubmit}
-                  fullWidth
-                />
-              </Col>
-            </Card>
-          ) : null}
-
-          <Row gap={SPACING.sm} wrap>
-            {filterOptions.map((option) => {
-              const selected = activeFilter === option.key;
-              const focusId = `filter-${option.key}`;
-              return (
-                <Pressable
-                  key={option.key}
-                  accessibilityRole="button"
-                  accessibilityLabel={option.label}
-                  accessibilityState={{ selected }}
-                  onPress={() => handleSelectFilter(option.key)}
-                  onFocus={() => setFocusedKey(focusId)}
-                  onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
-                  style={({ pressed }) => [
-                    styles.filterPill,
-                    selected && styles.filterPillSelected,
-                    focusedKey === focusId && styles.focused,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <AppText
-                    variant="secondarySemi"
-                    color={selected ? COLORS.surface : COLORS.text}
-                  >
-                    {option.label}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </Row>
-
-          {loading && rows.length > 0 ? (
-            <LoadingState label={t.monitoringListLoading} />
-          ) : null}
-
-          {loading && rows.length === 0 ? (
-            <LoadingState label={t.monitoringListLoading} />
-          ) : error && rows.length === 0 ? (
-            <ErrorState
-              title={t.monitoringListError}
-              retryLabel={t.retry}
-              onRetry={onRetry}
-            />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              icon="leaf"
-              title={t.monitoringListEmpty}
-              description={t.monitoringListEmptyDetail}
-              actionLabel={onScan ? t.monitoringListNewPhoto : undefined}
-              onAction={onScan}
-            />
-          ) : visibleRows.length === 0 ? (
-            <EmptyState
-              icon="search"
-              title={t.monitoringListEmpty}
-              description={t.monitoringListSubtitle}
-            />
-          ) : (
-            <Col gap={SPACING.sm}>
-              {visibleRows.map(({ row, progress, completed }) => {
-                const displayTitle = getLocalizedRowTitle(row, isFil);
-                const cropSubtitle = isFil ? row.source.fruitNameFil : row.source.fruitNameEn;
-                const startLabel = row.source.timeLabel || t.monitoringListDateUnavailable;
-                const openFocusId = `open-${row.id}`;
-                return (
-                  <Card key={row.id} style={styles.sessionCard}>
-                    <Col gap={SPACING.sm}>
-                      <Row gap={SPACING.sm} align="center" justify="space-between">
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t.monitoringListOpen(displayTitle)}
-                          onPress={() => onOpen?.(row.sourceScanId)}
-                          onFocus={() => setFocusedKey(openFocusId)}
-                          onBlur={() => setFocusedKey((prev) => (prev === openFocusId ? null : prev))}
-                          style={({ pressed }) => [
-                            styles.cardMainPress,
-                            focusedKey === openFocusId && styles.focusedCardPress,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Row gap={SPACING.sm} align="center" style={{ flex: 1 }}>
-                            <CropIllustration
-                              crop={row.source.fruitKey ?? 'unknown'}
-                              size={44}
-                            />
-                            <Col gap={4} style={{ flex: 1 }}>
-                              <AppText variant="bodySemi" color={COLORS.text}>
-                                {displayTitle}
-                              </AppText>
-                              <AppText variant="secondary" color={COLORS.textSecondary}>
-                                {cropSubtitle && cropSubtitle !== displayTitle
-                                  ? `${cropSubtitle} · ${t.monitoringListStarted(startLabel)}`
-                                  : t.monitoringListStarted(startLabel)}
-                              </AppText>
-                            </Col>
-                          </Row>
-                        </Pressable>
-
-                        {onDeleteSession || onDelete ? (
-                          <IconButton
-                            icon="trash"
-                            size={20}
-                            color={COLORS.error}
-                            accessibilityLabel={t.monitoringDeleteSessionLabel(displayTitle)}
-                            onPress={() => setPendingDeleteRow(row)}
-                            style={styles.deleteBtn}
-                          />
-                        ) : null}
-                      </Row>
-
-                      <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
-                        <Badge
-                          variant={completed ? 'healthy' : 'info'}
-                          icon={completed ? 'check' : 'calendar'}
-                          label={completed ? t.monitoringListComplete : t.monitoringListPending}
-                        />
-                        <AppText variant="secondarySemi" color={COLORS.textSecondary}>
-                          {t.monitoringProgressSummary(
-                            progress.recordedCount,
-                            progress.totalCount,
-                            progress.percent,
-                          )}
-                        </AppText>
-                      </Row>
-
-                      <View style={styles.progressTrack}>
-                        <View
-                          style={[
-                            styles.progressFill,
-                            { width: `${progress.percent}%` },
-                          ]}
-                        />
-                      </View>
-                    </Col>
-                  </Card>
-                );
-              })}
-            </Col>
-          )}
+              </FrostedCard>
+            );
+          })}
         </Col>
-      </ScreenBody>
+      ) : null}
+    </ScrollView>
+  );
 
-      <Dialog
-        visible={pendingDeleteRow !== null}
-        destructive
-        title={t.monitoringDeleteDialogTitle}
-        body={t.monitoringDeleteDialogBody}
-        confirmLabel={t.monitoringDeleteSession}
-        cancelLabel={t.cancel}
-        onCancel={() => setPendingDeleteRow(null)}
-        onConfirm={() => {
-          if (pendingDeleteRow) {
-            onDeleteSession?.(pendingDeleteRow.id);
-            if (onDelete && onDelete !== onDeleteSession) {
-              onDelete(pendingDeleteRow.id);
-            }
+  const dialog = (
+    <Dialog
+      visible={pendingDeleteRow !== null}
+      destructive
+      title={t.monitoringDeleteDialogTitle}
+      body={t.monitoringDeleteDialogBody}
+      confirmLabel={t.monitoringDeleteSession}
+      cancelLabel={t.cancel}
+      onCancel={() => setPendingDeleteRow(null)}
+      onConfirm={() => {
+        if (pendingDeleteRow) {
+          onDeleteSession?.(pendingDeleteRow.id);
+          if (onDelete && onDelete !== onDeleteSession) {
+            onDelete(pendingDeleteRow.id);
           }
-          setPendingDeleteRow(null);
-        }}
-      />
+        }
+        setPendingDeleteRow(null);
+      }}
+    />
+  );
+
+  if (embedded) {
+    return (
+      <View style={[styles.embeddedRoot, style]}>
+        {content}
+        {dialog}
+      </View>
+    );
+  }
+
+  return (
+    <Screen style={style}>
+      {content}
+      {dialog}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  embeddedRoot: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  scroll: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    padding: 14,
+    paddingBottom: SPACING.xl,
+    gap: 12,
+  },
+  topActionBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderRadius: 999,
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
+  },
+  actionBtn: {
+    flex: 1,
+    flexBasis: 150,
+    width: undefined,
+    minHeight: 48,
+  },
+  actionBtnActive: {
+    backgroundColor: COLORS.primarySurface,
+  },
+  filterBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingVertical: 2,
+    alignItems: 'center',
+  },
   filterPill: {
     minHeight: 48,
     minWidth: 48,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   filterPillSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#154d2e',
+  },
+  filterPillUnselected: {
+    backgroundColor: '#e2e8f0',
+  },
+  filterPillText: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+  },
+  filterPillTextSelected: {
+    color: '#ffffff',
+  },
+  filterPillTextUnselected: {
+    color: '#334155',
   },
   cropChip: {
     minHeight: 48,
@@ -463,8 +594,19 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
     backgroundColor: COLORS.primarySurface,
   },
+  emptyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#eaf4ed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTextCol: {
+    alignSelf: 'stretch',
+  },
   sessionCard: {
-    padding: SPACING.md,
+    padding: 14,
   },
   cardMainPress: {
     flex: 1,
@@ -477,11 +619,21 @@ const styles = StyleSheet.create({
     borderColor: COLORS.focus,
     paddingHorizontal: SPACING.xs,
   },
+  sessionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+  },
+  sessionSubtitle: {
+    fontSize: 12,
+    fontFamily: FONTS.regular,
+    color: COLORS.textSecondary,
+  },
   deleteBtn: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 10,
   },
   progressTrack: {
     height: 8,
@@ -492,7 +644,13 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#154d2e',
+  },
+  flexText: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
   },
   focused: {
     borderWidth: 2,

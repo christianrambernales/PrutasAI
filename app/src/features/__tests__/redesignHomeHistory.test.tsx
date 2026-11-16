@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { HomeScreen, HomeScreenProps } from '../home/HomeScreen';
 import { HistoryScreen } from '../history/HistoryScreen';
@@ -8,9 +9,11 @@ import { LanguageProvider, strings } from '../../ui';
 import type { Language } from '../../ui';
 import type { ScanSummary } from '../viewModels';
 
+const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+
 const saved: ScanSummary = {
   id: 'real-local-record-9',
-  emoji: '🥭',
+  emoji: '',
   title: 'Mango',
   status: 'undetermined',
   detail: 'No disease model',
@@ -47,7 +50,7 @@ function homeProps(language: Language = 'EN'): HomeScreenProps {
       subtitle: 'In progress',
     },
     language,
-    fruits: [{ key: 'mango', emoji: '🥭', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2 }],
+    fruits: [{ key: 'mango', emoji: '', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2 }],
     onSetLocation: jest.fn(),
     onToggleLanguage: jest.fn(),
     onScan: jest.fn(),
@@ -69,30 +72,33 @@ it('renders Home Screen without mock stats or variety names', async () => {
       readyModelCount={0}
       totalModelCount={3}
       fruits={[
-        { key: 'mango', name: 'Mango', emoji: '🥭', diseaseCount: 2 },
-        { key: 'banana', name: 'Banana', emoji: '🍌', diseaseCount: 3 },
-        { key: 'papaya', name: 'Papaya', emoji: '🍈', diseaseCount: 1 },
+        { key: 'mango', name: 'Mango', emoji: '', diseaseCount: 2 },
+        { key: 'banana', name: 'Banana', emoji: '', diseaseCount: 3 },
+        { key: 'papaya', name: 'Papaya', emoji: '', diseaseCount: 1 },
       ]}
-      climate={null}
       recentScans={[]}
-      language="EN"
-      onToggleLanguage={jest.fn()}
       onScan={jest.fn()}
       onOpenFruit={jest.fn()}
       onOpenScan={jest.fn()}
       onOpenSettings={jest.fn()}
       onOpenClimate={jest.fn()}
       onViewAllScans={jest.fn()}
-      onSetLocation={jest.fn()}
     />
   );
+  expect(screen.getByTestId('home-green-top-cell')).toBeTruthy();
+  expect(screen.getByTestId('crop-vector-banana')).toBeTruthy();
+  expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
+  expect(screen.getByTestId('crop-vector-papaya')).toBeTruthy();
   expect(screen.getByText(/Scan a fruit/i)).toBeTruthy();
   expect(screen.getByText(/Recent scans/i)).toBeTruthy();
   expect(screen.getByText(/No scans yet/i)).toBeTruthy();
   expect(screen.getByText(/Climate & Suitability/i)).toBeTruthy();
   expect(screen.getByText(/Crop Encyclopedia/i)).toBeTruthy();
+  expect(screen.queryByText(/varieties/i)).toBeNull();
   expect(screen.queryByText(/Carabao/i)).toBeNull();
   expect(screen.queryByText(/#042/)).toBeNull();
+  expect(EMOJI_PATTERN.test(JSON.stringify(screen.toJSON()))).toBe(false);
+  expect(StyleSheet.flatten(screen.getByText(strings('EN').scanBlurb).props.style).textAlign).toBe('justify');
 });
 
 describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
@@ -150,7 +156,7 @@ describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
   it('opens the selected real scan and localized crop identity', async () => {
     const secondScan: ScanSummary = {
       id: 'real-local-record-10',
-      emoji: '🍌',
+      emoji: '',
       title: 'Banana',
       status: 'undetermined',
       detail: 'No disease model',
@@ -302,4 +308,40 @@ it('renders HistoryScreen with Header, search, filter chips, and real scan rows'
 
   await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
   expect(onBackHome).toHaveBeenCalledTimes(1);
+});
+
+it('renders ScanRow with monochrome CropCircleAvatar fallback and zero emojis', async () => {
+  await render(<ScanRow scan={saved} onPress={jest.fn()} />);
+  expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
+  expect(EMOJI_PATTERN.test(JSON.stringify(screen.toJSON()))).toBe(false);
+});
+
+it('supports plain-text soft-delete Dialog and undo Snackbar on HistoryScreen without emojis', async () => {
+  const onDeleteScan = jest.fn();
+  const onUndoDeleteScan = jest.fn();
+  const mango = { ...saved, id: 'scan-m1', title: 'Mango', fruitKey: 'mango' };
+  await render(
+    <HistoryScreen
+      groups={[{ label: 'Today', scans: [mango] }]}
+      filters={[{ key: 'All', label: 'All' }]}
+      activeFilterKey="All"
+      totalLabel="1 scan"
+      query=""
+      onChangeQuery={jest.fn()}
+      onFilter={jest.fn()}
+      onOpenScan={jest.fn()}
+      onDeleteScan={onDeleteScan}
+      onUndoDeleteScan={onUndoDeleteScan}
+    />
+  );
+  expect(EMOJI_PATTERN.test(JSON.stringify(screen.toJSON()))).toBe(false);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete Mango' }));
+  expect(screen.getByTestId('history-delete-dialog')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+  expect(onDeleteScan).toHaveBeenCalledWith('scan-m1');
+  expect(screen.getByTestId('history-undo-snackbar')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+  expect(onUndoDeleteScan).toHaveBeenCalledWith('scan-m1');
 });

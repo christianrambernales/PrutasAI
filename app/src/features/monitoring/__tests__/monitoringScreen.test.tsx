@@ -1,10 +1,12 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MonitoringScreen } from '../MonitoringScreen';
 import type { MonitoringController } from '../useMonitoring';
 import type { MonitoringView } from '../../viewModels';
 import { LanguageProvider, strings } from '../../../ui';
+
+const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
 const BASE_TIME = Date.UTC(2026, 8, 15);
 const DAY_5_TIME = Date.UTC(2026, 8, 19);
@@ -13,7 +15,7 @@ const DAY_10_TIME = Date.UTC(2026, 8, 24);
 const mockView: MonitoringView = {
   id: 'session-123',
   title: 'Test Plot Mango',
-  emoji: '🥭',
+  emoji: '',
   overallTrend: 'unavailable',
   checkpoints: [
     {
@@ -244,7 +246,10 @@ describe('MonitoringScreen', () => {
     );
 
     expect(screen.getByText(`${strings('EN').monitoringObservationLabel}: ${strings('EN').observationBetter}`)).toBeTruthy();
-    expect(screen.getByText('Canopy pruned')).toBeTruthy();
+    const noteNode = screen.getByText('Canopy pruned');
+    expect(noteNode).toBeTruthy();
+    expect(StyleSheet.flatten(noteNode.props.style).textAlign).toBe('justify');
+    expect(EMOJI_PATTERN.test(JSON.stringify(screen.toJSON()))).toBe(false);
     await fireEvent.press(screen.getByRole('button', { name: 'Day 5' }));
     expect(onOpenCheckpoint).toHaveBeenCalledWith(5);
   });

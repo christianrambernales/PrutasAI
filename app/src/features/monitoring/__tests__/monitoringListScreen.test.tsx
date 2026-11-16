@@ -5,13 +5,15 @@ import { MonitoringListScreen, type MonitoringListScreenProps } from '../Monitor
 import type { MonitoringListRow } from '../useMonitoringList';
 import { LanguageProvider, strings } from '../../../ui';
 
+const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+
 const row: MonitoringListRow = {
   id: 'session-a',
   sourceScanId: 'scan-a',
   source: {
     id: 'scan-a',
     title: 'Plot A Mango',
-    emoji: '🥭',
+    emoji: '',
     status: 'undetermined',
     detail: 'No disease model',
     timeLabel: 'Oct 1, 2026',
@@ -106,6 +108,9 @@ describe('MonitoringListScreen', () => {
     await render(<MonitoringListScreen {...p} />);
 
     expect(screen.getByText('Plot A Mango')).toBeTruthy();
+    expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
+    expect(screen.getByTestId('crop-vector-banana')).toBeTruthy();
+    expect(EMOJI_PATTERN.test(JSON.stringify(screen.toJSON()))).toBe(false);
     expect(screen.getByText('2 / 3 (67%)')).toBeTruthy();
     expect(screen.getByText('Plot B Banana')).toBeTruthy();
     expect(screen.getByText('3 / 3 (100%)')).toBeTruthy();

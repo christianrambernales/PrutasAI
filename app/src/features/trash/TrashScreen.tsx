@@ -1,22 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { isSupportedCrop } from '../../core/config/cropMatrix';
 import type { ConversationSummary } from '../../core/db/repositories/conversations';
 import { RETENTION_DAYS } from '../../core/sync/purgeTrash';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
+  BtnOutline,
+  BtnSubtle,
   Col,
   COLORS,
-  CropIllustration,
+  CropCircleAvatar,
   Dialog,
-  EmptyState,
-  Header,
+  FONTS,
+  FrostedCard,
+  GreenTopCell,
   Icon,
   Row,
   Screen,
   SPACING,
+  StatusBadge,
   useLanguage,
   useT,
 } from '../../ui';
@@ -175,62 +177,53 @@ export function TrashScreen({
             const canDelete =
               row.kind === 'scan' ? Boolean(onDeleteScanForever) : Boolean(onDeleteForever);
             const crop =
-              row.fruitKey === 'mango' || row.fruitKey === 'banana' || row.fruitKey === 'papaya'
-                ? row.fruitKey
-                : null;
+              row.fruitKey && isSupportedCrop(row.fruitKey) ? row.fruitKey : 'unknown';
+
             return (
-              <Card key={`${row.kind}-${row.id}`}>
+              <FrostedCard key={`${row.kind}-${row.id}`} style={styles.itemCard}>
                 <Col gap={SPACING.sm}>
                   <Row gap={SPACING.sm} align="center">
-                    <View style={styles.thumb}>
-                      {row.kind === 'scan' && crop ? (
-                        <CropIllustration crop={crop} size={36} />
-                      ) : (
-                        <Icon
-                          name={row.kind === 'scan' ? 'camera' : 'chat'}
-                          size={22}
-                          color={COLORS.primary}
-                        />
-                      )}
-                    </View>
+                    {row.kind === 'scan' ? (
+                      <CropCircleAvatar
+                        crop={crop}
+                        size={44}
+                        backgroundColor="#eaf4ed"
+                      />
+                    ) : (
+                      <View style={styles.chatThumb}>
+                        <Icon name="chat" size={20} color="#154d2e" />
+                      </View>
+                    )}
                     <Col style={styles.rowInfo} gap={4}>
-                      <AppText variant="bodySemi" numberOfLines={2}>
+                      <Text style={styles.itemTitle} numberOfLines={2}>
                         {row.title}
-                      </AppText>
-                      <Row gap={SPACING.xs} align="center" wrap>
-                        <Badge
-                          label={row.retentionLabel}
-                          variant="warning"
-                          icon="calendar"
-                        />
-                      </Row>
+                      </Text>
+                      <StatusBadge variant="warning" label={row.retentionLabel} />
                     </Col>
                   </Row>
 
-                  <Row gap={SPACING.sm} wrap>
-                    <Button
+                  <Row gap={SPACING.sm} wrap align="center">
+                    <BtnOutline
                       label={hasFailed ? t.retry : t.restore}
-                      variant="secondary"
-                      icon="refresh"
+                      icon={<Icon name="refresh" size={18} color="#154d2e" />}
                       disabled={busy}
                       accessibilityLabel={hasFailed ? t.retry : `${t.restore} ${row.title}`}
                       onPress={() => void handleRestoreRow(row)}
-                      style={styles.actionBtn}
+                      style={styles.restoreBtn}
                     />
                     {canDelete ? (
-                      <Button
+                      <BtnSubtle
                         label={t.deleteForever}
-                        variant="outline"
-                        icon="trash"
+                        textColor={COLORS.error}
                         disabled={busy}
                         accessibilityLabel={`${t.deleteForever} ${row.title}`}
                         onPress={() => setPendingDelete(row)}
-                        style={styles.actionBtn}
+                        style={styles.deleteBtn}
                       />
                     ) : null}
                   </Row>
                 </Col>
-              </Card>
+              </FrostedCard>
             );
           })}
         </Col>
@@ -240,39 +233,84 @@ export function TrashScreen({
 
   return (
     <Screen testID="trash-screen">
-      <Header
-        title={t.titleTrash}
-        onBack={onBack}
-        backLabel={t.goBack}
-      />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        <GreenTopCell
+          title={t.titleTrash}
+          subtitle={t.trashSubtitle}
+          rightAction={
+            onBack ? (
+              <BtnSubtle
+                label={t.goBack}
+                textColor="#ffffff"
+                onPress={onBack}
+                accessibilityLabel={t.goBack}
+                style={styles.backBtn}
+              />
+            ) : undefined
+          }
+        />
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-        <Card style={styles.noticeCard}>
+        <FrostedCard
+          surfaceColor={COLORS.warningSurface}
+          accentBorder="amber"
+          style={styles.noticeCard}
+        >
           <Row gap={SPACING.sm} align="center">
             <Icon name="calendar" size={20} color={COLORS.warning} />
-            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+            <AppText
+              variant="secondary"
+              color={COLORS.text}
+              style={[styles.flexText, styles.justified]}
+            >
               {t.trashRetentionNotice}
             </AppText>
           </Row>
-        </Card>
+        </FrostedCard>
 
         {failedId ? (
-          <Card style={styles.errorCard} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            <Row gap={SPACING.sm} align="center">
-              <Icon name="warning" size={20} color={COLORS.error} />
-              <AppText variant="secondarySemi" color={COLORS.error} style={styles.flexText}>
-                {t.localErrorGeneric}
-              </AppText>
-            </Row>
-          </Card>
+          <FrostedCard
+            surfaceColor={COLORS.errorSurface}
+            accentBorder="severe"
+          >
+            <View accessibilityRole="alert" accessibilityLiveRegion="assertive">
+              <Row gap={SPACING.sm} align="center">
+                <Icon name="warning" size={20} color={COLORS.error} />
+                <AppText
+                  variant="secondarySemi"
+                  color={COLORS.error}
+                  style={[styles.flexText, styles.justified]}
+                >
+                  {t.localErrorGeneric}
+                </AppText>
+              </Row>
+            </View>
+          </FrostedCard>
         ) : null}
 
         {totalCount === 0 ? (
-          <EmptyState
-            icon="trash"
-            title={t.trashEmpty}
-            description={t.trashRetentionNotice}
-          />
+          <FrostedCard testID="empty-state" style={styles.emptyCard}>
+            <Col gap={SPACING.md} align="center">
+              <View style={styles.emptyIconCircle}>
+                <Icon name="trash" size={24} color="#154d2e" />
+              </View>
+              <Col gap={SPACING.xs} align="center" style={styles.emptyTextCol}>
+                <AppText variant="heading" center accessibilityRole="header">
+                  {t.trashEmpty}
+                </AppText>
+                <AppText
+                  variant="body"
+                  color={COLORS.textSecondary}
+                  style={styles.justified}
+                >
+                  {t.trashRetentionNotice}
+                </AppText>
+              </Col>
+            </Col>
+          </FrostedCard>
         ) : (
           <Col gap={SPACING.lg}>
             {renderSection(t.trashScansSection, scanRows)}
@@ -307,33 +345,71 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    padding: SPACING.md,
-    gap: SPACING.md,
+    padding: 14,
+    paddingBottom: SPACING.xl,
+    gap: 12,
+  },
+  backBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderRadius: 999,
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
   },
   noticeCard: {
-    backgroundColor: COLORS.warningSurface,
     borderColor: COLORS.warning,
+    padding: 14,
   },
-  errorCard: {
-    backgroundColor: COLORS.errorSurface,
-    borderColor: COLORS.error,
+  emptyCard: {
+    padding: SPACING.lg,
   },
-  flexText: {
-    flex: 1,
-  },
-  thumb: {
+  emptyIconCircle: {
     width: 48,
     height: 48,
-    borderRadius: 12,
-    backgroundColor: COLORS.primarySurface,
+    borderRadius: 24,
+    backgroundColor: '#eaf4ed',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  emptyTextCol: {
+    alignSelf: 'stretch',
+  },
+  itemCard: {
+    padding: 14,
+  },
+  chatThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#eaf4ed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   rowInfo: {
     flex: 1,
   },
-  actionBtn: {
+  itemTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
+  },
+  restoreBtn: {
     flex: 1,
+    flexBasis: 130,
+    width: undefined,
     minHeight: 48,
+  },
+  deleteBtn: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
+  },
+  flexText: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
   },
 });

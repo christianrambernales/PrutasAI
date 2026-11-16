@@ -1,35 +1,36 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
-import type { SupportedCrop } from '../../core/config/cropMatrix';
+import { isSupportedCrop, type SupportedCrop } from '../../core/config/cropMatrix';
 import {
   AppText,
-  Badge,
-  type BadgeVariant,
-  Card,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   Col,
   COLORS,
-  CropIllustration,
+  CropCircleAvatar,
   Dialog,
-  EmptyState,
-  ErrorState,
   FONTS,
-  Header,
+  FrostedCard,
+  GreenTopCell,
   Icon,
   IconButton,
-  LoadingState,
   RADIUS,
   Row,
   Screen,
-  SEVERITY_TOKENS,
   Snackbar,
   SPACING,
+  StatusBadge,
+  type StatusBadgeVariant,
   useLanguage,
   useT,
 } from '../../ui';
@@ -75,13 +76,6 @@ export interface HistoryScreenProps {
   onRetry?: () => void;
 }
 
-function asSupportedCrop(fruitKey: string | null | undefined): SupportedCrop | null {
-  if (fruitKey === 'mango' || fruitKey === 'banana' || fruitKey === 'papaya') {
-    return fruitKey;
-  }
-  return null;
-}
-
 function localizedScanTitle(scan: ScanSummary, isFil: boolean, unknownFruit: string): string {
   if (isFil && scan.fruitNameFil) return scan.fruitNameFil;
   if (!isFil && scan.fruitNameEn) return scan.fruitNameEn;
@@ -98,27 +92,25 @@ function localizedScanDetail(scan: ScanSummary, noModelLabel: string): string {
 
 function filterCrop(key: string): SupportedCrop | undefined {
   const lower = key.toLowerCase();
-  if (lower === 'mango' || lower === 'banana' || lower === 'papaya') return lower;
-  return undefined;
+  return isSupportedCrop(lower) ? lower : undefined;
 }
 
-function statusBadgeProps(
+function scanStatusBadge(
   status: ScanSummary['status'],
   t: ReturnType<typeof useT>,
-): { variant: BadgeVariant; icon: (typeof SEVERITY_TOKENS)['mild']['icon']; label: string } {
+): { variant: StatusBadgeVariant; label: string } {
   const normalized = status === 'early' ? 'mild' : status;
-  const token = SEVERITY_TOKENS[normalized] ?? SEVERITY_TOKENS.undetermined;
   switch (normalized) {
     case 'mild':
-      return { variant: 'mild', icon: token.icon, label: t.severityMild };
+      return { variant: 'warning', label: t.severityMild };
     case 'moderate':
-      return { variant: 'moderate', icon: token.icon, label: t.severityModerate };
+      return { variant: 'warning', label: t.severityModerate };
     case 'severe':
-      return { variant: 'severe', icon: token.icon, label: t.severitySevere };
+      return { variant: 'severe', label: t.severitySevere };
     case 'healthy':
-      return { variant: 'healthy', icon: token.icon, label: t.severityHealthy };
+      return { variant: 'healthy', label: t.severityHealthy };
     default:
-      return { variant: 'neutral', icon: token.icon, label: t.severityUndetermined };
+      return { variant: 'offline', label: t.severityUndetermined };
   }
 }
 
@@ -177,21 +169,46 @@ export function HistoryScreen(props: HistoryScreenProps) {
     onUndoDeleteScan?.(id);
   };
 
+  const backTarget = props.onBack ?? props.onBackHome ?? props.onHome;
+
   const body = (
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
     >
+      {!embedded ? (
+        <GreenTopCell
+          title={t.tabHistory}
+          subtitle={
+            isFil
+              ? 'Nakaimbak nang lokal sa device na ito'
+              : 'Stored locally on this device'
+          }
+          rightAction={
+            backTarget ? (
+              <BtnSubtle
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                textColor="#ffffff"
+                onPress={backTarget}
+                style={styles.topBackBtn}
+              />
+            ) : undefined
+          }
+        />
+      ) : null}
+
       {props.offline ? (
-        <Card style={styles.offlineBanner} testID="history-offline-banner">
+        <FrostedCard accentBorder="forest" style={styles.offlineBanner} testID="history-offline-banner">
           <Row gap={SPACING.sm} align="center">
-            <Icon name="wifiOff" size={18} color={COLORS.primary} />
-            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+            <Icon name="wifiOff" size={18} color="#154d2e" />
+            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
               {t.offlineBanner}
             </AppText>
           </Row>
-        </Card>
+        </FrostedCard>
       ) : null}
 
       {/* Search bar */}
@@ -224,7 +241,7 @@ export function HistoryScreen(props: HistoryScreenProps) {
         ) : null}
       </View>
 
-      {/* Filter chips */}
+      {/* Filter chips (zero emojis) */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -246,18 +263,26 @@ export function HistoryScreen(props: HistoryScreenProps) {
               onBlur={() => setFocusedFilterKey(cur => (cur === f.key ? null : cur))}
               style={({ pressed }) => [
                 styles.filterChip,
-                isSelected && styles.filterChipSelected,
+                isSelected ? styles.filterChipSelected : styles.filterChipDefault,
                 pressed && !isSelected && styles.filterChipPressed,
                 isFocused && styles.filterChipFocused,
               ]}
             >
-              {crop ? <CropIllustration crop={crop} size={22} /> : null}
-              <AppText
-                variant="secondarySemi"
-                color={isSelected ? COLORS.cardSurface : COLORS.text}
+              {crop ? (
+                <CropCircleAvatar
+                  crop={crop}
+                  size={22}
+                  backgroundColor={isSelected ? '#ffffff' : '#eaf4ed'}
+                />
+              ) : null}
+              <Text
+                style={[
+                  styles.filterChipText,
+                  isSelected ? styles.filterChipTextSelected : styles.filterChipTextDefault,
+                ]}
               >
                 {f.label}
-              </AppText>
+              </Text>
             </Pressable>
           );
         })}
@@ -269,31 +294,71 @@ export function HistoryScreen(props: HistoryScreenProps) {
         </AppText>
       ) : null}
 
-      {props.loading ? <LoadingState label={t.historyLoading} /> : null}
+      {props.loading ? (
+        <FrostedCard testID="loading-state">
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel={t.historyLoading}
+            accessibilityState={{ busy: true }}
+            accessibilityLiveRegion="polite"
+          >
+            <Row gap={SPACING.md} align="center">
+              <ActivityIndicator size="small" color={COLORS.primary} />
+              <AppText variant="bodySemi">{t.historyLoading}</AppText>
+            </Row>
+          </View>
+        </FrostedCard>
+      ) : null}
 
       {props.error ? (
-        <ErrorState
-          title={t.historyReadError}
-          retryLabel={props.onRetry ? t.retry : undefined}
-          onRetry={props.onRetry}
-        />
+        <FrostedCard testID="error-state" accentBorder="severe">
+          <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Col gap={SPACING.sm}>
+              <Row gap={SPACING.sm} align="flex-start">
+                <Icon name="warning" size={20} color={COLORS.error} />
+                <AppText variant="secondarySemi" color={COLORS.error} style={[styles.flexText, styles.justified]}>
+                  {t.historyReadError}
+                </AppText>
+              </Row>
+              {props.onRetry ? (
+                <BtnOutline label={t.retry} onPress={props.onRetry} />
+              ) : null}
+            </Col>
+          </View>
+        </FrostedCard>
       ) : null}
 
       {!props.loading && !props.error && empty ? (
-        <EmptyState
-          icon={filtered ? 'search' : 'camera'}
-          title={filtered ? t.noScansMatch : t.noScansYet}
-          description={filtered ? t.noScansMatchBlurb : t.noScansYetBlurb}
-          actionLabel={filtered ? t.filterAll : props.onScan ? t.openCamera : undefined}
-          onAction={
-            filtered
-              ? () => {
+        <FrostedCard testID="empty-state">
+          <Col gap={SPACING.md} align="center">
+            <View style={styles.emptyIconCircle}>
+              <Icon name={filtered ? 'search' : 'camera'} size={24} color="#154d2e" />
+            </View>
+            <Col gap={SPACING.xs} align="center" style={styles.emptyTextCol}>
+              <AppText variant="heading" center accessibilityRole="header">
+                {filtered ? t.noScansMatch : t.noScansYet}
+              </AppText>
+              <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+                {filtered ? t.noScansMatchBlurb : t.noScansYetBlurb}
+              </AppText>
+            </Col>
+            {filtered ? (
+              <BtnForestFull
+                label={t.filterAll}
+                onPress={() => {
                   props.onFilter(firstKey);
                   props.onChangeQuery('');
-                }
-              : props.onScan
-          }
-        />
+                }}
+              />
+            ) : props.onScan ? (
+              <BtnForestFull
+                label={t.openCamera}
+                icon={<Icon name="camera" size={18} color="#ffffff" />}
+                onPress={props.onScan}
+              />
+            ) : null}
+          </Col>
+        </FrostedCard>
       ) : null}
 
       {!props.loading && !empty ? (
@@ -308,14 +373,15 @@ export function HistoryScreen(props: HistoryScreenProps) {
                 {group.scans.map(scan => {
                   const title = localizedScanTitle(scan, isFil, t.unknownFruit);
                   const detail = localizedScanDetail(scan, t.scanNoDiseaseModel);
-                  const crop = asSupportedCrop(scan.fruitKey);
+                  const crop =
+                    scan.fruitKey && isSupportedCrop(scan.fruitKey) ? scan.fruitKey : 'unknown';
                   const hasPhoto = Boolean(scan.imageUri) && !imageErrors[scan.id];
                   const isFocused = focusedRowId === scan.id;
-                  const badge = statusBadgeProps(scan.status, t);
+                  const badge = scanStatusBadge(scan.status, t);
 
                   return (
-                    <Card key={scan.id} style={styles.rowCard}>
-                      <Row gap={SPACING.sm} align="center">
+                    <FrostedCard key={scan.id} style={styles.rowCard}>
+                      <Row gap={SPACING.xs} align="center">
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={`${title}, ${detail}, ${scan.timeLabel}`}
@@ -328,51 +394,52 @@ export function HistoryScreen(props: HistoryScreenProps) {
                             isFocused && styles.rowFocused,
                           ]}
                         >
-                          <View style={styles.thumbBox}>
-                            {hasPhoto ? (
-                              <Image
-                                source={{ uri: scan.imageUri }}
-                                style={styles.thumbImage}
-                                onError={() => setImageErrors(prev => ({ ...prev, [scan.id]: true }))}
-                                accessibilityIgnoresInvertColors
-                              />
-                            ) : crop ? (
-                              <CropIllustration crop={crop} size={36} />
-                            ) : (
-                              <Icon name="camera" size={22} color={COLORS.primary} />
-                            )}
-                          </View>
+                          {hasPhoto ? (
+                            <Image
+                              source={{ uri: scan.imageUri }}
+                              style={styles.thumbImage}
+                              onError={() => setImageErrors(prev => ({ ...prev, [scan.id]: true }))}
+                              accessibilityIgnoresInvertColors
+                            />
+                          ) : imageErrors[scan.id] ? (
+                            <View style={styles.errorThumbBox}>
+                              <AppText variant="xs" color={COLORS.textSecondary} center numberOfLines={2}>
+                                {t.localPhotoUnavailable}
+                              </AppText>
+                            </View>
+                          ) : (
+                            <CropCircleAvatar
+                              crop={crop}
+                              size={44}
+                              backgroundColor="#eaf4ed"
+                            />
+                          )}
 
                           <Col style={styles.rowBody} gap={4}>
                             <Row gap={SPACING.xs} align="center" wrap>
-                              <AppText variant="bodySemi" numberOfLines={1} style={styles.flexText}>
+                              <Text style={styles.cropTitle} numberOfLines={1}>
                                 {title}
-                              </AppText>
-                              <Badge
-                                variant={badge.variant}
-                                icon={badge.icon}
-                                label={badge.label}
-                              />
+                              </Text>
+                              <StatusBadge variant={badge.variant} label={badge.label} />
                             </Row>
-                            <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={2}>
+                            <Text style={[styles.findingText, styles.justified]} numberOfLines={2}>
                               {detail}
-                            </AppText>
-                            <AppText variant="secondary" color={COLORS.textLight}>
-                              {scan.timeLabel}
-                            </AppText>
+                            </Text>
+                            <Text style={styles.recordMeta}>{scan.timeLabel}</Text>
                           </Col>
                         </Pressable>
 
                         {onDeleteScan ? (
-                          <IconButton
-                            icon="trash"
+                          <BtnSubtle
+                            label={t.delete}
                             accessibilityLabel={`${t.delete} ${title}`}
+                            textColor={COLORS.error}
                             onPress={() => setPendingDeleteScan(scan)}
-                            color={COLORS.error}
+                            style={styles.deleteBtn}
                           />
                         ) : null}
                       </Row>
-                    </Card>
+                    </FrostedCard>
                   );
                 })}
               </Col>
@@ -418,11 +485,6 @@ export function HistoryScreen(props: HistoryScreenProps) {
 
   return (
     <Screen testID="history-screen">
-      <Header
-        title={t.tabHistory}
-        onBack={props.onBack ?? props.onBackHome ?? props.onHome}
-        backLabel={t.goBack}
-      />
       {body}
       {overlays}
     </Screen>
@@ -439,15 +501,25 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    padding: SPACING.md,
-    gap: SPACING.md,
+    padding: 14,
+    gap: 12,
+    paddingBottom: SPACING.xl,
+  },
+  topBackBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderRadius: 999,
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
   },
   offlineBanner: {
     backgroundColor: COLORS.primarySurface,
-    borderColor: COLORS.primary,
   },
   flexText: {
     flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -455,10 +527,10 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingLeft: SPACING.md,
     paddingRight: SPACING.xs,
-    borderRadius: RADIUS.md,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.cardSurface,
+    borderColor: 'rgba(21, 77, 46, 0.2)',
+    backgroundColor: '#ffffff',
     gap: SPACING.sm,
   },
   searchContainerFocused: {
@@ -468,30 +540,33 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     minHeight: 48,
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: FONTS.regular,
     color: COLORS.text,
   },
   filterRow: {
     flexDirection: 'row',
-    gap: SPACING.sm,
+    gap: 8,
     paddingVertical: 2,
+    alignItems: 'center',
   },
   filterChip: {
     minHeight: 48,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.cardSurface,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.xs,
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  filterChipDefault: {
+    backgroundColor: '#e2e8f0',
   },
   filterChipSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#154d2e',
   },
   filterChipPressed: {
     backgroundColor: COLORS.primarySurface,
@@ -500,16 +575,38 @@ const styles = StyleSheet.create({
     borderColor: COLORS.focus,
     borderWidth: 2,
   },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+  },
+  filterChipTextDefault: {
+    color: '#334155',
+  },
+  filterChipTextSelected: {
+    color: '#ffffff',
+  },
+  emptyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#eaf4ed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTextCol: {
+    alignSelf: 'stretch',
+  },
   rowCard: {
-    padding: SPACING.sm,
+    padding: 12,
   },
   rowPressable: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: 10,
     minHeight: 56,
-    padding: SPACING.xs,
+    padding: 4,
     borderRadius: RADIUS.md,
   },
   rowPressed: {
@@ -519,20 +616,47 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: COLORS.focus,
   },
-  thumbBox: {
-    width: 52,
-    height: 52,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primarySurface,
+  thumbImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#eaf4ed',
+    flexShrink: 0,
+  },
+  errorThumbBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  thumbImage: {
-    width: 52,
-    height: 52,
+    padding: 2,
+    flexShrink: 0,
   },
   rowBody: {
     flex: 1,
+    minWidth: 0,
+  },
+  cropTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+    flexShrink: 1,
+  },
+  findingText: {
+    fontSize: 13,
+    fontFamily: FONTS.regular,
+    color: COLORS.textSecondary,
+  },
+  recordMeta: {
+    fontSize: 11,
+    fontFamily: FONTS.regular,
+    color: COLORS.textLight,
+  },
+  deleteBtn: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 10,
   },
 });

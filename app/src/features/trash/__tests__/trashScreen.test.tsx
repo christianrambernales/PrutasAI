@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet, Text } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 import { TrashScreen } from '../TrashScreen';
 import { press, pressAsync, textOf } from '../../../testing/interaction';
@@ -6,6 +7,8 @@ import { LanguageProvider, strings, type Language } from '../../../ui';
 import { RouteBody } from '../../../navigation/render/routes';
 import { makeShell } from '../../../testing/shellFixture';
 import type { ScanSummary } from '../../viewModels';
+
+const EMOJI_PATTERN = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
 const TRASHED_CONVERSATIONS = [
   {
@@ -28,7 +31,7 @@ const TRASHED_SCANS: ScanSummary[] = [
   {
     id: 'scan-trash-1',
     fruitKey: 'mango',
-    emoji: '🥭',
+    emoji: '',
     title: 'Mango',
     status: 'undetermined',
     detail: 'No disease model',
@@ -64,6 +67,12 @@ test('empty trash shows the empty message and 15-day retention notice', () => {
   const text = textOf(tree.root);
   expect(text).toContain(t.trashEmpty);
   expect(text).toContain(t.trashRetentionNotice);
+  expect(EMOJI_PATTERN.test(JSON.stringify(tree.toJSON()))).toBe(false);
+  const noticeNodes = tree.root.findAll(
+    node => node.type === Text && node.props.children === t.trashRetentionNotice,
+  );
+  expect(noticeNodes.length).toBeGreaterThanOrEqual(1);
+  expect(StyleSheet.flatten(noticeNodes[0].props.style).textAlign).toBe('justify');
 });
 
 test('lists trashed conversations and trashed scans with 15-day countdown', () => {
