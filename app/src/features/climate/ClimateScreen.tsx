@@ -245,6 +245,7 @@ export function ClimateScreen(props: ClimateScreenProps) {
               accessibilityRole="progressbar"
               accessibilityLabel={t.fetchingWeather}
               accessibilityState={{ busy: true }}
+              accessibilityLiveRegion="polite"
             >
               <ActivityIndicator size="small" color="#154d2e" />
               <AppText variant="bodySemi" color="#154d2e">

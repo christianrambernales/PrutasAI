@@ -570,7 +570,7 @@ test('the navigator mounts on the home tab', () => {
   expect(content).toContain('Scan a fruit');
   expect(content).toContain('Open camera');
   expect(content).toContain('Home');
-  expect(content).toContain('Records');
+  expect(content).toContain('Monitoring');
 });
 
 test('ResetPasswordScreen renders inputs and cancel button', () => {
@@ -848,7 +848,7 @@ test('History renders a model-free row with its local thumbnail, date, fruit and
       groups={[{
         label: 'TODAY',
         scans: [{
-          id: 'scan-1', imageUri: 'file:///owned/mango.jpg', emoji: '🥭',
+          id: 'scan-1', imageUri: 'file:///owned/mango.jpg', emoji: '',
           title: 'Mango', status: 'undetermined', detail: 'No disease model', timeLabel: '09:15', fruitKey: 'mango',
         }],
       }]}
@@ -875,7 +875,7 @@ test('History renders a model-free row with its local thumbnail, date, fruit and
 
 test('History keeps its existing rows visible for loading, offline, and sanitized-error states', () => {
   const scans = [{
-    id: 'scan-1', imageUri: 'file:///owned/mango.jpg', emoji: '🥭',
+    id: 'scan-1', imageUri: 'file:///owned/mango.jpg', emoji: '',
     title: 'Mango', status: 'undetermined' as const, detail: 'No disease model', timeLabel: '09:15', fruitKey: 'mango',
   }];
   const base = {

@@ -99,16 +99,17 @@ export function CropVectorArt({ crop, size, color = '#154d2e', testID }: CropVec
             <View
               style={{
                 position: 'absolute',
-                top: box * 0.28,
-                left: box * 0.08,
-                width: box * 0.8,
-                height: box * 0.44,
+                top: box * 0.3,
+                left: box * 0.09,
+                width: box * 0.82,
+                height: box * 0.38,
                 borderWidth: stroke,
                 borderColor: color,
-                borderRadius: box * 0.36,
-                borderTopLeftRadius: box * 0.08,
-                borderTopRightRadius: box * 0.08,
-                transform: [{ rotate: '-28deg' }],
+                borderTopLeftRadius: box * 0.14,
+                borderTopRightRadius: box * 0.14,
+                borderBottomLeftRadius: box * 0.42,
+                borderBottomRightRadius: box * 0.42,
+                transform: [{ rotate: '-30deg' }],
               }}
             />
             {/* Inner ridge line */}
@@ -116,32 +117,47 @@ export function CropVectorArt({ crop, size, color = '#154d2e', testID }: CropVec
               style={{
                 position: 'absolute',
                 top: box * 0.39,
-                left: box * 0.2,
-                width: box * 0.56,
-                height: box * 0.2,
-                borderBottomWidth: stroke,
+                left: box * 0.21,
+                width: box * 0.54,
+                height: box * 0.18,
+                borderBottomWidth: Math.max(1.25, Number((stroke * 0.78).toFixed(2))),
                 borderColor: color,
                 borderBottomLeftRadius: box * 0.26,
                 borderBottomRightRadius: box * 0.26,
-                transform: [{ rotate: '-28deg' }],
+                transform: [{ rotate: '-30deg' }],
               }}
             />
             {/* Stem tip */}
             <View
               style={{
                 position: 'absolute',
-                top: box * 0.12,
-                right: box * 0.12,
+                top: box * 0.14,
+                right: box * 0.11,
                 width: box * 0.14,
-                height: stroke * 1.1,
+                height: stroke,
                 borderRadius: stroke / 2,
                 backgroundColor: color,
-                transform: [{ rotate: '28deg' }],
+                transform: [{ rotate: '25deg' }],
+              }}
+            />
+            {/* Blossom tip */}
+            <View
+              style={{
+                position: 'absolute',
+                bottom: box * 0.17,
+                left: box * 0.08,
+                width: stroke * 1.1,
+                height: stroke * 1.1,
+                borderRadius: stroke,
+                backgroundColor: color,
               }}
             />
           </>
         );
-      case 'papaya':
+      case 'papaya': {
+        const cavityBorder = Math.max(1.2, Number((stroke * 0.75).toFixed(2)));
+        const seedSize = Math.max(1.5, Number((box * 0.075).toFixed(2)));
+        const seedGap = Math.max(1, Number((box * 0.03).toFixed(2)));
         return (
           <>
             {/* Halved papaya outer outline */}
@@ -166,23 +182,25 @@ export function CropVectorArt({ crop, size, color = '#154d2e', testID }: CropVec
               {/* Inner seed cavity outline */}
               <View
                 style={{
-                  width: box * 0.3,
-                  height: box * 0.48,
-                  borderWidth: Math.max(1.25, stroke * 0.85),
+                  width: box * 0.32,
+                  height: box * 0.5,
+                  borderWidth: cavityBorder,
                   borderColor: color,
                   borderRadius: box * 0.18,
+                  overflow: 'hidden',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: Math.max(2, box * 0.05),
+                  gap: seedGap,
                 }}
               >
-                <View style={{ width: stroke * 1.2, height: stroke * 1.2, borderRadius: stroke, backgroundColor: color }} />
-                <View style={{ width: stroke * 1.2, height: stroke * 1.2, borderRadius: stroke, backgroundColor: color }} />
-                <View style={{ width: stroke * 1.2, height: stroke * 1.2, borderRadius: stroke, backgroundColor: color }} />
+                <View style={{ width: seedSize, height: seedSize, borderRadius: seedSize / 2, backgroundColor: color }} />
+                <View style={{ width: seedSize, height: seedSize, borderRadius: seedSize / 2, backgroundColor: color }} />
+                <View style={{ width: seedSize, height: seedSize, borderRadius: seedSize / 2, backgroundColor: color }} />
               </View>
             </View>
           </>
         );
+      }
       default:
         return (
           <>

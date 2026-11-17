@@ -159,3 +159,24 @@ Per Spec Appendix A, these contradictions in the thesis manuscript sit outside U
   - `ConversationSidebar`, `ResetPasswordScreen`, `LanguagePickScreen`, `ConsentScreen`, `Chip`/`Segmented`/`NoticeBar`, `PrivacyScreen` (5th Gemini/offline-vs-internet card), localized in-scope `ChatScreen` suggestions, `ResultScreen` unverified remedy fallback, and `Langib` naming were updated in the final verification fix pass.
   - Internal JSDoc comments in `app/src/core/ml/registry.ts` and `SEVERITY_TOKENS` hex literal duplication in `app/src/ui/tokens.ts` remain non-user-facing code cleanup candidates.
   - `app/src/core/chat/answer.ts` and `intent.ts` still recognize variety keywords internally if queried directly in chat, though variety identification is removed from all scan, result, and encyclopedia UI surfaces.
+
+---
+
+## 7. Restored `f29cb2a` Visual System & Preserved Feature Alignment
+
+- **Restored Visual Design System (`f29cb2a`):**
+  - Restored `GreenTopCell` botanical gradient header (`#0f2d1b` / `#154d2e` / `#1e663b`), `FrostedCard` elevated glass surfaces with semantic accent borders, `BtnForestFull`, `BtnOrangeFull`, `BtnOutline`, `BtnSubtle`, and `StatusBadge` primitives (`app/src/ui/components/prototype/`).
+  - Restored the 5-weight `PlusJakartaSans` static typography scale (`Regular`, `Medium`, `SemiBold`, `Bold`, `ExtraBold` in `app/src/ui/fontAssets.ts` and `app/src/ui/theme.ts`).
+  - Replaced all UI and crop emojis with monochrome `#154d2e` line-art vectors (`CropCircleAvatar` / `CropVectorArt` for `mango`, `banana`, `papaya`, and `unknown` fallback; `Icon` line-art for camera flash on/off, gallery, and flip/rotate controls). Zero emojis remain across `app/src/ui/`, `app/src/features/`, and `app/src/navigation/`.
+  - Enforced `textAlign: 'justify'` across non-centered header subtitles, body disclosures, notices, chat bubbles/citations, `PrivacyScreen` cards, `ModelStatusView` stages, `VarietyInfoScreen` profiles, and `Dialog` body copy.
+- **Restored Navigation Topology:**
+  - Restored the 4+1 bottom navigation bar (`Home`, `Monitoring`, `Scan` FAB, `Chat`/`Assistant`, `Account`) alongside the dedicated `{ name: 'history' }` route reachable from `HomeScreen` (`View all`) and `MonitoringListScreen` (`History`).
+- **Verified Preserved Functional Features:**
+  - Honest no-model disclosure and explicit `Save scan` / `Discard` lifecycle (`0` DB rows on discard, `1` DB row on save; zero fabricated `96%`, `Carabao`, `SCAN-2026-0043`, `14.17`, or `[Demo Test]`).
+  - Thesis Table 3.3.6 3-crop (`banana`, `mango`, `papaya` — zero varieties) and 7-disease matrix with `disease` (Grad-CAM toggle + offline spray-timing notice), `awareness` (no severity/treatment), and `healthy` result templates, plus `0.85` unsupported-fruit threshold and `too-close`/`too-far` shutter gating.
+  - Real account-scoped Monitoring lifecycle (`{ crop, label }` baseline creation, timestamp-derived `1/3` progress, baseline vs. Day 5/10 comparison, Day 10 cycle restart, and in-app delete `Dialog`), shared 15-day scan + chat `TrashScreen` (Restore, Delete Forever `Dialog`, History undo `Snackbar`, and account-scoped `purgeTrash`), `ClimateScreen` `"Updated"` timestamp + searchable `LocationPickerScreen` + `RainfallChartWithTable` (`"View as table"`), and `ChatScreen` mode badge / PII warning / safety banner / grounded citations, `AccountScreen` `aiAssistant` toggle, 5-card `PrivacyScreen`, plain-language `ModelStatusView`, controlled auth inputs, and 100% EN/FIL parity.
+- **Post-Restoration Verification (`npm run typecheck && npm test`):**
+  - `npm run typecheck` (`app` + `api`): PASS (exit code `0`).
+  - `npm run test:scripts`: `273/273` (`scripts/*.test.mjs`) + `13/13` (`scripts/baseline/*.test.mjs`) PASS.
+  - `npm run test:app` (Jest): `117` suites passed, `2` env-gated live suites skipped (`119` total); `1113` tests passed, `5` skipped (`1118` total), including `acceptanceSuite.test.tsx` (`18/18` passed).
+  - `npm run test:api` (Vitest): `11/11` files, `167/167` tests PASS.

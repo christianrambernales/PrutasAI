@@ -56,7 +56,7 @@ function screenText(tree: ReactTestRenderer): string {
 
 // --- the systemic guard -----------------------------------------------------
 
-test.each(['Home', 'Records', 'Assistant', 'Account'])(
+test.each(['Home', 'Monitoring', 'Assistant', 'Account'])(
   'every control on the %s tab has a press handler',
   tab => {
     const tree = render(<AppNavigator />);
@@ -69,14 +69,30 @@ test.each(['Home', 'Records', 'Assistant', 'Account'])(
   },
 );
 
+test('every control on the History route has a press handler', () => {
+  const tree = render(<AppNavigator />);
+  press(tree, 'View all');
+
+  const dead = pressableRoles(tree).filter(n => typeof n.props.onPress !== 'function');
+  expect(
+    dead.map(n => n.props.accessibilityLabel ?? textOf(n) ?? '(unlabelled)'),
+  ).toEqual([]);
+});
+
 test('every control has an accessibility label or visible text', () => {
   const tree = render(<AppNavigator />);
-  press(tree, 'Records');
+  press(tree, 'Monitoring');
 
-  const unnamed = pressableRoles(tree).filter(
+  const unnamedMonitoring = pressableRoles(tree).filter(
     n => !n.props.accessibilityLabel && textOf(n).trim() === '',
   );
-  expect(unnamed).toHaveLength(0);
+  expect(unnamedMonitoring).toHaveLength(0);
+
+  press(tree, 'History');
+  const unnamedHistory = pressableRoles(tree).filter(
+    n => !n.props.accessibilityLabel && textOf(n).trim() === '',
+  );
+  expect(unnamedHistory).toHaveLength(0);
 });
 
 // --- chat -------------------------------------------------------------------
@@ -321,16 +337,19 @@ test('opening a stored scan reports what was stored and nothing more', () => {
 
 test('a captured photo is in history afterwards', async () => {
   const tree = render(<AppNavigator />);
-  press(tree, 'Records');
+  press(tree, 'Monitoring');
+  press(tree, 'History');
   expect(screenText(tree)).toContain('No scans yet');
 
+  press(tree, 'Go back');
   press(tree, 'Home');
   press(tree, 'Open camera');
   await pressAsync(tree, 'Take photo');
   await pressAsync(tree, 'Save scan');
 
   press(tree, 'Go back');
-  press(tree, 'Records');
+  press(tree, 'Monitoring');
+  press(tree, 'History');
   const content = screenText(tree);
   // Stored, and stored honestly — the row claims no fruit, because none was
   // identified.

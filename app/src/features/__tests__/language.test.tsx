@@ -147,9 +147,19 @@ test('a translated history filter still selects the same scans', () => {
   press(tree, strings('FIL').viewAll);
   expect(screenText(tree)).toContain('Saging');
 
-  // Filtering to Mangga excludes the Saging scan while keeping the filter key localized.
-  press(tree, strings('FIL').filterMango);
-  expect(screenText(tree)).not.toContain('Saging');
+  // Filtering to Mangga excludes the Saging scan row while keeping the filter key localized.
+  press(tree, `${strings('FIL').filterMango} · 1`);
+  expect(screenText(tree)).toContain('1 sa 2');
+  expect(
+    tree.root.findAll(
+      n => n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel ?? '').startsWith('Saging'),
+    ),
+  ).toHaveLength(0);
+  expect(
+    tree.root.findAll(
+      n => n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel ?? '').startsWith('Mangga'),
+    ).length,
+  ).toBeGreaterThanOrEqual(1);
 });
 
 test('the assistant answers in Filipino once the language is switched', () => {

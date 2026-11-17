@@ -14,8 +14,16 @@ import {
   type DiseaseClassKey,
 } from '../core/config/cropMatrix';
 import { countScans } from '../core/db/repositories/scans';
+import {
+  insertConversation,
+  listTrashedConversations,
+  softDeleteConversation,
+} from '../core/db/repositories/conversations';
 import { seededDb } from '../core/db/testing/scanFixtures';
 import type { PhotoStore } from '../core/files/photoStore';
+import { purgeTrash } from '../core/sync/purgeTrash';
+import { fontAssets } from '../ui/fontAssets';
+import { tabItems } from '../navigation/render/tabs';
 import {
   AppViewport,
   Badge,
@@ -40,6 +48,7 @@ import {
   type Language,
 } from '../ui';
 import { STRING_REVIEW_STATUS } from '../ui/i18n/strings';
+import { AccountScreen } from '../features/account/AccountScreen';
 import {
   EmailConfirmationScreen,
 } from '../features/account/EmailConfirmationScreen';
@@ -59,10 +68,10 @@ import { ClimateScreen } from '../features/climate/ClimateScreen';
 import { HistoryScreen } from '../features/history/HistoryScreen';
 import { matchesFilter, useHistoryFilters } from '../features/history/useHistoryFilters';
 import { HomeScreen } from '../features/home/HomeScreen';
+import { LocationPickerScreen } from '../features/location/LocationPickerScreen';
 import { ModelStatusView } from '../features/modelStatus/ModelStatusView';
 import { MonitoringListScreen } from '../features/monitoring/MonitoringListScreen';
 import { MonitoringScreen } from '../features/monitoring/MonitoringScreen';
-import { RecordsScreen } from '../features/records/RecordsScreen';
 import { CaptureResultScreen } from '../features/result/CaptureResultScreen';
 import { ResultScreen } from '../features/result/ResultScreen';
 import { PrivacyScreen } from '../features/settings/PrivacyScreen';
@@ -711,7 +720,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
         fruitKey: 'mango',
         fruitNameEn: 'Mango',
         fruitNameFil: 'Mangga',
-        emoji: '🥭',
+        emoji: '',
         title: 'Mangga',
         status: 'undetermined',
         detail: 'No model',
@@ -722,7 +731,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
         fruitKey: 'banana',
         fruitNameEn: 'Banana',
         fruitNameFil: 'Saging',
-        emoji: '🍌',
+        emoji: '',
         title: 'Saging',
         status: 'healthy',
         detail: 'Healthy',
@@ -999,9 +1008,52 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
     });
   });
 
-  // 12. 360dp narrow viewport width rendering + Records / Trash / VarietyInfo / Privacy / About
-  describe('Test 12: 360dp narrow viewport rendering & redesigned feature screens', () => {
-    it('renders RecordsScreen, TrashScreen, VarietyInfoScreen, PrivacyScreen, ModelStatusView, HomeScreen, MonitoringListScreen, and MonitoringScreen cleanly at 360dp width', async () => {
+  // 12. 360dp narrow viewport width rendering + restored Home / Monitoring / History / Trash / VarietyInfo / Privacy / About
+  describe('Test 12: 360dp narrow viewport rendering & restored f29cb2a visual system + preserved features', () => {
+    const EMOJI_RX = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+
+    it('enforces zero emojis across app/src/ui, features, and navigation, 5-weight PlusJakartaSans fonts, monochrome crop/camera vectors, and justified copy', async () => {
+      for (const dir of ['ui', 'features', 'navigation']) {
+        const files = collectSourceFiles(path.resolve(__dirname, '..', dir));
+        for (const file of files) {
+          const raw = fs.readFileSync(file, 'utf8');
+          expect(EMOJI_RX.test(raw)).toBe(false);
+        }
+      }
+
+      expect(Object.keys(fontAssets)).toEqual([
+        'PlusJakartaSans-Regular',
+        'PlusJakartaSans-Medium',
+        'PlusJakartaSans-SemiBold',
+        'PlusJakartaSans-Bold',
+        'PlusJakartaSans-ExtraBold',
+      ]);
+      expect(tabItems(strings('EN')).map(item => item.key)).toEqual([
+        'home',
+        'monitoring',
+        'chat',
+        'account',
+      ]);
+
+      await render(
+        <LanguageProvider language="EN">
+          <CaptureScreen
+            onClose={noop}
+            onCapture={noop}
+            onPickGallery={noop}
+            onFlipCamera={noop}
+            onToggleFlash={noop}
+            flashMode="off"
+          />
+        </LanguageProvider>,
+      );
+      expect(screen.getByTestId('camera-flash-button')).toBeTruthy();
+      expect(screen.getByTestId('camera-gallery-button')).toBeTruthy();
+      expect(screen.getByTestId('camera-flip-button')).toBeTruthy();
+      expect(EMOJI_RX.test(JSON.stringify(screen.toJSON()))).toBe(false);
+    });
+
+    it('renders HomeScreen, MonitoringListScreen, HistoryScreen, TrashScreen, VarietyInfoScreen, PrivacyScreen, ModelStatusView, and MonitoringScreen cleanly at 360dp width', async () => {
       // AppViewport constrains web width cleanly
       await render(
         <AppViewport>
@@ -1010,34 +1062,58 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
       );
       expect(screen.getByTestId('app-viewport')).toBeTruthy();
 
-      // RecordsScreen segmented History / Monitoring
+      // Restored Home + Monitoring + History layout at 360dp
+      const onViewAll = jest.fn();
+      const onOpenHistory = jest.fn();
       await render(
         <LanguageProvider language="EN">
           <View style={{ width: 360 }}>
-            <RecordsScreen
-              historyProps={{
-                groups: [],
-                filters: [],
-                activeFilterKey: 'All',
-                totalLabel: '0 scans',
-                query: null,
-                onChangeQuery: noop,
-                onFilter: noop,
-                onOpenScan: noop,
-              }}
-              monitoringProps={{
-                rows: [],
-                onOpen: noop,
-              }}
+            <HomeScreen
+              fruits={[]}
+              climate={null}
+              recentScans={[]}
+              language="EN"
+              onToggleLanguage={noop}
+              onSetLocation={noop}
+              onScan={noop}
+              onOpenFruit={noop}
+              onOpenScan={noop}
+              onOpenSettings={noop}
+              onOpenClimate={noop}
+              onViewAllScans={onViewAll}
+            />
+            <MonitoringListScreen
+              rows={[]}
+              onOpen={noop}
+              onOpenHistory={onOpenHistory}
+            />
+            <HistoryScreen
+              groups={[]}
+              filters={[]}
+              activeFilterKey="All"
+              totalLabel="0 scans"
+              query={null}
+              onChangeQuery={noop}
+              onFilter={noop}
+              onOpenScan={noop}
+              onBackHome={noop}
             />
           </View>
         </LanguageProvider>,
       );
-      expect(screen.getByTestId('records-screen')).toBeTruthy();
+      const homeEl = screen.getByTestId('home-screen');
+      expect(homeEl).toBeTruthy();
+      expect(screen.getByTestId('home-green-top-cell')).toBeTruthy();
+      expect(within(homeEl).getAllByTestId('crop-vector-mango').length).toBeGreaterThanOrEqual(1);
+      expect(within(homeEl).getAllByTestId('crop-vector-banana').length).toBeGreaterThanOrEqual(1);
+      expect(within(homeEl).getAllByTestId('crop-vector-papaya').length).toBeGreaterThanOrEqual(1);
+      expect(StyleSheet.flatten(screen.getByText(strings('EN').scanBlurb).props.style).textAlign).toBe('justify');
       expect(screen.getByTestId('history-screen')).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: 'Monitoring' }));
-      expect(screen.getByText('No monitoring sessions yet')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'New monitoring session' })).toBeTruthy();
+      expect(screen.getAllByText('No monitoring sessions yet').length).toBeGreaterThanOrEqual(1);
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').viewAll }));
+      expect(onViewAll).toHaveBeenCalledTimes(1);
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').tabHistory }));
+      expect(onOpenHistory).toHaveBeenCalledTimes(1);
 
       // TrashScreen shared 15-day scan + chat retention
       await render(
@@ -1049,7 +1125,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
                   id: 's1',
                   fruitKey: 'mango',
                   fruitNameEn: 'Mango',
-                  emoji: '🥭',
+                  emoji: '',
                   title: 'Mango',
                   status: 'undetermined',
                   detail: 'No model',
@@ -1075,6 +1151,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
       expect(screen.getByText('Mango')).toBeTruthy();
       expect(screen.getByText('Anthracnose help')).toBeTruthy();
       expect(screen.getAllByText(/15 days left/i).length).toBeGreaterThanOrEqual(2);
+      expect(EMOJI_RX.test(JSON.stringify(screen.toJSON()))).toBe(false);
 
       // VarietyInfoScreen without varieties
       await render(
@@ -1090,7 +1167,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
         expect(encyclopediaJson).not.toContain(variety);
       }
 
-      // PrivacyScreen & plain-language About (ModelStatusView) without developer jargon
+      // PrivacyScreen (5 cards) & plain-language About (ModelStatusView) without developer jargon
       await render(
         <LanguageProvider language="EN">
           <View style={{ width: 360 }}>
@@ -1100,6 +1177,15 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
         </LanguageProvider>,
       );
       expect(screen.getByTestId('privacy-screen')).toBeTruthy();
+      expect(screen.getByText(strings('EN').privacyPhotosOnDeviceTitle)).toBeTruthy();
+      expect(screen.getByText(strings('EN').privacyLocationCoarseTitle)).toBeTruthy();
+      expect(screen.getByText(strings('EN').privacyAccountSyncTitle)).toBeTruthy();
+      expect(screen.getByText(strings('EN').privacyAssistantOnlineTitle)).toBeTruthy();
+      expect(screen.getByText(strings('EN').titleTrash)).toBeTruthy();
+      expect(screen.getByText(strings('EN').trashRetentionNotice)).toBeTruthy();
+      expect(
+        StyleSheet.flatten(screen.getByText(strings('EN').privacyPhotosOnDeviceBody).props.style).textAlign,
+      ).toBe('justify');
       expect(screen.getByText(/Gemini/i)).toBeTruthy();
       expect(screen.getByText(/require an internet connection/i)).toBeTruthy();
       expect(screen.getByTestId('about-screen')).toBeTruthy();
@@ -1108,29 +1194,14 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
         expect(aboutPrivacyJson).not.toMatch(new RegExp(`\\b${jargon}\\b`, 'i'));
       }
 
-      // HomeScreen & MonitoringScreen smoke at 360dp
+      // MonitoringScreen at 360dp
       await render(
         <LanguageProvider language="EN">
           <View style={{ width: 360 }}>
-            <HomeScreen
-              fruits={[]}
-              climate={null}
-              recentScans={[]}
-              language="EN"
-              onToggleLanguage={noop}
-              onSetLocation={noop}
-              onScan={noop}
-              onOpenFruit={noop}
-              onOpenScan={noop}
-              onOpenSettings={noop}
-              onOpenClimate={noop}
-              onViewAllScans={noop}
-            />
-            <MonitoringListScreen rows={[]} onOpen={noop} />
             <MonitoringScreen
               session={{
                 id: 'm1',
-                emoji: '🥭',
+                emoji: '',
                 title: 'Mango Orchard A',
                 overallTrend: 'unavailable',
                 checkpoints: [],
@@ -1140,10 +1211,325 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
           </View>
         </LanguageProvider>,
       );
-      expect(screen.getByTestId('home-screen')).toBeTruthy();
-      expect(screen.getAllByText('No monitoring sessions yet').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Mango Orchard A')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Save observation' })).toBeTruthy();
+    });
+  });
+
+  // 13. Monitoring lifecycle, Trash + account-scoped purge, Climate table/picker, and Chat/Account integration
+  describe('Test 13: Preserved feature contracts (Monitoring, Trash, Climate, Chat, Account)', () => {
+    it('supports Monitoring {crop, label} creation, 1/3 progress, Day 5/10 comparison, Day 10 restart, and delete Dialog', async () => {
+      const onCreateSession = jest.fn();
+      const onDeleteSession = jest.fn();
+      const onStartNewCycle = jest.fn();
+      const baseTime = Date.UTC(2026, 8, 15);
+      const day5Time = Date.UTC(2026, 8, 19);
+      const day10Time = Date.UTC(2026, 8, 24);
+
+      await render(
+        <LanguageProvider language="EN">
+          <MonitoringListScreen
+            rows={[
+              {
+                id: 'sess-1',
+                sourceScanId: 'scan-1',
+                source: {
+                  id: 'scan-1',
+                  title: 'North Mango Plot',
+                  emoji: '',
+                  status: 'undetermined',
+                  detail: 'No disease model',
+                  timeLabel: 'Sep 15',
+                  fruitKey: 'mango',
+                  fruitNameEn: 'Mango',
+                  fruitNameFil: 'Mangga',
+                  createdAtIso: '2026-09-15T00:00:00.000Z',
+                },
+                checkpoints: [
+                  { id: 'cp5', dayNumber: 5, scheduledDate: day5Time, completedDate: null, observation: null, note: null, photoUri: null },
+                  { id: 'cp10', dayNumber: 10, scheduledDate: day10Time, completedDate: null, observation: null, note: null, photoUri: null },
+                ],
+              },
+            ]}
+            onOpen={noop}
+            onCreateSession={onCreateSession}
+            onDeleteSession={onDeleteSession}
+          />
+        </LanguageProvider>,
+      );
+
+      expect(screen.getByText('1 / 3 (33%)')).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').monitoringNewSession }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Papaya' }));
+      await fireEvent.changeText(screen.getByLabelText(strings('EN').monitoringSessionNameLabel), 'South Orchard');
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').monitoringStartDay1Scan }));
+      expect(onCreateSession).toHaveBeenCalledWith({ crop: 'papaya', label: 'South Orchard' });
+
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').monitoringDeleteSessionLabel('North Mango Plot') }));
+      expect(screen.getByTestId('confirm-dialog')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').monitoringDeleteSession }));
+      expect(onDeleteSession).toHaveBeenCalledWith('sess-1');
+
+      const asyncVoid = async () => undefined;
+      const asyncBool = async () => true;
+      const makeMonitoringCtrl = (checkpoints: Array<{
+        id: string;
+        dayNumber: 1 | 5 | 10;
+        status: 'completed' | 'completed_late' | 'due';
+        scheduledDate: number;
+        completedDate: number | null;
+        missingFields: never[];
+        observation: null;
+        note: null;
+        photoUri: string | null;
+      }>) => ({
+        view: {
+          id: 'sess-1',
+          title: 'North Mango Plot',
+          emoji: '',
+          overallTrend: 'unavailable' as const,
+          checkpoints,
+        },
+        loading: false,
+        error: false,
+        saving: false,
+        draft: null,
+        discardConfirmationVisible: false,
+        hasUnsavedChanges: false,
+        reload: asyncVoid,
+        beginCheckpoint: noop,
+        setObservation: noop,
+        setNote: noop,
+        acceptStagedPhoto: asyncVoid,
+        removeStagedPhoto: asyncBool,
+        save: asyncBool,
+        requestBack: asyncBool,
+        cancelDiscard: noop,
+        discard: asyncBool,
+      });
+
+      const completedCheckpoints = [
+        { id: 'cp1', dayNumber: 1 as const, status: 'completed' as const, scheduledDate: baseTime, completedDate: baseTime, missingFields: [], observation: null, note: null, photoUri: 'file:///d1.jpg' },
+        { id: 'cp5', dayNumber: 5 as const, status: 'completed' as const, scheduledDate: day5Time, completedDate: day5Time, missingFields: [], observation: null, note: null, photoUri: 'file:///d5.jpg' },
+        { id: 'cp10', dayNumber: 10 as const, status: 'completed' as const, scheduledDate: day10Time, completedDate: day10Time, missingFields: [], observation: null, note: null, photoUri: 'file:///d10.jpg' },
+      ];
+
+      const monitoringRender = await render(
+        <LanguageProvider language="EN">
+          <MonitoringScreen
+            controller={makeMonitoringCtrl(completedCheckpoints)}
+            baselineLesionPercent={30}
+            latestLesionPercent={18}
+            onStartNewCycle={onStartNewCycle}
+          />
+        </LanguageProvider>,
+      );
+
+      expect(screen.getByText('3 / 3 (100%)')).toBeTruthy();
+      expect(screen.getByText(strings('EN').monitoringBaselineLabel)).toBeTruthy();
+      expect(screen.getByText(strings('EN').monitoringLatestComparison)).toBeTruthy();
+      expect(screen.getByText(strings('EN').monitoringTrendImproving)).toBeTruthy();
+
+      await monitoringRender.rerender(
+        <LanguageProvider language="EN">
+          <MonitoringScreen
+            controller={makeMonitoringCtrl(completedCheckpoints)}
+            baselineLesionPercent={22}
+            latestLesionPercent={30}
+            onStartNewCycle={onStartNewCycle}
+          />
+        </LanguageProvider>,
+      );
+
+      expect(screen.getByText(strings('EN').monitoringTrendWorsening)).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').monitoringRestartCycle }));
+      expect(onStartNewCycle).toHaveBeenCalledTimes(1);
+    });
+
+    it('supports History soft-delete undo Snackbar, Trash Delete Forever Dialog, and account-scoped purgeTrash', async () => {
+      const onDeleteScan = jest.fn();
+      const onUndoDeleteScan = jest.fn();
+      const mangoScan: ScanSummary = {
+        id: 'scan-trash-m1',
+        fruitKey: 'mango',
+        fruitNameEn: 'Mango',
+        emoji: '',
+        title: 'Mango',
+        status: 'undetermined',
+        detail: 'No disease model',
+        timeLabel: 'Today',
+      };
+
+      await render(
+        <LanguageProvider language="EN">
+          <HistoryScreen
+            groups={[{ label: 'Today', scans: [mangoScan] }]}
+            filters={[{ key: 'All', label: 'All · 1' }]}
+            activeFilterKey="All"
+            totalLabel="1 scan"
+            query=""
+            onChangeQuery={noop}
+            onFilter={noop}
+            onOpenScan={noop}
+            onDeleteScan={onDeleteScan}
+            onUndoDeleteScan={onUndoDeleteScan}
+          />
+        </LanguageProvider>,
+      );
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Delete Mango' }));
+      expect(screen.getByTestId('history-delete-dialog')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+      expect(onDeleteScan).toHaveBeenCalledWith('scan-trash-m1');
+      expect(screen.getByTestId('history-undo-snackbar')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+      expect(onUndoDeleteScan).toHaveBeenCalledWith('scan-trash-m1');
+
+      const onDeleteScanForever = jest.fn(async () => undefined);
+      await render(
+        <LanguageProvider language="EN">
+          <TrashScreen
+            scans={[{ ...mangoScan, deletedAt: '2026-10-05T00:00:00.000Z' }]}
+            onRestore={noop}
+            onRestoreScan={noop}
+            onDeleteScanForever={onDeleteScanForever}
+            now={() => new Date('2026-10-06T00:00:00.000Z')}
+          />
+        </LanguageProvider>,
+      );
+
+      await fireEvent.press(screen.getByRole('button', { name: `${strings('EN').deleteForever} Mango` }));
+      expect(screen.getByTestId('trash-delete-dialog')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').deleteForever }));
+      expect(onDeleteScanForever).toHaveBeenCalledWith(['scan-trash-m1']);
+
+      // Account-scoped purgeTrash only purges expired rows in the target account scope
+      const db = seededDb();
+      const oldIso = '2026-09-01T00:00:00.000Z';
+      insertConversation(db, {
+        uuid: 'conv-a',
+        title: 'Account A Chat',
+        deviceId: 'dev-1',
+        createdAt: oldIso,
+        updatedAt: oldIso,
+        accountId: 'acct-a',
+      });
+      insertConversation(db, {
+        uuid: 'conv-b',
+        title: 'Account B Chat',
+        deviceId: 'dev-1',
+        createdAt: oldIso,
+        updatedAt: oldIso,
+        accountId: 'acct-b',
+      });
+      softDeleteConversation(db, 'conv-a', oldIso, { activeAccountId: 'acct-a' });
+      softDeleteConversation(db, 'conv-b', oldIso, { activeAccountId: 'acct-b' });
+
+      const result = await purgeTrash({
+        db,
+        now: () => new Date('2026-10-01T00:00:00.000Z'),
+        deleteRemote: jest.fn(async () => undefined),
+        deleteRemoteScan: jest.fn(async () => undefined),
+        photoStore: new InMemoryPhotoStore(),
+        scope: { activeAccountId: 'acct-a' },
+      });
+      expect(result.purged).toBe(1);
+      expect(listTrashedConversations(db, { activeAccountId: 'acct-a' })).toHaveLength(0);
+      expect(listTrashedConversations(db, { activeAccountId: 'acct-b' })).toHaveLength(1);
+    });
+
+    it('supports Climate table toggle, searchable LocationPickerScreen, Chat online/PII/citations, and AccountScreen aiAssistant toggle', async () => {
+      await render(
+        <LanguageProvider language="EN">
+          <ClimateScreen
+            climate={{
+              place: 'Silang, Cavite',
+              coordsLabel: '14.23, 120.97',
+              freshness: 'cached',
+              freshnessLabel: 'Cached',
+              temperatureC: 28,
+              condition: 'Partly cloudy',
+              feelsLikeLabel: 'Feels like 30°C',
+              humidityPct: 78,
+              rainTodayMm: 4,
+              elevationM: 310,
+              fetchedAt: Date.UTC(2026, 9, 10, 6, 30),
+            }}
+            normals={{
+              monthlyRainMm: [40, 30, 40, 60, 160, 240, 310, 290, 250, 180, 120, 70],
+              annualRainMm: 1790,
+              meanTemperatureC: 27.5,
+              fetchedLabel: 'Oct 10',
+            }}
+            status="ready"
+            hasLocation
+            selectedFruitKey="mango"
+            onSelectFruit={noop}
+            onChangeLocation={noop}
+          />
+        </LanguageProvider>,
+      );
+
+      await fireEvent.press(screen.getByRole('button', { name: strings('EN').viewAsTable }));
+      expect(screen.getByText(strings('EN').tableHeaderMonth)).toBeTruthy();
+      expect(screen.getByText(strings('EN').tableHeaderRainfall)).toBeTruthy();
+
+      await render(
+        <LanguageProvider language="EN">
+          <LocationPickerScreen onChoose={noop} />
+        </LanguageProvider>,
+      );
+      await fireEvent.changeText(screen.getByLabelText(strings('EN').searchAnyTown), 'Silang');
+      expect(screen.getByText('Silang, Cavite')).toBeTruthy();
+      expect(screen.queryByText('Davao City, Davao del Sur')).toBeNull();
+
+      await render(
+        <LanguageProvider language="EN">
+          <ChatScreen
+            messages={[
+              {
+                id: 'm1',
+                role: 'assistant',
+                kind: 'grounded',
+                text: 'Remove infected fruit and keep canopy dry.',
+                verdict: {
+                  fruitEmoji: '',
+                  fruitName: 'Mango',
+                  verdict: 'potentially_suitable',
+                  headline: 'Anthracnose Care',
+                  detail: 'Sanitation and dry canopy.',
+                  evidence: [],
+                  basisLabel: 'Curated local guide',
+                  sourceLabel: 'BPI Mango Production Guide',
+                },
+              },
+            ]}
+            suggestions={[]}
+            curatedWording={false}
+            draft=""
+            onChangeDraft={noop}
+            onSend={noop}
+            onSuggestion={noop}
+          />
+        </LanguageProvider>,
+      );
+      expect(screen.getByText(strings('EN').chatModeOnline)).toBeTruthy();
+      expect(screen.getByText(strings('EN').chatPrivacyWarning)).toBeTruthy();
+      expect(screen.getByText(strings('EN').chatDecisionSupportBanner)).toBeTruthy();
+      expect(screen.getAllByText(/BPI Mango Production Guide/).length).toBeGreaterThanOrEqual(1);
+
+      const onToggleAiAssistant = jest.fn();
+      await render(
+        <LanguageProvider language="EN">
+          <AccountScreen
+            aiAssistant={false}
+            onToggleAiAssistant={onToggleAiAssistant}
+          />
+        </LanguageProvider>,
+      );
+      await fireEvent.press(screen.getByRole('switch', { name: strings('EN').aiAssistant }));
+      expect(onToggleAiAssistant).toHaveBeenCalledTimes(1);
     });
   });
 });

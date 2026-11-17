@@ -199,7 +199,7 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
 
   test('Screen 10 (Variety Info): displays variety-free crop details with thresholds and diseases', () => {
     const text = renderRoute({ name: 'varietyInfo', fruitKey: 'mango' }, shell => {
-      shell.data.fruits = [{ key: 'mango', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2, emoji: '🥭' }];
+      shell.data.fruits = [{ key: 'mango', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2, emoji: '' }];
     });
     expect(text).toContain('General profiles cover Banana, Mango, and Papaya only.');
     expect(text).toMatch(/Agronomic Thresholds|Growing conditions/i);
