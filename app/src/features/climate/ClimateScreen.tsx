@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import {
@@ -13,24 +15,24 @@ import {
 } from '../../core/config/cropMatrix';
 import {
   AppText,
-  Badge,
-  type BadgeVariant,
-  Button,
-  Card,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   Col,
   COLORS,
-  CropIllustration,
-  EmptyState,
-  ErrorState,
-  Header,
+  CropCircleAvatar,
+  FONTS,
+  FrostedCard,
+  type FrostedCardAccent,
+  GreenTopCell,
   Icon,
-  type IconName,
-  LoadingState,
   RADIUS,
   RainfallChartWithTable,
   Row,
   Screen,
   SPACING,
+  StatusBadge,
+  type StatusBadgeVariant,
   useLanguage,
   useT,
 } from '../../ui';
@@ -43,7 +45,14 @@ import type {
 } from '../viewModels';
 
 export type ClimateStatus = 'idle' | 'loading' | 'ready' | 'error';
-export type ClimateEndpointStatus = 'idle' | 'loading' | 'ready' | 'cached' | 'stale' | 'unavailable' | 'error';
+export type ClimateEndpointStatus =
+  | 'idle'
+  | 'loading'
+  | 'ready'
+  | 'cached'
+  | 'stale'
+  | 'unavailable'
+  | 'error';
 
 export interface ClimateScreenProps {
   climate?: ClimateSnapshot | null;
@@ -84,16 +93,16 @@ function formatUpdatedTimestamp(value: number | string | null | undefined): stri
 function verdictBadgeProps(
   verdict: Verdict | undefined,
   t: ReturnType<typeof useT>,
-): { variant: BadgeVariant; icon: IconName; label: string } {
+): { variant: StatusBadgeVariant; accent: FrostedCardAccent; label: string } {
   switch (verdict) {
     case 'suitable':
-      return { variant: 'healthy', icon: 'check', label: t.evidenceOptimal };
+      return { variant: 'healthy', accent: 'healthy', label: t.evidenceOptimal };
     case 'potentially_suitable':
-      return { variant: 'mild', icon: 'info', label: t.evidenceTolerated };
+      return { variant: 'warning', accent: 'amber', label: t.evidenceTolerated };
     case 'unsuitable':
-      return { variant: 'severe', icon: 'warning', label: t.evidenceOutside };
+      return { variant: 'severe', accent: 'severe', label: t.evidenceOutside };
     default:
-      return { variant: 'neutral', icon: 'info', label: t.insufficientData };
+      return { variant: 'offline', accent: 'forest', label: t.insufficientData };
   }
 }
 
@@ -101,18 +110,18 @@ function freshnessBadgeProps(
   freshness: ClimateSnapshot['freshness'] | undefined,
   label: string | undefined,
   t: ReturnType<typeof useT>,
-): { variant: BadgeVariant; icon: IconName; label: string } {
+): { variant: StatusBadgeVariant; label: string } {
   switch (freshness) {
     case 'live':
-      return { variant: 'healthy', icon: 'wifi', label: label || t.freshnessFresh };
+      return { variant: 'healthy', label: label || t.freshnessFresh };
     case 'cached':
-      return { variant: 'info', icon: 'cloud', label: label || t.freshnessCached };
+      return { variant: 'info', label: label || t.freshnessCached };
     case 'stale':
-      return { variant: 'warning', icon: 'warning', label: label || t.freshnessStale };
+      return { variant: 'warning', label: label || t.freshnessStale };
     case 'unavailable':
-      return { variant: 'warning', icon: 'wifiOff', label: label || t.freshnessUnavailable };
+      return { variant: 'warning', label: label || t.freshnessUnavailable };
     default:
-      return { variant: 'neutral', icon: 'info', label: label || t.freshnessCached };
+      return { variant: 'offline', label: label || t.freshnessCached };
   }
 }
 
@@ -147,19 +156,20 @@ export function ClimateScreen(props: ClimateScreenProps) {
     ? (selectedFruitKey.toLowerCase() as SupportedCrop)
     : 'mango';
 
-  const cropTabs = (fruits && fruits.length > 0
-    ? fruits.filter(f => isSupportedCrop(f.key.toLowerCase()))
-    : SUPPORTED_CROPS.map(key => ({
-        key,
-        nameEn: CROP_METADATA[key].nameEn,
-        nameFil: CROP_METADATA[key].nameFil,
-      }))
-  );
+  const cropTabs =
+    fruits && fruits.length > 0
+      ? fruits.filter(f => isSupportedCrop(f.key.toLowerCase()))
+      : SUPPORTED_CROPS.map(key => ({
+          key,
+          nameEn: CROP_METADATA[key].nameEn,
+          nameFil: CROP_METADATA[key].nameFil,
+        }));
 
   const freshness = freshnessBadgeProps(climate?.freshness, climate?.freshnessLabel, t);
   const verdictBadge = verdictBadgeProps(suitability?.verdict, t);
   const safeError = error
-    ? error.replace(/https?:\/\/\S+/gi, '').replace(/\s+\bat\s*$/i, '').trim() || t.climateUnreachable
+    ? error.replace(/https?:\/\/\S+/gi, '').replace(/\s+\bat\s*$/i, '').trim() ||
+      t.climateUnreachable
     : null;
   const hasAnyMetrics =
     climate != null ||
@@ -169,105 +179,169 @@ export function ClimateScreen(props: ClimateScreenProps) {
 
   return (
     <Screen testID="climate-screen">
-      <Header
-        title={t.climateAndSuitability}
-        onBack={onBackHome}
-        backLabel={t.goBack}
-      />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
+        <GreenTopCell
+          testID="climate-top-cell"
+          title={t.climateAndSuitability}
+          subtitle={
+            effectiveHasLocation
+              ? locationDisplay ?? t.homeWeatherAttribution
+              : t.homeWeatherAttribution
+          }
+          badge={
+            effectiveHasLocation && climate
+              ? { label: freshness.label, variant: freshness.variant }
+              : undefined
+          }
+          rightAction={
+            effectiveHasLocation && onChangeLocation ? (
+              <BtnSubtle
+                label={isFil ? 'Palitan' : 'Change'}
+                accessibilityLabel={isFil ? 'Palitan ang lokasyon' : 'Edit location'}
+                textColor="#ffffff"
+                onPress={onChangeLocation}
+                style={styles.topActionBtn}
+              />
+            ) : !effectiveHasLocation && onBackHome ? (
+              <BtnSubtle
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                textColor="#ffffff"
+                onPress={onBackHome}
+                style={styles.topActionBtn}
+              />
+            ) : undefined
+          }
+        />
+
         {!effectiveHasLocation ? (
-          <EmptyState
-            icon="pin"
-            title={t.noLocationSet}
-            description={t.noLocationBlurb}
-            actionLabel={onChangeLocation ? t.chooseLocation : undefined}
-            onAction={onChangeLocation}
-          />
+          <FrostedCard style={styles.card}>
+            <Row gap={SPACING.sm} align="center">
+              <Icon name="pin" size={20} color="#154d2e" />
+              <Text accessibilityRole="header" style={styles.sectionHeader}>
+                {t.noLocationSet}
+              </Text>
+            </Row>
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+              {t.noLocationBlurb}
+            </AppText>
+            {onChangeLocation ? (
+              <BtnForestFull
+                label={t.chooseLocation}
+                icon={<Icon name="pin" size={18} color="#ffffff" />}
+                onPress={onChangeLocation}
+              />
+            ) : null}
+          </FrostedCard>
         ) : status === 'loading' && !climate && !suitability ? (
-          <LoadingState label={t.fetchingWeather} />
+          <FrostedCard style={styles.card}>
+            <Row
+              gap={SPACING.sm}
+              align="center"
+              accessibilityRole="progressbar"
+              accessibilityLabel={t.fetchingWeather}
+              accessibilityState={{ busy: true }}
+            >
+              <ActivityIndicator size="small" color="#154d2e" />
+              <AppText variant="bodySemi" color="#154d2e">
+                {t.fetchingWeather}
+              </AppText>
+            </Row>
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+              {t.fetchingConditions}
+            </AppText>
+          </FrostedCard>
         ) : status === 'error' && !climate && !suitability ? (
-          <ErrorState
-            title={t.climateUnavailable}
-            description={safeError ?? t.climateUnreachable}
-            retryLabel={onRetry ? t.retry : undefined}
-            onRetry={onRetry}
-          />
+          <FrostedCard accentBorder="amber" style={styles.card}>
+            <Row gap={SPACING.sm} align="center">
+              <Icon name="wifiOff" size={20} color="#b45309" />
+              <Text
+                accessibilityRole="header"
+                accessibilityLiveRegion="polite"
+                style={styles.errorHeader}
+              >
+                {t.climateUnavailable}
+              </Text>
+            </Row>
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+              {safeError ?? t.climateUnreachable}
+            </AppText>
+            {onRetry ? (
+              <BtnOutline
+                label={t.retry}
+                icon={<Icon name="refresh" size={16} color="#154d2e" />}
+                onPress={onRetry}
+              />
+            ) : null}
+          </FrostedCard>
         ) : (
           <Col gap={SPACING.md}>
             {safeError ? (
-              <Col
-                gap={SPACING.xs}
-                style={styles.warningBanner}
-                accessibilityRole="alert"
-                accessibilityLiveRegion="polite"
-              >
-                <Row gap={SPACING.xs} align="center">
-                  <Icon name="warning" size={16} color={COLORS.warningText} />
-                  <AppText variant="secondary" color={COLORS.warningText} style={styles.flexText}>
-                    {safeError}
-                  </AppText>
-                </Row>
+              <FrostedCard accentBorder="amber" style={styles.warningBanner}>
+                <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+                  <Row gap={SPACING.xs} align="center">
+                    <Icon name="warning" size={16} color={COLORS.warningText} />
+                    <AppText
+                      variant="secondary"
+                      color={COLORS.warningText}
+                      style={[styles.flexText, styles.justified]}
+                    >
+                      {safeError}
+                    </AppText>
+                  </Row>
+                </View>
                 {onRetry ? (
-                  <Button
+                  <BtnOutline
                     label={t.tryAgain}
-                    variant="secondary"
-                    icon="refresh"
+                    icon={<Icon name="refresh" size={16} color="#154d2e" />}
                     onPress={onRetry}
                   />
                 ) : null}
-              </Col>
+              </FrostedCard>
             ) : null}
 
             {/* 1. Selected Location & Timestamp & Attribution */}
-            <Card>
-              <Col gap={SPACING.sm}>
-                <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
-                  <Row gap={SPACING.xs} align="center" style={styles.flexText}>
-                    <Icon name="pin" size={18} color={COLORS.primary} />
-                    <AppText variant="bodySemi" style={styles.flexText}>
-                      {locationDisplay ?? t.noLocationSet}
-                    </AppText>
-                  </Row>
-                  {climate ? (
-                    <Badge
-                      variant={freshness.variant}
-                      icon={freshness.icon}
-                      label={freshness.label}
-                    />
-                  ) : null}
+            <FrostedCard style={styles.card}>
+              <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
+                <Row gap={SPACING.xs} align="center" style={styles.flexText}>
+                  <Icon name="pin" size={18} color="#154d2e" />
+                  <AppText variant="bodySemi" color="#154d2e" style={styles.flexText}>
+                    {locationDisplay ?? t.noLocationSet}
+                  </AppText>
                 </Row>
-
-                {climate?.coordsLabel ? (
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {climate.coordsLabel}
-                  </AppText>
+                {climate ? (
+                  <StatusBadge variant={freshness.variant} label={freshness.label} />
                 ) : null}
+              </Row>
 
-                {updatedTime ? (
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {t.climateUpdatedAt(updatedTime)}
-                  </AppText>
-                ) : null}
-
-                <AppText variant="secondary" color={COLORS.textLight}>
-                  {t.homeWeatherAttribution}
+              {climate?.coordsLabel ? (
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {climate.coordsLabel}
                 </AppText>
+              ) : null}
 
-                {onChangeLocation ? (
-                  <Button
-                    label={t.changeLocation}
-                    variant="secondary"
-                    icon="pin"
-                    onPress={onChangeLocation}
-                  />
-                ) : null}
-              </Col>
-            </Card>
+              {updatedTime ? (
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {t.climateUpdatedAt(updatedTime)}
+                </AppText>
+              ) : null}
+
+              <AppText variant="secondary" color={COLORS.textLight} style={styles.justified}>
+                {t.homeWeatherAttribution}
+              </AppText>
+
+              {onChangeLocation ? (
+                <BtnOutline
+                  label={t.changeLocation}
+                  icon={<Icon name="pin" size={16} color="#154d2e" />}
+                  onPress={onChangeLocation}
+                />
+              ) : null}
+            </FrostedCard>
 
             {/* 2. Crop Selector */}
             {onSelectFruit && cropTabs.length > 0 ? (
@@ -293,10 +367,16 @@ export function ClimateScreen(props: ClimateScreenProps) {
                         focusedKey === focusId && styles.focused,
                       ]}
                     >
-                      {isSupportedCrop(key) ? <CropIllustration crop={key} size={22} /> : null}
+                      {isSupportedCrop(key) ? (
+                        <CropCircleAvatar
+                          crop={key}
+                          size={22}
+                          backgroundColor={selected ? '#ffffff' : '#eaf4ed'}
+                        />
+                      ) : null}
                       <AppText
                         variant="secondarySemi"
-                        color={selected ? COLORS.cardSurface : COLORS.text}
+                        color={selected ? '#ffffff' : '#154d2e'}
                       >
                         {label}
                       </AppText>
@@ -308,123 +388,124 @@ export function ClimateScreen(props: ClimateScreenProps) {
 
             {/* 3. Suitability Assessment */}
             {suitability || props.suitabilityHeadline ? (
-              <Card>
-                <Col gap={SPACING.sm}>
-                  <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
-                    <Row gap={SPACING.xs} align="center" style={styles.flexText}>
-                      <CropIllustration crop={activeCrop} size={32} />
-                      <AppText variant="heading" style={styles.flexText}>
-                        {suitability?.headline ?? props.suitabilityHeadline}
-                      </AppText>
-                    </Row>
-                    <Row gap={SPACING.xs} wrap>
-                      <Badge
-                        variant={verdictBadge.variant}
-                        icon={verdictBadge.icon}
-                        label={props.seasonLabel ?? verdictBadge.label}
-                      />
-                      {suitability?.provisional ? (
-                        <Badge variant="sample" label={t.sampleBadge} />
-                      ) : null}
-                    </Row>
-                  </Row>
-
-                  {suitability?.provisional ? (
-                    <Row gap={SPACING.xs} align="center" style={styles.warningBanner}>
-                      <Icon name="warning" size={16} color={COLORS.warningText} />
-                      <AppText variant="secondary" color={COLORS.warningText} style={styles.flexText}>
-                        {t.climateProvisionalWarning}
-                      </AppText>
-                    </Row>
-                  ) : null}
-
-                  <AppText variant="body" color={COLORS.textSecondary}>
-                    {suitability?.detail ?? props.rationale ?? t.insufficientDataNotice}
-                  </AppText>
-
-                  {suitability?.evidence && suitability.evidence.length > 0 ? (
-                    <Col gap={SPACING.xs}>
-                      {suitability.evidence.map(item => (
-                        <Row
-                          key={item.label}
-                          justify="space-between"
-                          align="center"
-                          gap={SPACING.xs}
-                          style={styles.evidenceRow}
-                        >
-                          <Col style={styles.flexText} gap={2}>
-                            <AppText variant="secondarySemi">{item.label}</AppText>
-                            <AppText variant="secondary" color={COLORS.textLight}>
-                              {item.rangeLabel}
-                            </AppText>
-                          </Col>
-                          <AppText variant="bodySemi">{item.value}</AppText>
-                        </Row>
-                      ))}
-                    </Col>
-                  ) : null}
-
-                  {suitability?.sourceLabel ? (
-                    <AppText variant="secondary" color={COLORS.textLight}>
-                      {suitability.sourceLabel}
+              <FrostedCard accentBorder={verdictBadge.accent} style={styles.card}>
+                <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
+                  <Row gap={SPACING.xs} align="center" style={styles.flexText}>
+                    <CropCircleAvatar crop={activeCrop} size={34} />
+                    <AppText variant="heading" color="#154d2e" style={styles.flexText}>
+                      {suitability?.headline ?? props.suitabilityHeadline}
                     </AppText>
-                  ) : null}
-                </Col>
-              </Card>
+                  </Row>
+                  <Row gap={SPACING.xs} wrap>
+                    <StatusBadge
+                      variant={verdictBadge.variant}
+                      label={props.seasonLabel ?? verdictBadge.label}
+                    />
+                    {suitability?.provisional ? (
+                      <StatusBadge variant="sample" label={t.sampleBadge} />
+                    ) : null}
+                  </Row>
+                </Row>
+
+                {suitability?.provisional ? (
+                  <Row gap={SPACING.xs} align="center" style={styles.provisionalBanner}>
+                    <Icon name="warning" size={16} color={COLORS.warningText} />
+                    <AppText
+                      variant="secondary"
+                      color={COLORS.warningText}
+                      style={[styles.flexText, styles.justified]}
+                    >
+                      {t.climateProvisionalWarning}
+                    </AppText>
+                  </Row>
+                ) : null}
+
+                <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+                  {suitability?.detail ?? props.rationale ?? t.insufficientDataNotice}
+                </AppText>
+
+                {suitability?.evidence && suitability.evidence.length > 0 ? (
+                  <Col gap={SPACING.xs}>
+                    {suitability.evidence.map(item => (
+                      <Row
+                        key={item.label}
+                        justify="space-between"
+                        align="center"
+                        gap={SPACING.xs}
+                        style={styles.evidenceRow}
+                      >
+                        <Col style={styles.flexText} gap={2}>
+                          <AppText variant="secondarySemi" color="#154d2e">
+                            {item.label}
+                          </AppText>
+                          <AppText variant="secondary" color={COLORS.textLight}>
+                            {item.rangeLabel}
+                          </AppText>
+                        </Col>
+                        <AppText variant="bodySemi">{item.value}</AppText>
+                      </Row>
+                    ))}
+                  </Col>
+                ) : null}
+
+                {suitability?.sourceLabel ? (
+                  <AppText variant="secondary" color={COLORS.textLight} style={styles.justified}>
+                    {suitability.sourceLabel}
+                  </AppText>
+                ) : null}
+              </FrostedCard>
             ) : null}
 
             {/* 4. Current Conditions */}
             {hasAnyMetrics ? (
-              <Card>
-                <Col gap={SPACING.sm}>
-                  <AppText variant="heading" accessibilityRole="header">
-                    {climate?.condition ?? t.climateAndSuitability}
-                  </AppText>
-                  <Row gap={SPACING.sm} wrap>
-                    {climate ? (
-                      <Col style={styles.metricBox} gap={2}>
-                        <Icon name="thermometer" size={18} color={COLORS.accent} />
-                        <AppText variant="bodySemi">{`${climate.temperatureC}°C`}</AppText>
-                        <AppText variant="secondary" color={COLORS.textSecondary}>
-                          {climate.feelsLikeLabel}
-                        </AppText>
-                      </Col>
-                    ) : null}
-                    <Col style={styles.metricBox} gap={2}>
-                      <Icon name="droplet" size={18} color={COLORS.info} />
-                      <AppText variant="bodySemi">
-                        {props.humidity ??
-                          (climate ? `${climate.humidityPct}%` : t.climateMissingElevation)}
-                      </AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {t.humidity}
-                      </AppText>
-                    </Col>
-                    <Col style={styles.metricBox} gap={2}>
-                      <Icon name="cloudRain" size={18} color={COLORS.info} />
-                      <AppText variant="bodySemi">
-                        {props.rainfall ??
-                          (climate ? `${climate.rainTodayMm} mm` : t.climateMissingElevation)}
-                      </AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {t.climateRainfallLabel}
-                      </AppText>
-                    </Col>
-                    <Col style={styles.metricBox} gap={2}>
-                      <Icon name="mountain" size={18} color={COLORS.primary} />
-                      <AppText variant="bodySemi">
-                        {props.elevation ??
-                          (climate?.elevationM != null
-                            ? `${climate.elevationM} m`
-                            : t.climateMissingElevation)}
-                      </AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {t.elevation}
-                      </AppText>
-                    </Col>
-                  </Row>
-                </Col>
-              </Card>
+              <FrostedCard style={styles.card}>
+                <Text accessibilityRole="header" style={styles.sectionHeader}>
+                  {climate?.condition ?? t.climateAndSuitability}
+                </Text>
+                <View style={styles.metricsGrid}>
+                  {climate ? (
+                    <View style={styles.metricItem}>
+                      <Icon name="thermometer" size={18} color={COLORS.accent} />
+                      <Text style={styles.metricValue}>{`${climate.temperatureC}°C`}</Text>
+                      <Text style={styles.metricLabel} numberOfLines={1}>
+                        {climate.feelsLikeLabel}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.metricItem}>
+                    <Icon name="droplet" size={18} color={COLORS.info} />
+                    <Text style={styles.metricValue}>
+                      {props.humidity ??
+                        (climate ? `${climate.humidityPct}%` : t.climateMissingElevation)}
+                    </Text>
+                    <Text style={styles.metricLabel} numberOfLines={1}>
+                      {t.humidity}
+                    </Text>
+                  </View>
+                  <View style={styles.metricItem}>
+                    <Icon name="cloudRain" size={18} color={COLORS.info} />
+                    <Text style={styles.metricValue}>
+                      {props.rainfall ??
+                        (climate ? `${climate.rainTodayMm} mm` : t.climateMissingElevation)}
+                    </Text>
+                    <Text style={styles.metricLabel} numberOfLines={1}>
+                      {t.climateRainfallLabel}
+                    </Text>
+                  </View>
+                  <View style={styles.metricItem}>
+                    <Icon name="mountain" size={18} color="#154d2e" />
+                    <Text style={styles.metricValue}>
+                      {props.elevation ??
+                        (climate?.elevationM != null
+                          ? `${climate.elevationM} m`
+                          : t.climateMissingElevation)}
+                    </Text>
+                    <Text style={styles.metricLabel} numberOfLines={1}>
+                      {t.elevation}
+                    </Text>
+                  </View>
+                </View>
+              </FrostedCard>
             ) : null}
 
             {/* 5. 12-Month Rainfall Normals (with View as table toggle) */}
@@ -437,27 +518,26 @@ export function ClimateScreen(props: ClimateScreenProps) {
                   testID="climate-rainfall-chart"
                 />
                 {normals.fetchedLabel ? (
-                  <AppText variant="secondary" color={COLORS.textLight}>
+                  <AppText variant="secondary" color={COLORS.textLight} style={styles.justified}>
                     {`${normals.fetchedLabel} · ${t.homeWeatherAttribution}`}
                   </AppText>
                 ) : null}
               </Col>
             ) : (
-              <Card>
-                <Col gap={SPACING.xs}>
-                  <AppText variant="bodySemi">{t.monthlyNormals}</AppText>
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {t.climateUnavailable}
-                  </AppText>
-                </Col>
-              </Card>
+              <FrostedCard style={styles.card}>
+                <AppText variant="bodySemi" color="#154d2e">
+                  {t.monthlyNormals}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                  {t.climateUnavailable}
+                </AppText>
+              </FrostedCard>
             )}
 
             {onBackHome ? (
-              <Button
+              <BtnForestFull
                 label={t.goBack}
-                variant="secondary"
-                icon="arrowLeft"
+                icon={<Icon name="arrowLeft" size={18} color="#ffffff" />}
                 onPress={onBackHome}
                 testID="back-to-home-btn"
               />
@@ -472,49 +552,99 @@ export function ClimateScreen(props: ClimateScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
     paddingBottom: SPACING.xl,
+    gap: 12,
+  },
+  topActionBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  card: {
+    gap: 10,
+  },
+  sectionHeader: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+  },
+  errorHeader: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#b45309',
   },
   flexText: {
     flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
   },
   cropChip: {
     minHeight: 48,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
     borderRadius: RADIUS.full,
-    backgroundColor: COLORS.fieldParchment,
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: COLORS.leafBorder,
+    borderColor: '#d1fae5',
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
   },
   cropChipSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#154d2e',
+    borderColor: '#154d2e',
   },
   evidenceRow: {
     paddingVertical: SPACING.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.leafBorder,
+    borderBottomColor: '#e2ece6',
   },
-  metricBox: {
-    minWidth: 130,
-    flexGrow: 1,
-    padding: SPACING.sm,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.fieldParchment,
+  metricsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  metricItem: {
+    minWidth: 120,
+    flex: 1,
+    backgroundColor: '#f8faf9',
+    padding: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: COLORS.leafBorder,
+    borderColor: '#e2ece6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  metricValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+  },
+  metricLabel: {
+    fontSize: 11,
+    fontFamily: FONTS.regular,
+    color: '#475569',
   },
   pressed: {
     opacity: 0.85,
   },
   warningBanner: {
+    backgroundColor: COLORS.warningSurface,
+    gap: 8,
+  },
+  provisionalBanner: {
     backgroundColor: COLORS.warningSurface,
     borderRadius: RADIUS.sm,
     padding: SPACING.sm,

@@ -2,15 +2,15 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   AppText,
-  Button,
-  Card,
-  Col,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   COLORS,
   ErrorSummary,
   FormField,
-  Header,
+  FrostedCard,
+  GreenTopCell,
   Icon,
-  RADIUS,
   Screen,
   SPACING,
   useT,
@@ -61,36 +61,39 @@ export function ResetPasswordScreen(props: ResetPasswordScreenProps) {
   if (succeeded) {
     return (
       <Screen testID="reset-password-screen">
-        <Header title={t.passwordResetSuccessTitle} />
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+        >
+          <GreenTopCell
+            centered
+            headerIcon={
+              <View style={styles.topIconCircle}>
+                <Icon name="check" size={28} color="#ffffff" />
+              </View>
+            }
+            title={t.passwordResetSuccessTitle}
+          />
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-          <Col gap={SPACING.md}>
-            <Card>
-              <Col gap={SPACING.sm} align="center">
-                <View style={styles.iconBadge}>
-                  <Icon name="check" size={28} color={COLORS.primary} />
-                </View>
-                <AppText
-                  variant="body"
-                  color={COLORS.textSecondary}
-                  center
-                  accessibilityLiveRegion="polite"
-                >
-                  {t.passwordResetSuccessDetail}
-                </AppText>
-              </Col>
-            </Card>
+          <FrostedCard style={styles.card}>
+            <AppText
+              variant="body"
+              color={COLORS.textSecondary}
+              style={styles.justified}
+              accessibilityLiveRegion="polite"
+            >
+              {t.passwordResetSuccessDetail}
+            </AppText>
+          </FrostedCard>
 
-            <Button
-              label={t.done}
-              accessibilityLabel={t.done}
-              variant="primary"
-              onPress={() => {
-                if (props.onDone) props.onDone();
-              }}
-              fullWidth
-            />
-          </Col>
+          <BtnForestFull
+            label={t.done}
+            accessibilityLabel={t.done}
+            onPress={() => {
+              if (props.onDone) props.onDone();
+            }}
+          />
         </ScrollView>
       </Screen>
     );
@@ -102,74 +105,77 @@ export function ResetPasswordScreen(props: ResetPasswordScreenProps) {
 
   return (
     <Screen testID="reset-password-screen">
-      <Header
-        title={t.titleResetPassword}
-        subtitle={t.forgotPasswordSubtitle}
-        onBack={props.onCancel}
-        backLabel={t.cancel}
-      />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Col gap={SPACING.md}>
-          <Card>
-            <Col gap={SPACING.md}>
-              <FormField
-                label={t.newPasswordLabel}
-                value={password}
-                onChangeText={text => {
-                  setPassword(text);
-                  if (localError) setLocalError(null);
-                }}
-                secureTextEntry
-                accessibilityLabel={t.newPasswordLabel}
-                returnKeyType="next"
-                editable={!isBusy}
-                testID="reset-password-new-input"
+        <GreenTopCell
+          testID="reset-password-top-cell"
+          title={t.titleResetPassword}
+          subtitle={t.forgotPasswordSubtitle}
+          rightAction={
+            props.onCancel ? (
+              <BtnSubtle
+                label={t.cancel}
+                accessibilityLabel={t.cancel}
+                textColor="#ffffff"
+                onPress={props.onCancel}
+                style={styles.cancelBtn}
               />
+            ) : undefined
+          }
+        />
 
-              <FormField
-                label={t.confirmPasswordLabel}
-                value={confirmPassword}
-                onChangeText={text => {
-                  setConfirmPassword(text);
-                  if (localError) setLocalError(null);
-                }}
-                secureTextEntry
-                accessibilityLabel={t.confirmPasswordLabel}
-                returnKeyType="done"
-                onSubmitEditing={handleSubmit}
-                editable={!isBusy}
-                testID="reset-password-confirm-input"
-              />
+        <FrostedCard style={styles.card}>
+          <FormField
+            label={t.newPasswordLabel}
+            value={password}
+            onChangeText={text => {
+              setPassword(text);
+              if (localError) setLocalError(null);
+            }}
+            secureTextEntry
+            accessibilityLabel={t.newPasswordLabel}
+            returnKeyType="next"
+            editable={!isBusy}
+            testID="reset-password-new-input"
+          />
 
-              {displayError ? <ErrorSummary errors={[displayError]} /> : null}
+          <FormField
+            label={t.confirmPasswordLabel}
+            value={confirmPassword}
+            onChangeText={text => {
+              setConfirmPassword(text);
+              if (localError) setLocalError(null);
+            }}
+            secureTextEntry
+            accessibilityLabel={t.confirmPasswordLabel}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+            editable={!isBusy}
+            testID="reset-password-confirm-input"
+          />
 
-              <Button
-                label={submitLabel}
-                accessibilityLabel={submitLabel}
-                variant="primary"
-                onPress={handleSubmit}
-                disabled={isBusy}
-                fullWidth
-              />
+          {displayError ? <ErrorSummary errors={[displayError]} /> : null}
 
-              {props.onCancel ? (
-                <Button
-                  label={t.cancel}
-                  accessibilityLabel={t.cancel}
-                  variant="secondary"
-                  onPress={props.onCancel}
-                  disabled={isBusy}
-                  fullWidth
-                />
-              ) : null}
-            </Col>
-          </Card>
-        </Col>
+          <BtnForestFull
+            label={submitLabel}
+            accessibilityLabel={submitLabel}
+            onPress={handleSubmit}
+            disabled={isBusy}
+          />
+
+          {props.onCancel ? (
+            <BtnOutline
+              label={t.cancel}
+              accessibilityLabel={t.cancel}
+              onPress={props.onCancel}
+              disabled={isBusy}
+            />
+          ) : null}
+        </FrostedCard>
       </ScrollView>
     </Screen>
   );
@@ -178,17 +184,33 @@ export function ResetPasswordScreen(props: ResetPasswordScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
   },
-  iconBadge: {
+  cancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  topIconCircle: {
     width: 56,
     height: 56,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primarySurface,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  card: {
+    gap: 12,
+  },
+  justified: {
+    textAlign: 'justify',
   },
 });

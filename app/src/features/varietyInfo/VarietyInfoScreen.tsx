@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleProp,
   StyleSheet,
+  Text,
   View,
   ViewStyle,
 } from 'react-native';
@@ -18,19 +19,21 @@ import {
 } from '../../core/config/cropMatrix';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
+  BtnForestFull,
+  BtnOrangeFull,
+  BtnSubtle,
   Col,
   COLORS,
-  CropIllustration,
-  EmptyState,
-  Header,
+  CropCircleAvatar,
+  FONTS,
+  FrostedCard,
+  GreenTopCell,
   Icon,
   RADIUS,
   Row,
   Screen,
   SPACING,
+  StatusBadge,
   useLanguage,
   useT,
 } from '../../ui';
@@ -185,20 +188,41 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
   if (hasMissingCrop) {
     return (
       <Screen testID="crop-encyclopedia-screen" style={style}>
-        <Header
-          title={t.cropEncyclopediaTitle}
-          onBack={handleBack}
-          backLabel={t.goBack}
-        />
-        <View style={styles.missingWrap}>
-          <EmptyState
-            icon="leaf"
-            title={t.unknownFruit}
-            description={t.cropEncyclopediaNoVarietiesNotice}
-            actionLabel={handleBack ? t.goBack : undefined}
-            onAction={handleBack}
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <GreenTopCell
+            testID="variety-info-top-cell"
+            title={t.cropEncyclopediaTitle}
+            rightAction={
+              handleBack ? (
+                <BtnSubtle
+                  label={t.goBack}
+                  accessibilityLabel={t.goBack}
+                  textColor="#ffffff"
+                  onPress={handleBack}
+                  style={styles.topBackBtn}
+                />
+              ) : undefined
+            }
           />
-        </View>
+          <FrostedCard style={styles.card}>
+            <Row gap={SPACING.sm} align="center">
+              <Icon name="leaf" size={20} color="#154d2e" />
+              <Text accessibilityRole="header" style={styles.sectionHeader}>
+                {t.unknownFruit}
+              </Text>
+            </Row>
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+              {t.cropEncyclopediaNoVarietiesNotice}
+            </AppText>
+            {handleBack ? (
+              <BtnForestFull
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                onPress={handleBack}
+              />
+            ) : null}
+          </FrostedCard>
+        </ScrollView>
       </Screen>
     );
   }
@@ -217,7 +241,11 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
   );
   const matchingDbDiseases = !fruit || fruit.key.toLowerCase() === activeCrop ? diseases : [];
 
-  const displayRequirements: Array<{ label: string; value: string; icon: 'thermometer' | 'cloudRain' | 'mountain' | 'leaf' }> =
+  const displayRequirements: Array<{
+    label: string;
+    value: string;
+    icon: 'thermometer' | 'cloudRain' | 'mountain' | 'leaf';
+  }> =
     requirements && requirements.length > 0
       ? requirements
       : [
@@ -229,26 +257,36 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
 
   return (
     <Screen testID="crop-encyclopedia-screen" style={style}>
-      <Header
-        title={t.cropEncyclopediaTitle}
-        subtitle={cropName}
-        onBack={handleBack}
-        backLabel={t.goBack}
-      />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <GreenTopCell
+          testID="variety-info-top-cell"
+          title={t.cropEncyclopediaTitle}
+          subtitle={`${cropName} (${profile.scientificName})`}
+          rightAction={
+            handleBack ? (
+              <BtnSubtle
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                textColor="#ffffff"
+                onPress={handleBack}
+                style={styles.topBackBtn}
+              />
+            ) : undefined
+          }
+        />
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         {/* General-crop only disclosure */}
-        <Card style={styles.noticeCard}>
+        <FrostedCard accentBorder="forest" style={styles.noticeCard}>
           <Row gap={SPACING.sm} align="center">
-            <Icon name="info" size={20} color={COLORS.primary} />
-            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+            <Icon name="info" size={20} color="#154d2e" />
+            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
               {t.cropEncyclopediaNoVarietiesNotice}
             </AppText>
           </Row>
-        </Card>
+        </FrostedCard>
 
         {/* General crop selector tabs (Mango, Banana, Papaya only — no varieties) */}
-        <Row gap={SPACING.sm} accessibilityRole="tablist">
+        <View style={styles.tabsRow} accessibilityRole="tablist">
           {SUPPORTED_CROPS.map(crop => {
             const cropMeta = CROP_METADATA[crop];
             const label = isFil ? cropMeta.nameFil : cropMeta.nameEn;
@@ -264,30 +302,36 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
                 onFocus={() => setFocusedTab(crop)}
                 onBlur={() => setFocusedTab(cur => (cur === crop ? null : cur))}
                 style={({ pressed }) => [
-                  styles.cropTab,
-                  selected && styles.cropTabSelected,
-                  pressed && !selected && styles.cropTabPressed,
-                  focused && styles.cropTabFocused,
+                  styles.tabBtn,
+                  selected ? styles.tabBtnActive : styles.tabBtnInactive,
+                  pressed && !selected && styles.tabBtnPressed,
+                  focused && styles.tabBtnFocused,
                 ]}
               >
-                <CropIllustration crop={crop} size={28} />
-                <AppText
-                  variant="secondarySemi"
-                  color={selected ? COLORS.cardSurface : COLORS.text}
+                <CropCircleAvatar
+                  crop={crop}
+                  size={24}
+                  backgroundColor={selected ? '#ffffff' : '#eaf4ed'}
+                />
+                <Text
+                  style={[
+                    styles.tabText,
+                    selected ? styles.tabTextActive : styles.tabTextInactive,
+                  ]}
                 >
                   {label}
-                </AppText>
+                </Text>
               </Pressable>
             );
           })}
-        </Row>
+        </View>
 
         {/* Crop header card */}
-        <Card>
+        <FrostedCard style={styles.card}>
           <Row gap={SPACING.md} align="center">
-            <CropIllustration crop={activeCrop} size={52} />
+            <CropCircleAvatar crop={activeCrop} size={52} />
             <Col style={styles.flexText} gap={2}>
-              <AppText variant="heading" accessibilityRole="header">
+              <AppText variant="heading" accessibilityRole="header" color="#154d2e">
                 {cropName}
               </AppText>
               <AppText variant="secondary" color={COLORS.textSecondary}>
@@ -295,113 +339,111 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
               </AppText>
             </Col>
           </Row>
-        </Card>
+        </FrostedCard>
 
         {/* Growing conditions with explicit Sample badges when unverified */}
-        <Card>
-          <Col gap={SPACING.sm}>
-            <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
-              <AppText variant="heading" accessibilityRole="header">
-                {t.growingConditions}
-              </AppText>
-              {!requirementsVerified ? (
-                <Badge variant="sample" icon="info" label={t.sampleBadge} />
-              ) : null}
-            </Row>
+        <FrostedCard style={styles.card}>
+          <View style={styles.headerWithBadge}>
+            <Text accessibilityRole="header" style={styles.sectionHeader}>
+              {t.growingConditions}
+            </Text>
+            {!requirementsVerified ? (
+              <StatusBadge variant="sample" label={t.sampleBadge} />
+            ) : null}
+          </View>
 
-            <Col gap={SPACING.sm}>
-              {displayRequirements.map(req => (
-                <Row key={req.label} justify="space-between" align="center" style={styles.reqRow}>
-                  <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                    <Icon name={req.icon} size={18} color={COLORS.primary} />
-                    <AppText variant="secondary" color={COLORS.textSecondary}>
-                      {req.label}
-                    </AppText>
-                  </Row>
-                  <Row gap={SPACING.xs} align="center">
-                    <AppText variant="bodySemi">{req.value}</AppText>
-                    {!requirementsVerified ? (
-                      <Badge variant="sample" label={t.sampleBadge} />
-                    ) : null}
-                  </Row>
+          <View style={styles.thresholdGrid}>
+            {displayRequirements.map(req => (
+              <View key={req.label} style={styles.thresholdTile}>
+                <Row gap={SPACING.xs} align="center" style={styles.thresholdLabelRow}>
+                  <Icon name={req.icon} size={15} color="#154d2e" />
+                  <Text style={styles.thresholdLabel} numberOfLines={1}>
+                    {req.label}
+                  </Text>
                 </Row>
-              ))}
-            </Col>
-          </Col>
-        </Card>
+                <Row justify="space-between" align="center" wrap gap={4}>
+                  <Text style={styles.thresholdValue}>{req.value}</Text>
+                  {!requirementsVerified ? (
+                    <StatusBadge variant="sample" label={t.sampleBadge} />
+                  ) : null}
+                </Row>
+              </View>
+            ))}
+          </View>
+        </FrostedCard>
 
         {/* In-scope diseases from cropMatrix.ts + local DB */}
-        <Card>
-          <Col gap={SPACING.md}>
-            <AppText variant="heading" accessibilityRole="header">
-              {t.diseases}
-            </AppText>
+        <FrostedCard style={styles.card}>
+          <Text accessibilityRole="header" style={styles.sectionHeader}>
+            {t.diseases}
+          </Text>
 
-            <Col gap={SPACING.sm} accessibilityRole="list">
-              {inScopeDiseases.map(cls => {
-                const dbEntry = matchingDbDiseases.find(
-                  d => d.key.toLowerCase() === cls || d.nameEn.toLowerCase().includes(cls.replace('_', ' ')),
-                );
-                const copy = diseaseDescription(cls, t);
-                const metaEntry = DISEASE_METADATA[cls];
-                const title = dbEntry
-                  ? isFil
-                    ? dbEntry.nameFil
-                    : dbEntry.nameEn
-                  : copy.name;
-                const desc = dbEntry
-                  ? (isFil ? dbEntry.descriptionFil : dbEntry.descriptionEn) ||
-                    dbEntry.descriptionEn ||
-                    copy.cause
-                  : copy.cause;
-                const isAwareness = metaEntry.template === 'awareness';
+          <View style={styles.diseasesCol} accessibilityRole="list">
+            {inScopeDiseases.map(cls => {
+              const dbEntry = matchingDbDiseases.find(
+                d =>
+                  d.key.toLowerCase() === cls ||
+                  d.nameEn.toLowerCase().includes(cls.replace('_', ' ')),
+              );
+              const copy = diseaseDescription(cls, t);
+              const metaEntry = DISEASE_METADATA[cls];
+              const title = dbEntry
+                ? isFil
+                  ? dbEntry.nameFil
+                  : dbEntry.nameEn
+                : copy.name;
+              const desc = dbEntry
+                ? (isFil ? dbEntry.descriptionFil : dbEntry.descriptionEn) ||
+                  dbEntry.descriptionEn ||
+                  copy.cause
+                : copy.cause;
+              const isAwareness = metaEntry.template === 'awareness';
 
-                return (
-                  <View key={cls} style={styles.diseaseBox}>
-                    <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
-                      <AppText variant="bodySemi" style={styles.flexText}>
-                        {title}
-                      </AppText>
-                      {isAwareness ? (
-                        <Badge variant="awareness" icon="info" label={t.severityAwareness} />
-                      ) : null}
-                    </Row>
-                    <AppText variant="secondary" color={COLORS.textSecondary}>
-                      {desc}
-                    </AppText>
-                    <AppText variant="secondary" color={COLORS.text}>
-                      {`${t.resultPreventionLabel}: ${copy.prevention}`}
-                    </AppText>
-                    {dbEntry?.source ? (
-                      <AppText variant="secondary" color={COLORS.textLight}>
-                        {`${t.chatSourceCitation}: ${[
-                          dbEntry.source.citation,
-                          dbEntry.source.detail,
-                          dbEntry.source.retrievedLabel,
-                        ]
-                          .filter(Boolean)
-                          .join(', ')}`}
-                      </AppText>
+              return (
+                <View key={cls} style={styles.diseaseBox}>
+                  <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
+                    <Text style={styles.diseaseTitle}>{title}</Text>
+                    {isAwareness ? (
+                      <StatusBadge variant="info" label={t.severityAwareness} />
                     ) : null}
-                  </View>
-                );
-              })}
-            </Col>
-          </Col>
-        </Card>
+                  </Row>
+                  <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                    {desc}
+                  </AppText>
+                  <AppText variant="secondary" color={COLORS.text} style={styles.justified}>
+                    {`${t.resultPreventionLabel}: ${copy.prevention}`}
+                  </AppText>
+                  {dbEntry?.source ? (
+                    <AppText variant="secondary" color={COLORS.textLight} style={styles.justified}>
+                      {`${t.chatSourceCitation}: ${[
+                        dbEntry.source.citation,
+                        dbEntry.source.detail,
+                        dbEntry.source.retrievedLabel,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}`}
+                    </AppText>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </FrostedCard>
 
         {/* Real local DB sources only — never fabricated */}
         {sources.length > 0 ? (
-          <Card>
+          <FrostedCard style={styles.card}>
+            <Text accessibilityRole="header" style={styles.sectionHeader}>
+              {t.sources}
+            </Text>
             <Col gap={SPACING.sm}>
-              <AppText variant="heading" accessibilityRole="header">
-                {t.sources}
-              </AppText>
               {sources.map((src, index) => (
                 <Col key={`${src.citation}-${index}`} gap={2} style={styles.sourceBox}>
-                  <AppText variant="secondarySemi">{src.citation}</AppText>
+                  <AppText variant="secondarySemi" color="#154d2e">
+                    {src.citation}
+                  </AppText>
                   {src.detail ? (
-                    <AppText variant="secondary" color={COLORS.textSecondary}>
+                    <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
                       {src.detail}
                     </AppText>
                   ) : null}
@@ -413,14 +455,13 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
                 </Col>
               ))}
             </Col>
-          </Card>
+          </FrostedCard>
         ) : null}
 
         {onScanCrop ? (
-          <Button
+          <BtnOrangeFull
             label={t.scanHeadline}
-            variant="primary"
-            icon="camera"
+            icon={<Icon name="camera" size={18} color="#ffffff" />}
             onPress={onScanCrop}
           />
         ) : null}
@@ -432,63 +473,145 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   content: {
     flexGrow: 1,
     padding: SPACING.md,
-    gap: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
   },
-  missingWrap: {
-    padding: SPACING.md,
+  topBackBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   noticeCard: {
-    backgroundColor: COLORS.primarySurface,
-    borderColor: COLORS.primary,
+    backgroundColor: '#eaf4ed',
   },
   flexText: {
     flex: 1,
   },
-  cropTab: {
+  justified: {
+    textAlign: 'justify',
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  tabBtn: {
     flex: 1,
     minHeight: 48,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.md,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.cardSurface,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
-    gap: SPACING.xs,
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    gap: 6,
   },
-  cropTabSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+  tabBtnActive: {
+    backgroundColor: '#fef3c7',
+    borderColor: '#fde68a',
   },
-  cropTabPressed: {
-    backgroundColor: COLORS.primarySurface,
+  tabBtnInactive: {
+    backgroundColor: '#ffffff',
+    borderColor: '#d1fae5',
   },
-  cropTabFocused: {
+  tabBtnPressed: {
+    opacity: 0.85,
+  },
+  tabBtnFocused: {
     borderColor: COLORS.focus,
     borderWidth: 2,
   },
-  reqRow: {
-    paddingVertical: SPACING.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.border,
+  tabText: {
+    fontSize: 13,
+    fontFamily: FONTS.semiBold,
+  },
+  tabTextActive: {
+    color: '#92400e',
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+  },
+  tabTextInactive: {
+    color: '#334155',
+    fontWeight: '600',
+  },
+  card: {
+    gap: 10,
+  },
+  headerWithBadge: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  sectionHeader: {
+    fontSize: 14,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+  },
+  thresholdGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  thresholdTile: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: '#f8faf9',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: '#e2ece6',
+    gap: 4,
+  },
+  thresholdLabelRow: {
+    marginBottom: 2,
+  },
+  thresholdLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+    color: '#154d2e',
+    flex: 1,
+  },
+  thresholdValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+    color: '#1e293b',
+  },
+  diseasesCol: {
+    flexDirection: 'column',
+    gap: 8,
   },
   diseaseBox: {
-    padding: SPACING.sm,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.background,
+    backgroundColor: '#fef2f2',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    gap: SPACING.xs,
+    borderColor: '#fecaca',
+    gap: 4,
+  },
+  diseaseTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#991b1b',
+    flex: 1,
   },
   sourceBox: {
     paddingTop: SPACING.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.border,
+    borderTopColor: '#e2ece6',
   },
 });

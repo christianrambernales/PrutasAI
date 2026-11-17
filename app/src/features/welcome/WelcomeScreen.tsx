@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AppText,
-  Button,
-  Card,
+  BtnOutline,
+  BtnSubtle,
   Col,
   COLORS,
-  CropIllustration,
-  Header,
+  FONTS,
+  FrostedCard,
+  GreenTopCell,
   Icon,
   LoadingState,
-  RADIUS,
   Row,
   Screen,
   SPACING,
@@ -89,173 +89,160 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
 
   return (
     <Screen testID="welcome-screen">
-      <Header title={t.welcomeHeaderTitle} />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
-        <Col gap={SPACING.md}>
-          <Card>
-            <Col gap={SPACING.sm} align="center">
-              <Row gap={SPACING.sm} align="center" justify="center">
-                <CropIllustration crop="mango" size={44} />
-                <CropIllustration crop="banana" size={44} />
-                <CropIllustration crop="papaya" size={44} />
-              </Row>
-              <AppText variant="body" color={COLORS.textSecondary} style={styles.centered}>
-                {t.welcomeSubtitle}
+        <GreenTopCell
+          centered
+          testID="welcome-top-cell"
+          headerIcon={
+            <View style={styles.heroIconCircle}>
+              <Icon name="leaf" size={28} color="#ffffff" />
+            </View>
+          }
+          title={t.welcomeHeaderTitle}
+          subtitle={t.welcomeSubtitle}
+        />
+
+        <FrostedCard style={styles.langCard}>
+          <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
+            <Col style={styles.flexText} gap={2}>
+              <Text style={styles.langTitle}>{t.welcomeSelectLanguage}</Text>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                {t.welcomeLanguageHint}
               </AppText>
             </Col>
-          </Card>
 
-          <Card>
-            <Row justify="space-between" align="center" gap={SPACING.sm} wrap>
-              <Col style={styles.flexText} gap={2}>
-                <AppText variant="bodySemi">{t.welcomeSelectLanguage}</AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {t.welcomeLanguageHint}
-                </AppText>
-              </Col>
-
-              <Row gap={SPACING.xs}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Filipino language"
-                  accessibilityState={{ selected: isFil }}
-                  onPress={() => void onSelectLanguage?.('FIL')}
-                  onFocus={() => setFocusedKey('lang-fil')}
-                  onBlur={() => setFocusedKey(cur => (cur === 'lang-fil' ? null : cur))}
-                  style={({ pressed }) => [
-                    styles.langButton,
-                    isFil && styles.langButtonActive,
-                    pressed && styles.pressed,
-                    focusedKey === 'lang-fil' && styles.focused,
-                  ]}
-                >
-                  <AppText
-                    variant="secondarySemi"
-                    color={isFil ? COLORS.surface : COLORS.text}
-                  >
-                    FIL
-                  </AppText>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="English language"
-                  accessibilityState={{ selected: !isFil }}
-                  onPress={() => void onSelectLanguage?.('EN')}
-                  onFocus={() => setFocusedKey('lang-en')}
-                  onBlur={() => setFocusedKey(cur => (cur === 'lang-en' ? null : cur))}
-                  style={({ pressed }) => [
-                    styles.langButton,
-                    !isFil && styles.langButtonActive,
-                    pressed && styles.pressed,
-                    focusedKey === 'lang-en' && styles.focused,
-                  ]}
-                >
-                  <AppText
-                    variant="secondarySemi"
-                    color={!isFil ? COLORS.surface : COLORS.text}
-                  >
-                    EN
-                  </AppText>
-                </Pressable>
-              </Row>
-            </Row>
-          </Card>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={offlineLabel}
-            accessibilityState={{ selected: lastPath === 'offline', disabled: busy }}
-            disabled={busy}
-            onPress={() => void handlePathPress('offline')}
-            onFocus={() => setFocusedKey('path-offline')}
-            onBlur={() => setFocusedKey(cur => (cur === 'path-offline' ? null : cur))}
-            style={({ pressed }) => [
-              styles.pathCard,
-              styles.pathPrimary,
-              lastPath === 'offline' && styles.pathSelected,
-              pressed && styles.pressed,
-              focusedKey === 'path-offline' && styles.focused,
-            ]}
-          >
-            <Row gap={SPACING.sm} align="flex-start">
-              <View style={styles.pathIconBox}>
-                <Icon name="shield" size={22} color={COLORS.primary} />
-              </View>
-              <Col style={styles.flexText} gap={4}>
-                <AppText variant="bodySemi" color={COLORS.primary}>
-                  {offlineLabel}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {t.welcomePathOfflineDetail}
-                </AppText>
-              </Col>
-            </Row>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={accountLabel}
-            accessibilityState={{ selected: lastPath === 'account', disabled: busy }}
-            disabled={busy}
-            onPress={() => void handlePathPress('account')}
-            onFocus={() => setFocusedKey('path-account')}
-            onBlur={() => setFocusedKey(cur => (cur === 'path-account' ? null : cur))}
-            style={({ pressed }) => [
-              styles.pathCard,
-              lastPath === 'account' && styles.pathSelected,
-              pressed && styles.pressed,
-              focusedKey === 'path-account' && styles.focused,
-            ]}
-          >
-            <Row gap={SPACING.sm} align="flex-start">
-              <View style={styles.pathIconBox}>
-                <Icon name="cloud" size={22} color={COLORS.info} />
-              </View>
-              <Col style={styles.flexText} gap={4}>
-                <AppText variant="bodySemi">{accountLabel}</AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {t.welcomePathAccountDetail}
-                </AppText>
-              </Col>
-            </Row>
-          </Pressable>
-
-          {error ? (
-            <Col gap={SPACING.sm}>
-              <AppText
-                variant="secondarySemi"
-                color={COLORS.error}
-                accessibilityRole="alert"
-                accessibilityLiveRegion="assertive"
+            <Row gap={SPACING.xs}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Filipino language"
+                accessibilityState={{ selected: isFil }}
+                onPress={() => void onSelectLanguage?.('FIL')}
+                onFocus={() => setFocusedKey('lang-fil')}
+                onBlur={() => setFocusedKey(cur => (cur === 'lang-fil' ? null : cur))}
+                style={({ pressed }) => [
+                  styles.langBtn,
+                  isFil ? styles.langBtnActive : styles.langBtnInactive,
+                  pressed && styles.pressed,
+                  focusedKey === 'lang-fil' && styles.focused,
+                ]}
               >
-                {t.onboardingSaveFailed}
+                <Text
+                  style={[
+                    styles.langBtnText,
+                    isFil ? styles.langBtnTextActive : styles.langBtnTextInactive,
+                  ]}
+                >
+                  FIL
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="English language"
+                accessibilityState={{ selected: !isFil }}
+                onPress={() => void onSelectLanguage?.('EN')}
+                onFocus={() => setFocusedKey('lang-en')}
+                onBlur={() => setFocusedKey(cur => (cur === 'lang-en' ? null : cur))}
+                style={({ pressed }) => [
+                  styles.langBtn,
+                  !isFil ? styles.langBtnActive : styles.langBtnInactive,
+                  pressed && styles.pressed,
+                  focusedKey === 'lang-en' && styles.focused,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.langBtnText,
+                    !isFil ? styles.langBtnTextActive : styles.langBtnTextInactive,
+                  ]}
+                >
+                  EN
+                </Text>
+              </Pressable>
+            </Row>
+          </Row>
+        </FrostedCard>
+
+        <FrostedCard
+          accentBorder="forest"
+          surfaceColor={lastPath === 'offline' ? '#eaf4ed' : '#f7fbf8'}
+          onPress={() => void handlePathPress('offline')}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={offlineLabel}
+          accessibilityState={{ selected: lastPath === 'offline', disabled: busy }}
+          style={styles.pathCard}
+        >
+          <Row gap={SPACING.sm} align="flex-start">
+            <View style={styles.pathIconBox}>
+              <Icon name="shield" size={22} color="#154d2e" />
+            </View>
+            <Col style={styles.flexText} gap={4}>
+              <Text style={[styles.pathTitle, styles.path1Title]}>{offlineLabel}</Text>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                {t.welcomePathOfflineDetail}
               </AppText>
-              <Button
-                label={t.retry}
-                onPress={() => {
-                  if (lastPath) void handlePathPress(lastPath);
-                }}
-                variant="secondary"
-              />
             </Col>
-          ) : null}
+          </Row>
+        </FrostedCard>
 
-          {busy ? <LoadingState label={t.signingIn} /> : null}
+        <FrostedCard
+          accentBorder="info"
+          surfaceColor={lastPath === 'account' ? '#f0f9ff' : '#ffffff'}
+          onPress={() => void handlePathPress('account')}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={accountLabel}
+          accessibilityState={{ selected: lastPath === 'account', disabled: busy }}
+          style={styles.pathCard}
+        >
+          <Row gap={SPACING.sm} align="flex-start">
+            <View style={styles.pathIconBoxInfo}>
+              <Icon name="cloud" size={22} color="#0369a1" />
+            </View>
+            <Col style={styles.flexText} gap={4}>
+              <Text style={[styles.pathTitle, styles.path2Title]}>{accountLabel}</Text>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                {t.welcomePathAccountDetail}
+              </AppText>
+            </Col>
+          </Row>
+        </FrostedCard>
 
-          <Button
-            label={t.welcomeAlreadyHaveAccount}
-            variant="ghost"
-            disabled={busy}
-            onPress={() => void handleSignIn()}
-            fullWidth
-          />
-        </Col>
+        {error ? (
+          <Col gap={SPACING.sm}>
+            <AppText
+              variant="secondarySemi"
+              color={COLORS.error}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+              style={styles.justified}
+            >
+              {t.onboardingSaveFailed}
+            </AppText>
+            <BtnOutline
+              label={t.retry}
+              onPress={() => {
+                if (lastPath) void handlePathPress(lastPath);
+              }}
+            />
+          </Col>
+        ) : null}
+
+        {busy ? <LoadingState label={t.signingIn} /> : null}
+
+        <BtnSubtle
+          label={t.welcomeAlreadyHaveAccount}
+          accessibilityLabel={t.welcomeAlreadyHaveAccount}
+          textColor="#154d2e"
+          disabled={busy}
+          onPress={() => void handleSignIn()}
+          style={styles.signInBtn}
+        />
       </ScrollView>
     </Screen>
   );
@@ -264,57 +251,102 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
     paddingBottom: SPACING.xl,
+    gap: 12,
   },
-  centered: {
-    textAlign: 'center',
+  heroIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langCard: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  langTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+  },
+  langBtn: {
+    minWidth: 54,
+    minHeight: 48,
+    paddingHorizontal: SPACING.md,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langBtnActive: {
+    backgroundColor: '#fef3c7',
+    borderColor: '#fde68a',
+  },
+  langBtnInactive: {
+    backgroundColor: '#ffffff',
+    borderColor: '#d1fae5',
+  },
+  langBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    fontFamily: FONTS.bold,
+  },
+  langBtnTextActive: {
+    color: '#92400e',
+  },
+  langBtnTextInactive: {
+    color: '#475569',
   },
   flexText: {
     flex: 1,
   },
-  langButton: {
-    minWidth: 52,
-    minHeight: 48,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.fieldParchment,
-    borderWidth: 1,
-    borderColor: COLORS.leafBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  langButtonActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+  justified: {
+    textAlign: 'justify',
   },
   pathCard: {
-    minHeight: 72,
-    padding: SPACING.md,
-    borderRadius: RADIUS.card,
-    backgroundColor: COLORS.cardSurface,
-    borderWidth: 1.5,
-    borderColor: COLORS.leafBorder,
-  },
-  pathPrimary: {
-    backgroundColor: COLORS.primarySurface,
-    borderColor: COLORS.primary,
-  },
-  pathSelected: {
-    borderWidth: 2,
-    borderColor: COLORS.primaryDark,
+    padding: 16,
   },
   pathIconBox: {
     width: 44,
     height: 44,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+    backgroundColor: '#eaf4ed',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  pathIconBoxInfo: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#e0f2fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  pathTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+  },
+  path1Title: {
+    color: '#154d2e',
+  },
+  path2Title: {
+    color: '#1e293b',
+  },
+  signInBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'center',
   },
   pressed: {
     opacity: 0.85,

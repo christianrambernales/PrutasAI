@@ -4,6 +4,8 @@ import {
   ScrollView,
   StyleProp,
   StyleSheet,
+  Text,
+  View,
   ViewStyle,
 } from 'react-native';
 import {
@@ -13,18 +15,19 @@ import {
 } from '../../core/geo/geocoding';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
+  BtnForestFull,
+  BtnSubtle,
   Col,
   COLORS,
+  FONTS,
   FormField,
-  Header,
+  FrostedCard,
+  GreenTopCell,
   Icon,
-  RADIUS,
   Row,
   Screen,
   SPACING,
+  StatusBadge,
   useT,
 } from '../../ui';
 import { useDeviceLocation } from './useDeviceLocation';
@@ -257,42 +260,57 @@ export function LocationPickerScreen({
 
   return (
     <Screen testID="location-picker-screen" style={style}>
-      <Header
-        title={t.selectLocation}
-        onBack={cancelHandler}
-        backLabel={t.goBack}
-      />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Col gap={SPACING.md}>
-          <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
-            <Icon name="pin" size={16} color={COLORS.primary} />
-            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+        <GreenTopCell
+          testID="location-picker-top-cell"
+          title={t.selectLocation}
+          subtitle={t.coarseLocationSubtitle}
+          rightAction={
+            cancelHandler ? (
+              <BtnSubtle
+                label={t.cancel}
+                accessibilityLabel={t.goBack}
+                textColor="#ffffff"
+                onPress={cancelHandler}
+                style={styles.cancelBtn}
+              />
+            ) : undefined
+          }
+        />
+
+        <FrostedCard accentBorder="forest" style={styles.infoBanner}>
+          <Row gap={SPACING.xs} align="center">
+            <Icon name="pin" size={16} color="#154d2e" />
+            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
               {t.privacyLocationCoarseBody}
             </AppText>
           </Row>
+        </FrostedCard>
 
-          <Button
-            label={isLocating ? t.locating : t.useMyLocation2}
-            variant="primary"
-            icon="pin"
-            disabled={isLocating}
-            onPress={handleUseGps}
-            fullWidth
-            testID="location-gps-button"
-          />
+        <BtnForestFull
+          label={isLocating ? t.locating : t.useMyLocation2}
+          icon={<Icon name="pin" size={18} color="#ffffff" />}
+          disabled={isLocating}
+          onPress={handleUseGps}
+          testID="location-gps-button"
+        />
 
-          {device.status === 'denied' ||
-          device.status === 'blocked' ||
-          device.status === 'error' ? (
-            <Row gap={SPACING.xs} align="center" style={styles.warningBanner}>
+        {device.status === 'denied' ||
+        device.status === 'blocked' ||
+        device.status === 'error' ? (
+          <FrostedCard accentBorder="amber" style={styles.warningBanner}>
+            <Row gap={SPACING.xs} align="center" accessibilityLiveRegion="polite">
               <Icon name="warning" size={16} color={COLORS.warningText} />
-              <AppText variant="secondary" color={COLORS.warningText} style={styles.flexText}>
+              <AppText
+                variant="secondary"
+                color={COLORS.warningText}
+                style={[styles.flexText, styles.justified]}
+              >
                 {device.status === 'blocked'
                   ? t.locationBlocked
                   : device.status === 'denied'
@@ -300,76 +318,77 @@ export function LocationPickerScreen({
                     : t.locationFailed}
               </AppText>
             </Row>
-          ) : null}
+          </FrostedCard>
+        ) : null}
 
-          <Card>
-            <Col gap={SPACING.sm}>
-              <FormField
-                label={t.cityOrMunicipality}
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t.searchAnyTown}
-                accessibilityLabel={t.searchAnyTown}
-                testID="location-search-input"
-              />
+        <FrostedCard style={styles.card}>
+          <FormField
+            label={t.cityOrMunicipality}
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t.searchAnyTown}
+            accessibilityLabel={t.searchAnyTown}
+            testID="location-search-input"
+          />
 
-              {combinedResults.length === 0 ? (
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {t.locationNoMatches}
-                </AppText>
-              ) : (
-                <Col gap={SPACING.xs} accessibilityRole="list">
-                  {combinedResults.map(place => {
-                    const isSelected = selectedLabel === place.label;
-                    const focusId = `${place.label}-${place.latitude}`;
-                    return (
-                      <Pressable
-                        key={focusId}
-                        accessibilityRole="button"
-                        accessibilityLabel={place.label}
-                        accessibilityState={{ selected: isSelected }}
-                        onPress={() => handleSelectPlace(place)}
-                        onFocus={() => setFocusedKey(focusId)}
-                        onBlur={() => setFocusedKey(cur => (cur === focusId ? null : cur))}
-                        style={({ pressed }) => [
-                          styles.placeRow,
-                          isSelected && styles.placeRowSelected,
-                          pressed && !isSelected && styles.pressed,
-                          focusedKey === focusId && styles.focused,
-                        ]}
-                      >
-                        <Row gap={SPACING.xs} align="center" style={styles.flexText}>
-                          <Icon
-                            name="pin"
-                            size={18}
-                            color={isSelected ? COLORS.primary : COLORS.textSecondary}
-                          />
-                          <Col style={styles.flexText} gap={2}>
-                            <AppText variant="bodySemi">{place.label}</AppText>
-                            {place.region ? (
-                              <AppText variant="secondary" color={COLORS.textLight}>
-                                {place.region}
-                              </AppText>
-                            ) : null}
-                          </Col>
-                        </Row>
-                        {isSelected ? (
-                          <Badge
-                            variant="healthy"
-                            icon="check"
-                            label={t.currentLocationBadge}
-                          />
-                        ) : (
-                          <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
-                        )}
-                      </Pressable>
-                    );
-                  })}
-                </Col>
-              )}
-            </Col>
-          </Card>
-        </Col>
+          {combinedResults.length === 0 ? (
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+              {t.locationNoMatches}
+            </AppText>
+          ) : (
+            <View style={styles.presetList} accessibilityRole="list">
+              {combinedResults.map(place => {
+                const isSelected = selectedLabel === place.label;
+                const focusId = `${place.label}-${place.latitude}`;
+                return (
+                  <Pressable
+                    key={focusId}
+                    accessibilityRole="button"
+                    accessibilityLabel={place.label}
+                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => handleSelectPlace(place)}
+                    onFocus={() => setFocusedKey(focusId)}
+                    onBlur={() => setFocusedKey(cur => (cur === focusId ? null : cur))}
+                    style={({ pressed }) => [
+                      styles.presetRow,
+                      isSelected ? styles.presetRowActive : styles.presetRowInactive,
+                      pressed && !isSelected && styles.presetRowPressed,
+                      focusedKey === focusId && styles.focused,
+                    ]}
+                  >
+                    <Row gap={SPACING.xs} align="center" style={styles.flexText}>
+                      <Icon
+                        name="pin"
+                        size={18}
+                        color={isSelected ? '#154d2e' : COLORS.textSecondary}
+                      />
+                      <Col style={styles.flexText} gap={2}>
+                        <Text
+                          style={[
+                            styles.presetText,
+                            isSelected ? styles.presetTextActive : styles.presetTextInactive,
+                          ]}
+                        >
+                          {place.label}
+                        </Text>
+                        {place.region ? (
+                          <AppText variant="secondary" color={COLORS.textLight}>
+                            {place.region}
+                          </AppText>
+                        ) : null}
+                      </Col>
+                    </Row>
+                    {isSelected ? (
+                      <StatusBadge variant="healthy" label={t.currentLocationBadge} />
+                    ) : (
+                      <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </FrostedCard>
       </ScrollView>
     </Screen>
   );
@@ -378,48 +397,76 @@ export function LocationPickerScreen({
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
     paddingBottom: SPACING.xl,
+    gap: 12,
+  },
+  cancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  card: {
+    gap: 10,
   },
   flexText: {
     flex: 1,
   },
-  placeRow: {
+  justified: {
+    textAlign: 'justify',
+  },
+  presetList: {
+    flexDirection: 'column',
+    gap: 6,
+    marginTop: 4,
+  },
+  presetRow: {
     minHeight: 54,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.fieldParchment,
-    borderWidth: 1,
-    borderColor: COLORS.leafBorder,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: SPACING.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 8,
   },
-  placeRowSelected: {
-    backgroundColor: COLORS.primarySurface,
-    borderColor: COLORS.primary,
+  presetRowActive: {
+    backgroundColor: '#eaf4ed',
+    borderColor: '#154d2e',
   },
-  pressed: {
+  presetRowInactive: {
+    backgroundColor: '#f8faf9',
+    borderColor: '#e2ece6',
+  },
+  presetRowPressed: {
     opacity: 0.85,
+    backgroundColor: '#dcfce7',
+  },
+  presetText: {
+    fontSize: 14,
+    fontFamily: FONTS.semiBold,
+  },
+  presetTextActive: {
+    color: '#154d2e',
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+  },
+  presetTextInactive: {
+    color: '#1e293b',
+    fontWeight: '600',
   },
   infoBanner: {
-    backgroundColor: COLORS.primarySurface,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.leafBorder,
+    backgroundColor: '#eaf4ed',
   },
   warningBanner: {
     backgroundColor: COLORS.warningSurface,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.warning,
   },
   focused: {
     borderColor: COLORS.focus,

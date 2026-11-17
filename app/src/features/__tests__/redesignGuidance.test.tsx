@@ -102,7 +102,7 @@ describe('Redesign Guidance (Stage 8)', () => {
     it('renders suitability, Sample provisional disclosure, Open-Meteo attribution, and rainfall chart', async () => {
       const onChangeLocation = jest.fn();
       const insufficientSuitability: Suitability = {
-        fruitEmoji: '🥭',
+        fruitEmoji: '',
         fruitName: 'Mango',
         verdict: 'insufficient_data',
         headline: 'Not enough data',
@@ -323,7 +323,7 @@ describe('Redesign Guidance (Stage 8)', () => {
           <VarietyInfoScreen
             fruit={{
               key: 'mango',
-              emoji: '🥭',
+              emoji: '',
               nameEn: 'Mango',
               nameFil: 'Mangga',
               varietyCount: 2,
@@ -344,6 +344,7 @@ describe('Redesign Guidance (Stage 8)', () => {
         </LanguageProvider>,
       );
 
+      expect(screen.getByTestId('variety-info-top-cell')).toBeTruthy();
       expect(screen.getByText('Crop Encyclopedia')).toBeTruthy();
       expect(screen.getAllByText('Mango').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Mangifera indica')).toBeTruthy();
@@ -357,6 +358,7 @@ describe('Redesign Guidance (Stage 8)', () => {
       expect(screen.getByText('Sources')).toBeTruthy();
       expect(screen.getByText('PCAARRD-DOST Mango ISP')).toBeTruthy();
 
+      expect(screen.queryByText(/Carabao|Pico|Lakatan|Saba|Solo/i)).toBeNull();
       expect(screen.queryByText('Carabao')).toBeNull();
       expect(screen.queryByText('Pico')).toBeNull();
       expect(screen.queryByText('Lakatan')).toBeNull();

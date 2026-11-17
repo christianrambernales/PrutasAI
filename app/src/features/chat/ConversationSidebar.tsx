@@ -115,10 +115,10 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
               <AppText variant="bodySemi" color="#86efac">
                 {t.conversationsTitle}
               </AppText>
-              <AppText variant="secondary" color="#cbd5e1">
+              <AppText variant="secondary" color="#cbd5e1" style={styles.justified}>
                 {t.noSavedConversationsYet}
               </AppText>
-              <AppText variant="secondary" color="#94a3b8">
+              <AppText variant="secondary" color="#94a3b8" style={styles.justified}>
                 {t.startNewConversationWhenReady}
               </AppText>
             </Col>
@@ -235,6 +235,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     justifyContent: 'center',
+  },
+  justified: {
+    textAlign: 'justify',
   },
 });
 

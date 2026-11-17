@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   Col,
   COLORS,
-  Header,
+  Dialog,
+  FONTS,
+  FrostedCard,
+  GreenTopCell,
   Icon,
+  IconButton,
   RADIUS,
   Row,
   Screen,
   SPACING,
+  StatusBadge,
   strings,
   Toggle,
   useLanguage,
@@ -93,6 +98,7 @@ export function AccountScreen(props: AccountScreenProps) {
   const hookT = useT();
   const hookLanguage = useLanguage();
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [aboutModalOpen, setAboutModalOpen] = useState(false);
 
   if (props.confirmationPendingEmail) {
     return (
@@ -112,6 +118,7 @@ export function AccountScreen(props: AccountScreenProps) {
   const isUserLoggedIn =
     props.isLoggedIn !== undefined ? props.isLoggedIn : Boolean(effectiveEmail);
   const effectiveLanguage = props.currentLanguage ?? props.language ?? hookLanguage;
+  const isFil = effectiveLanguage === 'FIL';
   const t = props.currentLanguage || props.language ? strings(effectiveLanguage) : hookT;
   const effectiveLocation = props.currentLocation ?? props.savedLocationLabel;
 
@@ -130,333 +137,406 @@ export function AccountScreen(props: AccountScreenProps) {
 
   return (
     <Screen testID="account-screen">
-      <Header title={t.accountAndSettings} />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Col gap={SPACING.md}>
-          {/* Profile Card */}
-          <Card>
-            <Col gap={SPACING.md}>
-              <Row gap={SPACING.sm} align="center">
-                <View style={styles.avatarBox}>
-                  <Icon
-                    name={isUserLoggedIn ? 'user' : 'shield'}
-                    size={22}
-                    color={COLORS.primary}
+        <GreenTopCell
+          testID="account-top-cell"
+          title={t.accountAndSettings}
+          subtitle={
+            isFil
+              ? 'Lokal na imbakan, wika, at cloud sync'
+              : 'Offline storage, language & optional sync'
+          }
+          rightAction={<Icon name="gear" size={22} color="#ffffff" />}
+        />
+
+        {/* Profile Card */}
+        <FrostedCard style={styles.card}>
+          <Row gap={SPACING.sm} align="center">
+            <View style={styles.avatarCircle}>
+              <Icon
+                name={isUserLoggedIn ? 'user' : 'shield'}
+                size={22}
+                color="#ffffff"
+              />
+            </View>
+            <Col style={styles.flexText} gap={2}>
+              <Text style={styles.profileName} numberOfLines={1}>
+                {isUserLoggedIn ? effectiveEmail : t.guestFarmer}
+              </Text>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                {isUserLoggedIn ? t.signedInOptionalSync : t.operatingOfflineDetail}
+              </AppText>
+            </Col>
+          </Row>
+
+          {!isUserLoggedIn ? (
+            <View style={styles.dualButtonsRow}>
+              {handleLogin ? (
+                <View style={styles.flexBtn}>
+                  <BtnOutline
+                    label={t.logInTitle}
+                    accessibilityLabel="Sign in"
+                    disabled={props.busy}
+                    onPress={handleLogin}
+                    style={styles.actionBtn}
                   />
                 </View>
-                <Col style={styles.flexText} gap={2}>
-                  <AppText variant="bodySemi" numberOfLines={1}>
-                    {isUserLoggedIn ? effectiveEmail : t.guestFarmer}
-                  </AppText>
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {isUserLoggedIn ? t.signedInOptionalSync : t.operatingOfflineDetail}
-                  </AppText>
-                </Col>
-              </Row>
+              ) : null}
+              {props.onCreateAccount ? (
+                <View style={styles.flexBtn}>
+                  <BtnForestFull
+                    label={t.signUp}
+                    accessibilityLabel={t.createAccountPrompt}
+                    disabled={props.busy}
+                    onPress={props.onCreateAccount}
+                    style={styles.actionBtn}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <BtnSubtle
+              label={t.signOutPhotosStay}
+              accessibilityLabel={t.signOutPhotosStay}
+              textColor="#dc2626"
+              disabled={props.busy}
+              onPress={props.onSignOut}
+              style={styles.signOutBtn}
+            />
+          )}
+        </FrostedCard>
 
-              {!isUserLoggedIn ? (
-                <Row gap={SPACING.sm} wrap>
-                  {handleLogin ? (
-                    <Button
-                      label={t.logInTitle}
-                      accessibilityLabel="Sign in"
-                      variant="secondary"
-                      disabled={props.busy}
-                      onPress={handleLogin}
-                      style={styles.flexBtn}
-                    />
-                  ) : null}
-                  {props.onCreateAccount ? (
-                    <Button
-                      label={t.signUp}
-                      accessibilityLabel={t.createAccountPrompt}
-                      variant="primary"
-                      disabled={props.busy}
-                      onPress={props.onCreateAccount}
-                      style={styles.flexBtn}
-                    />
-                  ) : null}
-                </Row>
-              ) : (
-                <Button
-                  label={t.signOutPhotosStay}
-                  accessibilityLabel={t.signOutPhotosStay}
-                  variant="ghost"
-                  disabled={props.busy}
-                  onPress={props.onSignOut}
-                  fullWidth
-                />
+        {/* Unowned Local Records Claim Prompt */}
+        {props.unownedClaimPending &&
+        (props.unownedClaimPending.scans > 0 ||
+          props.unownedClaimPending.conversations > 0) ? (
+          <FrostedCard accentBorder="forest" style={styles.card}>
+            <Text style={styles.cardTitle}>{t.localRecordsBeforeSignInTitle}</Text>
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+              {t.localRecordsBeforeSignInDetail(
+                props.unownedClaimPending.scans,
+                props.unownedClaimPending.conversations,
               )}
-            </Col>
-          </Card>
+            </AppText>
+            <View style={styles.dualButtonsRow}>
+              {props.onClaimUnowned ? (
+                <View style={styles.flexBtn}>
+                  <BtnForestFull
+                    label={t.linkToAccount}
+                    onPress={props.onClaimUnowned}
+                    style={styles.actionBtn}
+                  />
+                </View>
+              ) : null}
+              {props.onDeclineUnowned ? (
+                <View style={styles.flexBtn}>
+                  <BtnOutline
+                    label={t.keepLocalOnlyButton}
+                    onPress={props.onDeclineUnowned}
+                    style={styles.actionBtn}
+                  />
+                </View>
+              ) : null}
+            </View>
+          </FrostedCard>
+        ) : null}
 
-          {/* Unowned Local Records Claim Prompt */}
-          {props.unownedClaimPending &&
-          (props.unownedClaimPending.scans > 0 ||
-            props.unownedClaimPending.conversations > 0) ? (
-            <Card>
-              <Col gap={SPACING.sm}>
-                <AppText variant="bodySemi">
-                  {t.localRecordsBeforeSignInTitle}
-                </AppText>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {t.localRecordsBeforeSignInDetail(
-                    props.unownedClaimPending.scans,
-                    props.unownedClaimPending.conversations,
-                  )}
-                </AppText>
-                <Row gap={SPACING.sm} wrap>
-                  {props.onClaimUnowned ? (
-                    <Button
-                      label={t.linkToAccount}
-                      variant="primary"
-                      onPress={props.onClaimUnowned}
-                      style={styles.flexBtn}
-                    />
-                  ) : null}
-                  {props.onDeclineUnowned ? (
-                    <Button
-                      label={t.keepLocalOnlyButton}
-                      variant="secondary"
-                      onPress={props.onDeclineUnowned}
-                      style={styles.flexBtn}
-                    />
-                  ) : null}
-                </Row>
-              </Col>
-            </Card>
-          ) : null}
+        {/* Cloud Sync Preferences */}
+        <FrostedCard style={styles.card}>
+          <Row gap={SPACING.xs} align="center">
+            <Icon name="cloud" size={20} color="#0369a1" />
+            <Text accessibilityRole="header" style={styles.cardTitle}>
+              {t.cloudSyncOptionalTitle}
+            </Text>
+          </Row>
 
-          {/* Cloud Sync Preferences */}
-          <Card>
-            <Col gap={SPACING.sm}>
-              <Row gap={SPACING.xs} align="center">
-                <Icon name="cloud" size={20} color={COLORS.info} />
-                <AppText variant="heading" accessibilityRole="header">
-                  {t.cloudSyncOptionalTitle}
-                </AppText>
-              </Row>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            {t.privacyPhotosOnDeviceBody}
+          </AppText>
 
-              <AppText variant="secondary" color={COLORS.textSecondary}>
-                {t.privacyPhotosOnDeviceBody}
-              </AppText>
-
-              <Row gap={SPACING.sm} wrap>
-                <Button
+          <View style={styles.dualButtonsRow}>
+            <View style={styles.flexBtn}>
+              {isOfflineMode ? (
+                <BtnForestFull
                   label={t.syncModeOffline}
                   accessibilityLabel={t.syncModeOffline}
-                  variant={isOfflineMode ? 'primary' : 'secondary'}
                   disabled={props.modeChangeBusy}
                   onPress={() => void props.onSetSyncMode?.('offline')}
-                  style={styles.flexBtn}
+                  style={styles.actionBtn}
                 />
-                <Button
+              ) : (
+                <BtnOutline
+                  label={t.syncModeOffline}
+                  accessibilityLabel={t.syncModeOffline}
+                  disabled={props.modeChangeBusy}
+                  onPress={() => void props.onSetSyncMode?.('offline')}
+                  style={styles.actionBtn}
+                />
+              )}
+            </View>
+            <View style={styles.flexBtn}>
+              {!isOfflineMode ? (
+                <BtnForestFull
                   label={t.syncModeAccount}
                   accessibilityLabel={t.syncModeAccount}
-                  variant={!isOfflineMode ? 'primary' : 'secondary'}
                   disabled={props.modeChangeBusy}
                   onPress={() => void props.onSetSyncMode?.('account')}
-                  style={styles.flexBtn}
+                  style={styles.actionBtn}
                 />
-              </Row>
+              ) : (
+                <BtnOutline
+                  label={t.syncModeAccount}
+                  accessibilityLabel={t.syncModeAccount}
+                  disabled={props.modeChangeBusy}
+                  onPress={() => void props.onSetSyncMode?.('account')}
+                  style={styles.actionBtn}
+                />
+              )}
+            </View>
+          </View>
 
-              {props.modeChangeError ? (
-                <View style={styles.warningBanner}>
-                  <Icon name="warning" size={16} color={COLORS.warningText} />
-                  <AppText variant="secondary" color={COLORS.warningText} style={styles.flexText}>
-                    {t.localErrorGeneric}
-                  </AppText>
-                </View>
+          {props.modeChangeError ? (
+            <View style={styles.warningBanner}>
+              <Icon name="warning" size={16} color={COLORS.warningText} />
+              <AppText
+                variant="secondary"
+                color={COLORS.warningText}
+                style={[styles.flexText, styles.justified]}
+              >
+                {t.localErrorGeneric}
+              </AppText>
+            </View>
+          ) : null}
+
+          {isUserLoggedIn && !isOfflineMode && props.onSyncNow ? (
+            <Col gap={SPACING.xs} style={styles.syncNowWrap}>
+              {props.lastSuccessfulSyncAt ? (
+                <AppText variant="secondary" color={COLORS.textLight}>
+                  {t.climateUpdatedAt(props.lastSuccessfulSyncAt)}
+                </AppText>
               ) : null}
+              <BtnOutline
+                label={t.syncNow}
+                icon={<Icon name="refresh" size={16} color="#154d2e" />}
+                disabled={props.busy}
+                onPress={props.onSyncNow}
+              />
+            </Col>
+          ) : null}
+        </FrostedCard>
 
-              {isUserLoggedIn && !isOfflineMode && props.onSyncNow ? (
-                <Col gap={SPACING.xs}>
-                  {props.lastSuccessfulSyncAt ? (
-                    <AppText variant="secondary" color={COLORS.textLight}>
-                      {t.climateUpdatedAt(props.lastSuccessfulSyncAt)}
+        {/* Preferences Order: Language -> Scan History -> Crop Location -> AI Assistant -> Trash -> Privacy and Data -> About PrutasAI */}
+        <FrostedCard style={styles.prefsCard}>
+          {/* 1. Language */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t.languageLabel}, ${effectiveLanguage === 'FIL' ? t.filipinoLanguageName : t.englishLanguageName}`}
+            onPress={handleToggleLanguage}
+            onFocus={() => setFocusedKey('lang')}
+            onBlur={() => setFocusedKey(cur => (cur === 'lang' ? null : cur))}
+            style={({ pressed }) => [
+              styles.prefRow,
+              pressed && styles.pressed,
+              focusedKey === 'lang' && styles.focused,
+            ]}
+          >
+            <Row gap={SPACING.sm} align="center" style={styles.flexText}>
+              <Icon name="globe" size={20} color="#154d2e" />
+              <Col style={styles.flexText} gap={2}>
+                <Text style={styles.prefRowTitle}>{t.languageLabel}</Text>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {effectiveLanguage === 'FIL'
+                    ? t.filipinoLanguageName
+                    : t.englishLanguageName}
+                </AppText>
+              </Col>
+            </Row>
+            <StatusBadge variant="sample" label={effectiveLanguage} />
+          </Pressable>
+
+          {/* 2. Scan History */}
+          {props.onOpenHistory ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.scanHistory}
+              onPress={props.onOpenHistory}
+              onFocus={() => setFocusedKey('history')}
+              onBlur={() => setFocusedKey(cur => (cur === 'history' ? null : cur))}
+              style={({ pressed }) => [
+                styles.prefRow,
+                pressed && styles.pressed,
+                focusedKey === 'history' && styles.focused,
+              ]}
+            >
+              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
+                <Icon name="history" size={20} color="#154d2e" />
+                <Col style={styles.flexText} gap={2}>
+                  <Text style={styles.prefRowTitle}>{t.scanHistory}</Text>
+                  {props.historyLabel ? (
+                    <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1}>
+                      {props.historyLabel}
                     </AppText>
                   ) : null}
-                  <Button
-                    label={t.syncNow}
-                    variant="secondary"
-                    icon="refresh"
-                    disabled={props.busy}
-                    onPress={props.onSyncNow}
-                  />
                 </Col>
-              ) : null}
-            </Col>
-          </Card>
+              </Row>
+              <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
+            </Pressable>
+          ) : null}
 
-          {/* Preferences & Disclosures */}
-          <Card>
-            <Col gap={SPACING.xs}>
-              {/* Language Row */}
+          {/* 3. Crop Location */}
+          {handleOpenLocation ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t.cropLocationLabel}, ${effectiveLocation || t.noLocationSet}`}
+              onPress={handleOpenLocation}
+              onFocus={() => setFocusedKey('location')}
+              onBlur={() => setFocusedKey(cur => (cur === 'location' ? null : cur))}
+              style={({ pressed }) => [
+                styles.prefRow,
+                pressed && styles.pressed,
+                focusedKey === 'location' && styles.focused,
+              ]}
+            >
+              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
+                <Icon name="pin" size={20} color="#154d2e" />
+                <Col style={styles.flexText} gap={2}>
+                  <Text style={styles.prefRowTitle}>{t.cropLocationLabel}</Text>
+                  <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1}>
+                    {effectiveLocation || t.noLocationSet}
+                  </AppText>
+                </Col>
+              </Row>
+              <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
+            </Pressable>
+          ) : null}
+
+          {/* 4. AI Assistant Toggle */}
+          <View style={styles.prefRow}>
+            <Row gap={SPACING.sm} align="center" style={styles.flexText}>
+              <Icon name="sparkle" size={20} color="#154d2e" />
+              <Col style={styles.flexText} gap={2}>
+                <Text style={styles.prefRowTitle}>{t.aiAssistant}</Text>
+                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                  {props.aiAssistantDetail ||
+                    (props.aiAssistant ? t.aiAssistantOn : t.aiAssistantOff)}
+                </AppText>
+              </Col>
+            </Row>
+            <Toggle
+              on={Boolean(props.aiAssistant)}
+              onPress={props.onToggleAiAssistant}
+              accessibilityLabel={t.aiAssistant}
+            />
+          </View>
+
+          {/* 5. Trash */}
+          {props.onOpenTrash ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.titleTrash}
+              onPress={props.onOpenTrash}
+              onFocus={() => setFocusedKey('trash')}
+              onBlur={() => setFocusedKey(cur => (cur === 'trash' ? null : cur))}
+              style={({ pressed }) => [
+                styles.prefRow,
+                pressed && styles.pressed,
+                focusedKey === 'trash' && styles.focused,
+              ]}
+            >
+              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
+                <Icon name="trash" size={20} color={COLORS.error} />
+                <Col style={styles.flexText} gap={2}>
+                  <Text style={[styles.prefRowTitle, { color: COLORS.error }]}>
+                    {t.titleTrash}
+                  </Text>
+                  <AppText variant="secondary" color={COLORS.textSecondary}>
+                    {props.trashedCount !== undefined
+                      ? `${props.trashedCount} · ${t.trashRetention15Days}`
+                      : t.trashRetention15Days}
+                  </AppText>
+                </Col>
+              </Row>
+              <Icon name="chevronRight" size={18} color={COLORS.error} />
+            </Pressable>
+          ) : null}
+
+          {/* 6. Privacy and Data */}
+          {props.onOpenPrivacy ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.privacyScreenTitle}
+              onPress={props.onOpenPrivacy}
+              onFocus={() => setFocusedKey('privacy')}
+              onBlur={() => setFocusedKey(cur => (cur === 'privacy' ? null : cur))}
+              style={({ pressed }) => [
+                styles.prefRow,
+                pressed && styles.pressed,
+                focusedKey === 'privacy' && styles.focused,
+              ]}
+            >
+              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
+                <Icon name="shield" size={20} color="#154d2e" />
+                <Col style={styles.flexText} gap={2}>
+                  <Text style={styles.prefRowTitle}>{t.privacyScreenTitle}</Text>
+                  <AppText variant="secondary" color={COLORS.textSecondary}>
+                    {t.privacyPhotosOnDeviceTitle}
+                  </AppText>
+                </Col>
+              </Row>
+              <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
+            </Pressable>
+          ) : null}
+
+          {/* 7. About PrutasAI */}
+          {handleOpenAbout ? (
+            <View style={[styles.prefRow, styles.prefRowLast]}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${t.languageLabel}, ${effectiveLanguage === 'FIL' ? t.filipinoLanguageName : t.englishLanguageName}`}
-                onPress={handleToggleLanguage}
-                onFocus={() => setFocusedKey('lang')}
-                onBlur={() => setFocusedKey(cur => (cur === 'lang' ? null : cur))}
+                accessibilityLabel={t.aboutTitle}
+                onPress={handleOpenAbout}
+                onFocus={() => setFocusedKey('about')}
+                onBlur={() => setFocusedKey(cur => (cur === 'about' ? null : cur))}
                 style={({ pressed }) => [
-                  styles.prefRow,
+                  styles.aboutMainPress,
                   pressed && styles.pressed,
-                  focusedKey === 'lang' && styles.focused,
+                  focusedKey === 'about' && styles.focused,
                 ]}
               >
                 <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                  <Icon name="globe" size={20} color={COLORS.primary} />
+                  <Icon name="info" size={20} color="#154d2e" />
                   <Col style={styles.flexText} gap={2}>
-                    <AppText variant="bodySemi">{t.languageLabel}</AppText>
+                    <Text style={styles.prefRowTitle}>{t.aboutTitle}</Text>
                     <AppText variant="secondary" color={COLORS.textSecondary}>
-                      {effectiveLanguage === 'FIL'
-                        ? t.filipinoLanguageName
-                        : t.englishLanguageName}
+                      {t.aboutHowItWorksTitle}
                     </AppText>
                   </Col>
                 </Row>
-                <Badge variant="sample" label={effectiveLanguage} />
+                <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
               </Pressable>
+              <IconButton
+                icon="info"
+                size={18}
+                color="#154d2e"
+                accessibilityLabel={`${t.aboutTitle}: ${t.aboutBlurb}`}
+                onPress={() => setAboutModalOpen(true)}
+              />
+            </View>
+          ) : null}
+        </FrostedCard>
 
-              {/* Crop Location Row */}
-              {handleOpenLocation ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t.cropLocationLabel}, ${effectiveLocation || t.noLocationSet}`}
-                  onPress={handleOpenLocation}
-                  onFocus={() => setFocusedKey('location')}
-                  onBlur={() => setFocusedKey(cur => (cur === 'location' ? null : cur))}
-                  style={({ pressed }) => [
-                    styles.prefRow,
-                    pressed && styles.pressed,
-                    focusedKey === 'location' && styles.focused,
-                  ]}
-                >
-                  <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                    <Icon name="pin" size={20} color={COLORS.primary} />
-                    <Col style={styles.flexText} gap={2}>
-                      <AppText variant="bodySemi">{t.cropLocationLabel}</AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1}>
-                        {effectiveLocation || t.noLocationSet}
-                      </AppText>
-                    </Col>
-                  </Row>
-                  <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
-                </Pressable>
-              ) : null}
-
-              {/* PRESERVED: AI Assistant Toggle */}
-              <View style={styles.prefRow}>
-                <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                  <Icon name="sparkle" size={20} color={COLORS.primary} />
-                  <Col style={styles.flexText} gap={2}>
-                    <AppText variant="bodySemi">{t.aiAssistant}</AppText>
-                    <AppText variant="secondary" color={COLORS.textSecondary}>
-                      {props.aiAssistantDetail ||
-                        (props.aiAssistant ? t.aiAssistantOn : t.aiAssistantOff)}
-                    </AppText>
-                  </Col>
-                </Row>
-                <Toggle
-                  on={Boolean(props.aiAssistant)}
-                  onPress={props.onToggleAiAssistant}
-                  accessibilityLabel={t.aiAssistant}
-                />
-              </View>
-
-              {/* Privacy & Data Row */}
-              {props.onOpenPrivacy ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.privacyScreenTitle}
-                  onPress={props.onOpenPrivacy}
-                  onFocus={() => setFocusedKey('privacy')}
-                  onBlur={() => setFocusedKey(cur => (cur === 'privacy' ? null : cur))}
-                  style={({ pressed }) => [
-                    styles.prefRow,
-                    pressed && styles.pressed,
-                    focusedKey === 'privacy' && styles.focused,
-                  ]}
-                >
-                  <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                    <Icon name="shield" size={20} color={COLORS.primary} />
-                    <Col style={styles.flexText} gap={2}>
-                      <AppText variant="bodySemi">{t.privacyScreenTitle}</AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {t.privacyPhotosOnDeviceTitle}
-                      </AppText>
-                    </Col>
-                  </Row>
-                  <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
-                </Pressable>
-              ) : null}
-
-              {/* Plain-Language About Row */}
-              {handleOpenAbout ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.aboutTitle}
-                  onPress={handleOpenAbout}
-                  onFocus={() => setFocusedKey('about')}
-                  onBlur={() => setFocusedKey(cur => (cur === 'about' ? null : cur))}
-                  style={({ pressed }) => [
-                    styles.prefRow,
-                    pressed && styles.pressed,
-                    focusedKey === 'about' && styles.focused,
-                  ]}
-                >
-                  <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                    <Icon name="info" size={20} color={COLORS.primary} />
-                    <Col style={styles.flexText} gap={2}>
-                      <AppText variant="bodySemi">{t.aboutTitle}</AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {t.aboutHowItWorksTitle}
-                      </AppText>
-                    </Col>
-                  </Row>
-                  <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
-                </Pressable>
-              ) : null}
-
-              {/* Trash Row (Scans & Chats, 15-Day Retention) */}
-              {props.onOpenTrash ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t.titleTrash}
-                  onPress={props.onOpenTrash}
-                  onFocus={() => setFocusedKey('trash')}
-                  onBlur={() => setFocusedKey(cur => (cur === 'trash' ? null : cur))}
-                  style={({ pressed }) => [
-                    styles.prefRow,
-                    pressed && styles.pressed,
-                    focusedKey === 'trash' && styles.focused,
-                  ]}
-                >
-                  <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                    <Icon name="trash" size={20} color={COLORS.error} />
-                    <Col style={styles.flexText} gap={2}>
-                      <AppText variant="bodySemi" color={COLORS.error}>
-                        {t.titleTrash}
-                      </AppText>
-                      <AppText variant="secondary" color={COLORS.textSecondary}>
-                        {props.trashedCount !== undefined
-                          ? `${props.trashedCount} · ${t.trashRetention15Days}`
-                          : t.trashRetention15Days}
-                      </AppText>
-                    </Col>
-                  </Row>
-                  <Icon name="chevronRight" size={18} color={COLORS.error} />
-                </Pressable>
-              ) : null}
-            </Col>
-          </Card>
-        </Col>
+        <Dialog
+          visible={aboutModalOpen}
+          title={t.aboutTitle}
+          body={`${t.aboutPlainSummary}\n\n${t.aboutNoModelsReadyPlain}`}
+          confirmLabel={t.dismiss}
+          onConfirm={() => setAboutModalOpen(false)}
+          onCancel={() => setAboutModalOpen(false)}
+        />
       </ScrollView>
     </Screen>
   );
@@ -465,26 +545,67 @@ export function AccountScreen(props: AccountScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
     paddingBottom: SPACING.xl,
+    gap: 12,
   },
-  avatarBox: {
+  card: {
+    gap: 10,
+  },
+  prefsCard: {
+    padding: 6,
+    gap: 2,
+  },
+  avatarCircle: {
     width: 48,
     height: 48,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primarySurface,
+    borderRadius: 24,
+    backgroundColor: '#154d2e',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
+  profileName: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+  },
   flexText: {
     flex: 1,
   },
+  justified: {
+    textAlign: 'justify',
+  },
+  dualButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
   flexBtn: {
-    flexGrow: 1,
+    flex: 1,
+  },
+  actionBtn: {
+    minHeight: 48,
+  },
+  signOutBtn: {
+    marginTop: 4,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  syncNowWrap: {
+    marginTop: 4,
   },
   prefRow: {
     minHeight: 56,
@@ -492,11 +613,28 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.leafBorder,
+    borderBottomColor: '#e2ece6',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,
+  },
+  prefRowLast: {
+    borderBottomWidth: 0,
+  },
+  aboutMainPress: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    gap: SPACING.sm,
+  },
+  prefRowTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+    color: '#1c2820',
   },
   pressed: {
     opacity: 0.85,

@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { AppText, Button, Col, COLORS, ErrorSummary, Icon, RADIUS, Row, Section, SPACING, useT } from '../../ui';
+import { StyleSheet, View } from 'react-native';
+import {
+  AppText,
+  BtnForestFull,
+  BtnOutline,
+  Col,
+  COLORS,
+  ErrorSummary,
+  FrostedCard,
+  GreenTopCell,
+  Icon,
+  Row,
+  Section,
+  SPACING,
+  useT,
+} from '../../ui';
 
 export interface LanguagePickScreenProps {
   onPick: (language: 'EN' | 'FIL') => void | Promise<void>;
@@ -26,85 +40,96 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
   };
 
   return (
-    <Section gap={SPACING.lg}>
-      <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.onboardingStepLanguage}</AppText>
-      <Col gap={SPACING.xs}>
-        <AppText variant="display" color={COLORS.primary} accessibilityRole="header">{t.onboardingChooseLanguage}</AppText>
-      </Col>
-      <AppText variant="secondary" color={COLORS.textSecondary}>
+    <Section gap={SPACING.md}>
+      <GreenTopCell
+        title={t.onboardingChooseLanguage}
+        subtitle={t.onboardingStepLanguage}
+      />
+
+      <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
         {t.onboardingLanguageHint}
       </AppText>
 
-      <Pressable
+      <FrostedCard
+        accentBorder={selected === 'EN' ? 'forest' : 'none'}
+        surfaceColor={selected === 'EN' ? '#eaf4ed' : '#ffffff'}
         accessibilityRole="button"
         accessibilityLabel={t.languageEnglish}
         accessibilityState={{ selected: selected === 'EN', disabled: busy }}
         disabled={busy}
         onPress={() => setSelected('EN')}
-        style={({ pressed }) => [
-          styles.option,
-          selected === 'EN' ? styles.selectedOption : styles.unselectedOption,
-          { opacity: busy ? 0.5 : (pressed ? 0.85 : 1) },
-        ]}
+        style={styles.option}
       >
-        <Row gap={SPACING.sm + 2} align="center" style={{ flex: 1 }}>
+        <Row gap={SPACING.sm + 2} align="center" style={styles.flexRow}>
           <View style={[styles.iconBox, selected === 'EN' && styles.iconBoxSelected]}>
-            <Icon name="globe" size={20} color={selected === 'EN' ? COLORS.primary : COLORS.textSecondary} />
+            <Icon
+              name="globe"
+              size={20}
+              color={selected === 'EN' ? '#154d2e' : COLORS.textSecondary}
+            />
           </View>
-          <Col gap={2} style={{ flex: 1 }}>
-            <AppText variant="bodySemi" color={selected === 'EN' ? COLORS.primaryDark : COLORS.text}>
+          <Col gap={2} style={styles.flexRow}>
+            <AppText
+              variant="bodySemi"
+              color={selected === 'EN' ? '#154d2e' : COLORS.text}
+            >
               {t.languageEnglish}
             </AppText>
             <AppText variant="secondary" color={COLORS.textSecondary}>
               English
             </AppText>
           </Col>
-          {selected === 'EN' ? <Icon name="check" size={20} color={COLORS.primary} /> : null}
+          {selected === 'EN' ? <Icon name="check" size={20} color="#154d2e" /> : null}
         </Row>
-      </Pressable>
+      </FrostedCard>
 
-      <Pressable
+      <FrostedCard
+        accentBorder={selected === 'FIL' ? 'forest' : 'none'}
+        surfaceColor={selected === 'FIL' ? '#eaf4ed' : '#ffffff'}
         accessibilityRole="button"
         accessibilityLabel={t.languageFilipino}
         accessibilityState={{ selected: selected === 'FIL', disabled: busy }}
         disabled={busy}
         onPress={() => setSelected('FIL')}
-        style={({ pressed }) => [
-          styles.option,
-          selected === 'FIL' ? styles.selectedOption : styles.unselectedOption,
-          { opacity: busy ? 0.5 : (pressed ? 0.85 : 1) },
-        ]}
+        style={styles.option}
       >
-        <Row gap={SPACING.sm + 2} align="center" style={{ flex: 1 }}>
+        <Row gap={SPACING.sm + 2} align="center" style={styles.flexRow}>
           <View style={[styles.iconBox, selected === 'FIL' && styles.iconBoxSelected]}>
-            <Icon name="globe" size={20} color={selected === 'FIL' ? COLORS.primary : COLORS.textSecondary} />
+            <Icon
+              name="globe"
+              size={20}
+              color={selected === 'FIL' ? '#154d2e' : COLORS.textSecondary}
+            />
           </View>
-          <Col gap={2} style={{ flex: 1 }}>
-            <AppText variant="bodySemi" color={selected === 'FIL' ? COLORS.primaryDark : COLORS.text}>
+          <Col gap={2} style={styles.flexRow}>
+            <AppText
+              variant="bodySemi"
+              color={selected === 'FIL' ? '#154d2e' : COLORS.text}
+            >
               {t.languageFilipino}
             </AppText>
             <AppText variant="secondary" color={COLORS.textSecondary}>
               Filipino (Tagalog)
             </AppText>
           </Col>
-          {selected === 'FIL' ? <Icon name="check" size={20} color={COLORS.primary} /> : null}
+          {selected === 'FIL' ? <Icon name="check" size={20} color="#154d2e" /> : null}
         </Row>
-      </Pressable>
+      </FrostedCard>
 
-      {error && (
+      {error ? (
         <Col gap={SPACING.sm}>
           <ErrorSummary errors={[t.onboardingSaveFailed]} />
-          <Button label={t.retry} onPress={handleContinue} variant="secondary" />
+          <BtnOutline label={t.retry} onPress={handleContinue} />
         </Col>
-      )}
+      ) : null}
 
-      {selected && (
-        <Button
+      {selected ? (
+        <BtnForestFull
           label={t.onboardingContinueToMode}
           onPress={handleContinue}
           disabled={busy}
         />
-      )}
+      ) : null}
       {busy ? (
         <AppText variant="secondary" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
           {t.onboardingSaving}
@@ -115,33 +140,26 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
 }
 
 const styles = StyleSheet.create({
+  flexRow: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
+  },
   option: {
     minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: RADIUS.card,
-  },
-  selectedOption: {
-    backgroundColor: COLORS.primarySurface,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
-  },
-  unselectedOption: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.md,
   },
   iconBox: {
     width: 40,
     height: 40,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surfaceAlt,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f3',
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconBoxSelected: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: '#ffffff',
   },
 });

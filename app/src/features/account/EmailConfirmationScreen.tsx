@@ -2,18 +2,18 @@ import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
-  Col,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   COLORS,
   ErrorSummary,
-  Header,
+  FrostedCard,
+  GreenTopCell,
   Icon,
-  RADIUS,
   Row,
   Screen,
   SPACING,
+  StatusBadge,
   useT,
 } from '../../ui';
 
@@ -37,80 +37,88 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
 
   return (
     <Screen testID="email-confirmation-screen">
-      <Header
-        title={title}
-        onBack={props.onBackToSignIn}
-        backLabel={t.goBack}
-      />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Col gap={SPACING.md}>
-          <Card>
-            <Col gap={SPACING.sm} align="center">
-              <View style={styles.iconBadge}>
-                <Icon name="mail" size={28} color={COLORS.primary} />
-              </View>
+        <GreenTopCell
+          centered
+          testID="email-confirmation-top-cell"
+          headerIcon={
+            <View style={styles.topIconCircle}>
+              <Icon name="mail" size={28} color="#ffffff" />
+            </View>
+          }
+          title={title}
+          rightAction={
+            props.onBackToSignIn ? (
+              <BtnSubtle
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                textColor="#ffffff"
+                onPress={props.onBackToSignIn}
+                style={styles.backBtn}
+              />
+            ) : undefined
+          }
+        />
 
-              <AppText variant="body" color={COLORS.textSecondary} style={styles.centered}>
-                {t.sentConfirmationLinkTo}
-              </AppText>
+        <FrostedCard style={styles.card}>
+          <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+            {t.sentConfirmationLinkTo}
+          </AppText>
 
-              <Badge variant="info" icon="mail" label={props.email} />
+          <View style={styles.emailBadgeWrap}>
+            <StatusBadge variant="info" label={props.email} />
+          </View>
 
-              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.centered}>
-                {t.clickVerificationLinkHint}
-              </AppText>
-            </Col>
-          </Card>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            {t.clickVerificationLinkHint}
+          </AppText>
+        </FrostedCard>
 
-          {props.message ? (
-            <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
+        {props.message ? (
+          <FrostedCard accentBorder="info" style={styles.infoBanner}>
+            <Row gap={SPACING.xs} align="center" accessibilityLiveRegion="polite">
               <Icon name="info" size={16} color={COLORS.info} />
-              <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+              <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
                 {props.message}
               </AppText>
             </Row>
-          ) : null}
-          {props.error ? <ErrorSummary errors={[props.error]} /> : null}
+          </FrostedCard>
+        ) : null}
 
-          <Col gap={SPACING.sm}>
-            <Button
-              label={resendLabel}
-              accessibilityLabel={resendLabel}
-              variant="primary"
-              icon="refresh"
-              disabled={props.busy}
-              onPress={() => {
-                if (!props.busy) props.onResend();
-              }}
-              fullWidth
-            />
+        {props.error ? <ErrorSummary errors={[props.error]} /> : null}
 
-            {props.onBackToSignIn ? (
-              <Button
-                label={backSignInLabel}
-                accessibilityLabel={backSignInLabel}
-                variant="secondary"
-                disabled={props.busy}
-                onPress={props.onBackToSignIn}
-                fullWidth
-              />
-            ) : null}
+        <BtnForestFull
+          label={resendLabel}
+          accessibilityLabel={resendLabel}
+          icon={<Icon name="refresh" size={18} color="#ffffff" />}
+          disabled={props.busy}
+          onPress={() => {
+            if (!props.busy) props.onResend();
+          }}
+        />
 
-            <Button
-              label={offlineLabel}
-              accessibilityLabel={offlineLabel}
-              variant="ghost"
-              disabled={props.busy}
-              onPress={props.onContinueOffline}
-              fullWidth
-            />
-          </Col>
-        </Col>
+        {props.onBackToSignIn ? (
+          <BtnOutline
+            label={backSignInLabel}
+            accessibilityLabel={backSignInLabel}
+            disabled={props.busy}
+            onPress={props.onBackToSignIn}
+          />
+        ) : null}
+
+        <BtnSubtle
+          label={offlineLabel}
+          accessibilityLabel={offlineLabel}
+          textColor="#475569"
+          disabled={props.busy}
+          onPress={props.onContinueOffline}
+          style={styles.offlineBtn}
+        />
       </ScrollView>
     </Screen>
   );
@@ -119,30 +127,48 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
   },
-  iconBadge: {
+  backBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  topIconCircle: {
     width: 56,
     height: 56,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primarySurface,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  centered: {
-    textAlign: 'center',
+  card: {
+    gap: 10,
+  },
+  emailBadgeWrap: {
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  justified: {
+    textAlign: 'justify',
   },
   flexText: {
     flex: 1,
   },
   infoBanner: {
-    backgroundColor: COLORS.infoSurface,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.info,
+    backgroundColor: '#e0f2fe',
+  },
+  offlineBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'center',
   },
 });

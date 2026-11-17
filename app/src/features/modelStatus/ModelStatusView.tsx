@@ -1,18 +1,20 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ModelRegistry } from '../../core/ml/registry';
 import {
   AppText,
-  Badge,
-  Button,
-  Card,
+  BtnForestFull,
+  BtnSubtle,
   Col,
   COLORS,
-  Header,
+  FONTS,
+  FrostedCard,
+  GreenTopCell,
   Icon,
   Row,
   Screen,
   SPACING,
+  StatusBadge,
   strings,
   useT,
   type Language,
@@ -33,8 +35,8 @@ export interface ModelStatusViewProps {
 
 /**
  * Plain-language About PrutasAI screen: explains what the app does offline,
- * how fruit checks work in everyday terms, and discloses when automated models
- * are not installed — with zero developer jargon.
+ * how the 4-stage fruit check works in everyday terms, and discloses when
+ * automated models are not installed — with zero developer jargon.
  */
 export function ModelStatusView({
   models = [],
@@ -44,6 +46,7 @@ export function ModelStatusView({
 }: ModelStatusViewProps) {
   const hookT = useT();
   const t = propT ?? (language ? strings(language) : hookT);
+  const isFil = language === 'FIL';
 
   const stage1Ready = models.some(m => m.id === 'fruit_detector' && m.state === 'ready');
   const stage2Ready = models.some(
@@ -54,7 +57,7 @@ export function ModelStatusView({
   const stage3Ready = models.some(m => m.id === 'disease_detector' && m.state === 'ready');
   const anyReady = stage1Ready || stage2Ready || stage3Ready;
 
-  const stages = [
+  const modelStages = [
     {
       key: 'stage-1',
       title: t.pipelineStage1Title,
@@ -75,79 +78,110 @@ export function ModelStatusView({
     },
   ];
 
+  const stage4Title = isFil
+    ? 'Hakbang 4: Gabay sa Pangangalaga at Pagsubaybay'
+    : 'Stage 4: Care Guidance & Monitoring';
+  const stage4Detail = t.factsStayDetail;
+  const stage4BadgeLabel = isFil ? 'Lokal na gabay' : 'Local guide';
+
   return (
     <Screen testID="about-screen">
-      <Header
-        title={t.aboutTitle}
-        subtitle={t.aboutBlurb}
-        onBack={onBack}
-        backLabel={t.goBack}
-      />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        <GreenTopCell
+          testID="about-top-cell"
+          title={t.aboutTitle}
+          subtitle={t.aboutBlurb}
+          rightAction={
+            onBack ? (
+              <BtnSubtle
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                textColor="#ffffff"
+                onPress={onBack}
+                style={styles.backBtn}
+              />
+            ) : undefined
+          }
+        />
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-        <Card>
-          <Col gap={SPACING.sm}>
-            <Row gap={SPACING.sm} align="center">
-              <View style={styles.iconWrap}>
-                <Icon name="leaf" size={22} color={COLORS.primary} />
-              </View>
-              <AppText variant="heading" accessibilityRole="header" style={styles.flexText}>
-                {t.brandName}
-              </AppText>
-            </Row>
-            <AppText variant="body" color={COLORS.text}>
-              {t.aboutPlainSummary}
-            </AppText>
-          </Col>
-        </Card>
+        <FrostedCard style={styles.card}>
+          <Row gap={SPACING.sm} align="center">
+            <View style={styles.iconWrap}>
+              <Icon name="leaf" size={22} color="#154d2e" />
+            </View>
+            <Text accessibilityRole="header" style={styles.brandHeader}>
+              {t.brandName}
+            </Text>
+          </Row>
+          <AppText variant="body" color={COLORS.text} style={styles.justified}>
+            {t.aboutPlainSummary}
+          </AppText>
+        </FrostedCard>
 
         {!anyReady ? (
-          <Card style={styles.noticeCard}>
+          <FrostedCard accentBorder="amber" style={styles.noticeCard}>
             <Row gap={SPACING.sm} align="flex-start">
-              <Icon name="info" size={20} color={COLORS.warning} />
-              <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+              <Icon name="info" size={20} color="#b45309" />
+              <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
                 {t.aboutNoModelsReadyPlain}
               </AppText>
             </Row>
-          </Card>
+          </FrostedCard>
         ) : null}
 
-        <Card>
-          <Col gap={SPACING.md}>
-            <AppText variant="heading" accessibilityRole="header">
-              {t.aboutHowItWorksTitle}
-            </AppText>
-            <Col gap={SPACING.sm}>
-              {stages.map(stage => (
-                <Row
-                  key={stage.key}
-                  justify="space-between"
-                  align="center"
-                  gap={SPACING.sm}
-                  style={styles.stageRow}
-                >
-                  <Col style={styles.flexText} gap={2}>
-                    <AppText variant="bodySemi">{stage.title}</AppText>
-                    <AppText variant="secondary" color={COLORS.textSecondary}>
-                      {stage.detail}
-                    </AppText>
-                  </Col>
-                  <Badge
-                    variant={stage.ready ? 'healthy' : 'neutral'}
-                    icon={stage.ready ? 'check' : 'info'}
-                    label={stage.ready ? t.modelWeightsReady : t.modelNoWeights}
-                  />
-                </Row>
-              ))}
-            </Col>
+        <FrostedCard style={styles.card}>
+          <Text accessibilityRole="header" style={styles.sectionHeader}>
+            {t.aboutHowItWorksTitle}
+          </Text>
+
+          <Col gap={SPACING.sm}>
+            {modelStages.map(stage => (
+              <Row
+                key={stage.key}
+                justify="space-between"
+                align="center"
+                gap={SPACING.sm}
+                style={styles.stageRow}
+              >
+                <Col style={styles.flexText} gap={2}>
+                  <Text style={styles.stageTitle}>{stage.title}</Text>
+                  <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                    {stage.detail}
+                  </AppText>
+                </Col>
+                <StatusBadge
+                  variant={stage.ready ? 'healthy' : 'offline'}
+                  label={stage.ready ? t.modelWeightsReady : t.modelNoWeights}
+                />
+              </Row>
+            ))}
+
+            <Row
+              key="stage-4"
+              justify="space-between"
+              align="center"
+              gap={SPACING.sm}
+              style={styles.stageRowLast}
+            >
+              <Col style={styles.flexText} gap={2}>
+                <Text style={styles.stageTitle}>{stage4Title}</Text>
+                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                  {stage4Detail}
+                </AppText>
+              </Col>
+              <StatusBadge variant="info" label={stage4BadgeLabel} />
+            </Row>
           </Col>
-        </Card>
+        </FrostedCard>
 
         {onBack ? (
-          <Button
+          <BtnForestFull
             label={t.backToAccountSettings}
-            variant="secondary"
-            icon="arrowLeft"
+            icon={<Icon name="arrowLeft" size={18} color="#ffffff" />}
             onPress={onBack}
           />
         ) : null}
@@ -159,30 +193,67 @@ export function ModelStatusView({
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
-    gap: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
+  },
+  backBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  card: {
+    gap: 10,
   },
   iconWrap: {
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: COLORS.primarySurface,
+    backgroundColor: '#eaf4ed',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  brandHeader: {
+    fontSize: 16,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
+    flex: 1,
+  },
+  sectionHeader: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#154d2e',
   },
   flexText: {
     flex: 1,
   },
+  justified: {
+    textAlign: 'justify',
+  },
   noticeCard: {
     backgroundColor: COLORS.warningSurface,
-    borderColor: COLORS.warning,
   },
   stageRow: {
     paddingVertical: SPACING.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: '#e2ece6',
+  },
+  stageRowLast: {
+    paddingVertical: SPACING.xs,
+  },
+  stageTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+    color: '#1e293b',
   },
 });

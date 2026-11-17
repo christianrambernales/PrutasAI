@@ -1,20 +1,46 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  AppText, Button, Col, COLORS, ErrorSummary, Icon, RADIUS, Row, Section, SPACING, useT,
+  AppText,
+  BtnForestFull,
+  BtnOutline,
+  Col,
+  COLORS,
+  ErrorSummary,
+  FrostedCard,
+  GreenTopCell,
+  Icon,
+  Row,
+  Section,
+  SPACING,
+  useT,
 } from '../../ui';
 
 export interface ConsentScreenProps {
   onAcknowledge: () => void | Promise<void>;
 }
 
-function Item({ icon, color, title, body }: { icon: 'send' | 'shield'; color: string; title: string; body: string }) {
+function Item({
+  icon,
+  color,
+  title,
+  body,
+}: {
+  icon: 'send' | 'shield';
+  color: string;
+  title: string;
+  body: string;
+}) {
   return (
     <Row gap={SPACING.md - 4} style={styles.item}>
       <Icon name={icon} size={22} color={color} />
-      <Col gap={4} style={{ flex: 1 }}>
-        <AppText variant="bodySemi" color={color}>{title}</AppText>
-        <AppText variant="secondary" color={COLORS.textSecondary}>{body}</AppText>
+      <Col gap={4} style={styles.flexCol}>
+        <AppText variant="bodySemi" color={color}>
+          {title}
+        </AppText>
+        <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+          {body}
+        </AppText>
       </Col>
     </Row>
   );
@@ -45,25 +71,33 @@ export function ConsentScreen({ onAcknowledge }: ConsentScreenProps) {
   };
 
   return (
-    <Section gap={SPACING.lg}>
-      <AppText variant="secondarySemi" color={COLORS.textSecondary}>{t.onboardingStepConsent}</AppText>
-      <AppText variant="display" color={COLORS.primary} accessibilityRole="header">{t.consentTitle}</AppText>
-      <View style={styles.card}>
+    <Section gap={SPACING.md}>
+      <GreenTopCell
+        title={t.consentTitle}
+        subtitle={t.onboardingStepConsent}
+      />
+
+      <FrostedCard style={styles.card}>
         <Item icon="send" color={COLORS.text} title={t.consentSent} body={t.consentSentList} />
         <View style={styles.divider} />
-        <Item icon="shield" color={COLORS.healthy} title={t.consentNeverSent} body={t.consentNeverSentList} />
-      </View>
+        <Item
+          icon="shield"
+          color={COLORS.healthy}
+          title={t.consentNeverSent}
+          body={t.consentNeverSentList}
+        />
+      </FrostedCard>
 
-      {error && (
+      {error ? (
         <Col gap={SPACING.sm}>
           <ErrorSummary errors={[t.onboardingSaveFailed]} />
-          <Button label={t.retry} onPress={handleAcknowledge} variant="secondary" />
+          <BtnOutline label={t.retry} onPress={handleAcknowledge} />
         </Col>
-      )}
+      ) : null}
 
-      <Button 
+      <BtnForestFull
         label={t.onboardingFinishSetup}
-        onPress={handleAcknowledge} 
+        onPress={handleAcknowledge}
         disabled={busy}
       />
       {busy ? (
@@ -77,12 +111,20 @@ export function ConsentScreen({ onAcknowledge }: ConsentScreenProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.card,
+    padding: 0,
     overflow: 'hidden',
   },
-  item: { padding: SPACING.md },
-  divider: { height: 1, backgroundColor: COLORS.border },
+  flexCol: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
+  },
+  item: {
+    padding: SPACING.md,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#e2ece6',
+  },
 });

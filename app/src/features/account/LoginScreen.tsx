@@ -2,15 +2,15 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import {
   AppText,
-  Button,
-  Card,
-  Col,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
   COLORS,
   ErrorSummary,
   FormField,
-  Header,
+  FrostedCard,
+  GreenTopCell,
   Icon,
-  RADIUS,
   Row,
   Screen,
   SPACING,
@@ -43,94 +43,99 @@ export function LoginScreen(props: LoginScreenProps) {
 
   return (
     <Screen testID="login-screen">
-      <Header
-        title={t.logInTitle}
-        onBack={props.onCancel}
-        backLabel={t.cancel}
-      />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Col gap={SPACING.md}>
-          <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
-            <Icon name="info" size={16} color={COLORS.info} />
-            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+        <GreenTopCell
+          testID="login-top-cell"
+          title={t.logInTitle}
+          subtitle={t.accountSignedOutDetail}
+          rightAction={
+            props.onCancel ? (
+              <BtnSubtle
+                label={t.cancel}
+                accessibilityLabel={t.cancel}
+                textColor="#ffffff"
+                onPress={props.onCancel}
+                style={styles.cancelBtn}
+              />
+            ) : undefined
+          }
+        />
+
+        <FrostedCard accentBorder="forest" style={styles.infoBanner}>
+          <Row gap={SPACING.xs} align="center">
+            <Icon name="info" size={16} color="#154d2e" />
+            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
               {t.logInSubtitle}
             </AppText>
           </Row>
+        </FrostedCard>
 
-          <Card>
-            <Col gap={SPACING.md}>
-              <FormField
-                label={t.emailLabel}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="magsasaka@halimbawa.ph"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                accessibilityLabel={t.emailLabel}
-                returnKeyType="next"
-                editable={!props.busy}
-                helperText={t.usedDuringRegistration}
-                testID="login-email-input"
-              />
+        <FrostedCard style={styles.formCard}>
+          <FormField
+            label={t.emailLabel}
+            value={email}
+            onChangeText={setEmail}
+            placeholder="magsasaka@halimbawa.ph"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            accessibilityLabel={t.emailLabel}
+            returnKeyType="next"
+            editable={!props.busy}
+            helperText={t.usedDuringRegistration}
+            testID="login-email-input"
+          />
 
-              <FormField
-                label={t.passwordLabel}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                accessibilityLabel={t.passwordLabel}
-                returnKeyType="done"
-                onSubmitEditing={handleSubmit}
-                editable={!props.busy}
-                testID="login-password-input"
-              />
+          <FormField
+            label={t.passwordLabel}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            accessibilityLabel={t.passwordLabel}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+            editable={!props.busy}
+            testID="login-password-input"
+          />
 
-              {props.error ? <ErrorSummary errors={[props.error]} /> : null}
+          {props.error ? <ErrorSummary errors={[props.error]} /> : null}
 
-              <Button
-                label={submitLabel}
-                accessibilityLabel={props.busy ? t.signingIn : 'Sign in'}
-                variant="primary"
-                disabled={props.busy}
-                onPress={handleSubmit}
-                fullWidth
-              />
+          <BtnForestFull
+            label={submitLabel}
+            accessibilityLabel={props.busy ? t.signingIn : 'Sign in'}
+            disabled={props.busy}
+            onPress={handleSubmit}
+          />
 
-              <Button
-                label={t.forgotPassword}
-                accessibilityLabel={t.forgotPassword}
-                variant="ghost"
-                disabled={props.busy}
-                onPress={props.onForgotPassword}
-                fullWidth
-              />
-            </Col>
-          </Card>
+          <BtnSubtle
+            label={t.forgotPassword}
+            accessibilityLabel={t.forgotPassword}
+            textColor="#c2410c"
+            disabled={props.busy}
+            onPress={props.onForgotPassword}
+            style={styles.linkBtn}
+          />
+        </FrostedCard>
 
-          <Col gap={SPACING.xs}>
-            <Button
-              label={createAccountLabel}
-              accessibilityLabel={createAccountLabel}
-              variant="secondary"
-              disabled={props.busy}
-              onPress={props.onCreateAccount}
-              fullWidth
-            />
-            <Button
-              label={continueOfflineLabel}
-              accessibilityLabel={continueOfflineLabel}
-              variant="ghost"
-              disabled={props.busy}
-              onPress={props.onContinueOffline}
-              fullWidth
-            />
-          </Col>
-        </Col>
+        <BtnOutline
+          label={createAccountLabel}
+          accessibilityLabel={createAccountLabel}
+          disabled={props.busy}
+          onPress={props.onCreateAccount}
+        />
+
+        <BtnSubtle
+          label={continueOfflineLabel}
+          accessibilityLabel={continueOfflineLabel}
+          textColor="#475569"
+          disabled={props.busy}
+          onPress={props.onContinueOffline}
+          style={styles.linkBtn}
+        />
       </ScrollView>
     </Screen>
   );
@@ -139,19 +144,36 @@ export function LoginScreen(props: LoginScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
+  },
+  cancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  infoBanner: {
+    backgroundColor: '#eaf4ed',
+  },
+  formCard: {
+    gap: 12,
   },
   flexText: {
     flex: 1,
   },
-  infoBanner: {
-    backgroundColor: COLORS.infoSurface,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.info,
+  justified: {
+    textAlign: 'justify',
+  },
+  linkBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'center',
   },
 });

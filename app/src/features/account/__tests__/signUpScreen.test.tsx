@@ -188,7 +188,7 @@ test('signup route via RouteBody passes onCancel={back} and renders Continue Off
 
   const text = textOf(tree.root);
   expect(text).toContain('Continue offline');
-  expect(text).not.toContain('🔒 Continue Offline');
+  expect(text).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
 
   press(tree, shell.t.cancel);
   expect(shell.nav.back).toHaveBeenCalledTimes(1);

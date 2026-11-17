@@ -2,15 +2,15 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import {
   AppText,
-  Button,
-  Card,
-  Col,
+  BtnOrangeFull,
+  BtnOutline,
+  BtnSubtle,
   COLORS,
   ErrorSummary,
   FormField,
-  Header,
+  FrostedCard,
+  GreenTopCell,
   Icon,
-  RADIUS,
   Row,
   Screen,
   SPACING,
@@ -73,108 +73,113 @@ export function SignUpScreen(props: SignUpScreenProps) {
 
   return (
     <Screen testID="signup-screen">
-      <Header
-        title={t.signUp}
-        onBack={props.onCancel}
-        backLabel={t.cancel}
-      />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <Col gap={SPACING.md}>
-          <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
-            <Icon name="shield" size={16} color={COLORS.primary} />
-            <AppText variant="secondary" color={COLORS.text} style={styles.flexText}>
+        <GreenTopCell
+          testID="signup-top-cell"
+          title={t.signUp}
+          subtitle={t.privacyPhotosOnDeviceTitle}
+          rightAction={
+            props.onCancel ? (
+              <BtnSubtle
+                label={t.cancel}
+                accessibilityLabel={t.cancel}
+                textColor="#ffffff"
+                onPress={props.onCancel}
+                style={styles.cancelBtn}
+              />
+            ) : undefined
+          }
+        />
+
+        <FrostedCard accentBorder="forest" style={styles.infoBanner}>
+          <Row gap={SPACING.xs} align="center">
+            <Icon name="shield" size={16} color="#154d2e" />
+            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
               {t.privacyPhotosOnDeviceBody}
             </AppText>
           </Row>
+        </FrostedCard>
 
-          <Card>
-            <Col gap={SPACING.md}>
-              <FormField
-                label={t.emailLabel}
-                value={email}
-                onChangeText={text => {
-                  setEmail(text);
-                  if (localError) setLocalError(null);
-                }}
-                placeholder="magsasaka@halimbawa.ph"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                accessibilityLabel="Email"
-                returnKeyType="next"
-                editable={!props.busy}
-                helperText={t.sendConfirmationLinkHint}
-                testID="signup-email-input"
-              />
+        <FrostedCard style={styles.formCard}>
+          <FormField
+            label={t.emailLabel}
+            value={email}
+            onChangeText={text => {
+              setEmail(text);
+              if (localError) setLocalError(null);
+            }}
+            placeholder="magsasaka@halimbawa.ph"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            accessibilityLabel="Email"
+            returnKeyType="next"
+            editable={!props.busy}
+            helperText={t.sendConfirmationLinkHint}
+            testID="signup-email-input"
+          />
 
-              <FormField
-                label={t.passwordLabel}
-                value={password}
-                onChangeText={text => {
-                  setPassword(text);
-                  if (localError) setLocalError(null);
-                }}
-                secureTextEntry
-                accessibilityLabel="Password"
-                returnKeyType="next"
-                editable={!props.busy}
-                helperText={t.passwordLengthHint}
-                testID="signup-password-input"
-              />
+          <FormField
+            label={t.passwordLabel}
+            value={password}
+            onChangeText={text => {
+              setPassword(text);
+              if (localError) setLocalError(null);
+            }}
+            secureTextEntry
+            accessibilityLabel="Password"
+            returnKeyType="next"
+            editable={!props.busy}
+            helperText={t.passwordLengthHint}
+            testID="signup-password-input"
+          />
 
-              <FormField
-                label={t.confirmPasswordLabel}
-                value={confirmPassword}
-                onChangeText={text => {
-                  setConfirmPassword(text);
-                  if (localError) setLocalError(null);
-                }}
-                secureTextEntry
-                accessibilityLabel="Confirm password"
-                returnKeyType="done"
-                onSubmitEditing={handleSubmit}
-                editable={!props.busy}
-                testID="signup-confirm-password-input"
-              />
+          <FormField
+            label={t.confirmPasswordLabel}
+            value={confirmPassword}
+            onChangeText={text => {
+              setConfirmPassword(text);
+              if (localError) setLocalError(null);
+            }}
+            secureTextEntry
+            accessibilityLabel="Confirm password"
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+            editable={!props.busy}
+            testID="signup-confirm-password-input"
+          />
 
-              {displayError ? <ErrorSummary errors={[displayError]} /> : null}
+          {displayError ? <ErrorSummary errors={[displayError]} /> : null}
 
-              <Button
-                label={submitLabel}
-                accessibilityLabel={submitLabel}
-                variant="primary"
-                disabled={props.busy}
-                onPress={handleSubmit}
-                fullWidth
-              />
-            </Col>
-          </Card>
+          <BtnOrangeFull
+            label={submitLabel}
+            accessibilityLabel={submitLabel}
+            disabled={props.busy}
+            onPress={handleSubmit}
+          />
+        </FrostedCard>
 
-          <Col gap={SPACING.xs}>
-            <Button
-              label={t.alreadyHaveAccount}
-              accessibilityLabel={t.alreadyHaveAccount}
-              variant="secondary"
-              disabled={props.busy}
-              onPress={props.onGoToSignIn}
-              fullWidth
-            />
-            {props.onContinueOffline ? (
-              <Button
-                label={t.continueOffline}
-                accessibilityLabel={t.continueOffline}
-                variant="ghost"
-                disabled={props.busy}
-                onPress={props.onContinueOffline}
-                fullWidth
-              />
-            ) : null}
-          </Col>
-        </Col>
+        <BtnOutline
+          label={t.alreadyHaveAccount}
+          accessibilityLabel={t.alreadyHaveAccount}
+          disabled={props.busy}
+          onPress={props.onGoToSignIn}
+        />
+
+        {props.onContinueOffline ? (
+          <BtnSubtle
+            label={t.continueOffline}
+            accessibilityLabel={t.continueOffline}
+            textColor="#475569"
+            disabled={props.busy}
+            onPress={props.onContinueOffline}
+            style={styles.linkBtn}
+          />
+        ) : null}
       </ScrollView>
     </Screen>
   );
@@ -183,19 +188,36 @@ export function SignUpScreen(props: SignUpScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
     padding: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
+  },
+  cancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  infoBanner: {
+    backgroundColor: '#eaf4ed',
+  },
+  formCard: {
+    gap: 12,
   },
   flexText: {
     flex: 1,
   },
-  infoBanner: {
-    backgroundColor: COLORS.primarySurface,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.leafBorder,
+  justified: {
+    textAlign: 'justify',
+  },
+  linkBtn: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'center',
   },
 });

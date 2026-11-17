@@ -577,4 +577,62 @@ describe('Screen 12-16 Redesign Alignment', () => {
     expect(screen.getByText(/If an account exists for this address, you will receive recovery instructions/i)).toBeTruthy();
     expect(screen.getByText(/Send Reset Link/i)).toBeTruthy();
   });
+
+  it('renders AccountScreen Preferences in exact order and opens About PrutasAI info modal', async () => {
+    const onOpenHistory = jest.fn();
+    const onOpenPrivacy = jest.fn();
+    const onOpenModels = jest.fn();
+    await render(
+      <AccountScreen
+        isLoggedIn={false}
+        userEmail={null}
+        currentLanguage="EN"
+        currentLocation="Davao City"
+        trashedCount={2}
+        aiAssistant={false}
+        onToggleLanguage={jest.fn()}
+        onOpenHistory={onOpenHistory}
+        historyLabel="3 scans stored on this device"
+        onOpenLocation={jest.fn()}
+        onToggleAiAssistant={jest.fn()}
+        onOpenTrash={jest.fn()}
+        onOpenPrivacy={onOpenPrivacy}
+        onOpenModels={onOpenModels}
+      />,
+    );
+
+    const orderedLabels = [
+      'Language',
+      'Scan history',
+      'Crop Location',
+      'AI assistant',
+      'Trash Manager',
+      'Privacy & Data',
+      'About PrutasAI',
+    ];
+    const controls = [
+      ...screen.getAllByRole('button'),
+      ...screen.getAllByRole('switch'),
+    ];
+    // Verify rendered order in tree JSON via text offsets
+    const renderedJson = JSON.stringify(screen.toJSON());
+    const positions = orderedLabels.map(label => renderedJson.indexOf(label));
+    expect(positions.every(p => p >= 0)).toBe(true);
+    for (let i = 1; i < positions.length; i++) {
+      expect(positions[i]).toBeGreaterThan(positions[i - 1]);
+    }
+    expect(controls.length).toBeGreaterThan(0);
+
+    await fireEvent.press(screen.getByRole('button', { name: /Scan history/i }));
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: /Privacy & Data/i }));
+    expect(onOpenPrivacy).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: /^About PrutasAI$/i }));
+    expect(onOpenModels).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: /About PrutasAI:/i }));
+    expect(screen.getByText(/offline-first decision-support tool/i)).toBeTruthy();
+  });
 });
