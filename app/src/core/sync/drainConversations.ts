@@ -117,7 +117,15 @@ export async function drainConversations(options: DrainConversationsOptions): Pr
           setMessageCloudImagePath(db, msg.uuid, uploadedPath, scope);
         }
       } catch {
-        // Best-effort photo upload: keep message metadata/text draining when storage is unavailable.
+        scheduleMessageRetry(
+          db,
+          msg.uuid,
+          nextRetryAt(msg.retryCount ?? 0, now().getTime(), null),
+          'photo_upload_error',
+          scope,
+        );
+        report.failed += 1;
+        continue;
       }
     }
 

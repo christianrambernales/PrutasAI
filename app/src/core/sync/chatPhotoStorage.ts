@@ -92,7 +92,9 @@ async function readLocalPhotoBytes(
 /**
  * Uploads a local chat photo attachment to the private `chat-photos` Supabase
  * Storage bucket under `${userId}/${conversationId}/${messageId}.${ext}`.
- * Returns `null` when Supabase is unconfigured (offline/test) or upload fails.
+ * Returns `null` when Supabase is unconfigured (offline/test) or when the local
+ * photo cannot be read. Throws on transient Storage upload failures so the
+ * sync drain can schedule a retry.
  */
 export async function uploadChatPhoto(params: {
   userId: string;
@@ -103,23 +105,26 @@ export async function uploadChatPhoto(params: {
   const supabase = supabaseClient();
   if (!supabase || !params.localUri.trim()) return null;
 
+  let payload: { bytes: Uint8Array; ext: 'jpg' | 'png' | 'webp'; contentType: string } | null = null;
   try {
-    const payload = await readLocalPhotoBytes(params.localUri);
-    if (!payload) return null;
-
-    const objectPath = `${params.userId}/${params.conversationId}/${params.messageId}.${payload.ext}`;
-    const { error } = await supabase.storage
-      .from(CHAT_PHOTOS_BUCKET)
-      .upload(objectPath, payload.bytes, {
-        contentType: payload.contentType,
-        upsert: true,
-      });
-
-    if (error) return null;
-    return objectPath;
+    payload = await readLocalPhotoBytes(params.localUri);
   } catch {
     return null;
   }
+  if (!payload || payload.bytes.length === 0) return null;
+
+  const objectPath = `${params.userId}/${params.conversationId}/${params.messageId}.${payload.ext}`;
+  const { error } = await supabase.storage
+    .from(CHAT_PHOTOS_BUCKET)
+    .upload(objectPath, payload.bytes, {
+      contentType: payload.contentType,
+      upsert: true,
+    });
+
+  if (error) {
+    throw new Error(error.message ?? 'Chat photo upload failed');
+  }
+  return objectPath;
 }
 
 /**
