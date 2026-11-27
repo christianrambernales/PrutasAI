@@ -93,8 +93,8 @@ describe('MonitoringScreen', () => {
     expect(screen.getByText('Test Plot Mango')).toBeTruthy();
     expect(screen.getByText('2 / 3 (67%)')).toBeTruthy();
     expect(screen.getByText('Day 1 (Baseline)')).toBeTruthy();
-    expect(screen.getByText('Day 5')).toBeTruthy();
-    expect(screen.getByText('Day 10')).toBeTruthy();
+    expect(screen.getAllByText('Day 5').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Day 10').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(strings('EN').monitoringSaveObservation)).toBeTruthy();
     expect(screen.queryByText(/SQLite/i)).toBeNull();
     expect(screen.queryByText(/DAY 5 DUE TODAY/i)).toBeNull();

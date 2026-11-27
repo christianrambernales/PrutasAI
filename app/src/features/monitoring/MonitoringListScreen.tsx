@@ -11,18 +11,18 @@ import {
 } from 'react-native';
 import {
   CROP_METADATA,
-  isSupportedCrop,
   SUPPORTED_CROPS,
   type SupportedCrop,
 } from '../../core/config/cropMatrix';
 import {
+  AnimatedProgressBar,
   AppText,
   BtnForestFull,
+  BtnOrangeFull,
   BtnOutline,
   BtnSubtle,
   Col,
   COLORS,
-  CropCircleAvatar,
   Dialog,
   FONTS,
   FormField,
@@ -100,7 +100,7 @@ export function MonitoringListScreen({
   onRetry,
   onOpen,
   onScan,
-  onNewSession: _onNewSession,
+  onNewSession,
   onCreateSession,
   onDelete,
   onDeleteSession,
@@ -201,36 +201,29 @@ export function MonitoringListScreen({
           rightAction={
             onOpenHistory ? (
               <BtnSubtle
+                onDark
+                icon={<Icon name="records" size={14} color="#ffffff" />}
                 label={t.tabHistory}
-                textColor="#ffffff"
                 onPress={onOpenHistory}
                 accessibilityLabel={t.tabHistory}
-                style={styles.topActionBtn}
               />
             ) : undefined
           }
         />
       ) : null}
 
-      <Row gap={SPACING.sm} wrap>
-        <BtnOutline
-          label={t.monitoringNewSession}
-          icon={<Icon name={createOpen ? 'close' : 'plus'} size={18} color="#154d2e" />}
-          onPress={() => {
-            setCreateOpen((prev) => !prev);
-            setLabelError(undefined);
-          }}
-          style={[styles.actionBtn, createOpen && styles.actionBtnActive]}
-        />
-        {onScan && rows.length > 0 ? (
-          <BtnForestFull
-            label={t.monitoringListNewPhoto}
-            icon={<Icon name="camera" size={18} color="#ffffff" />}
-            onPress={onScan}
-            style={styles.actionBtn}
-          />
-        ) : null}
-      </Row>
+      <BtnOrangeFull
+        label={t.monitoringNewSession}
+        accessibilityLabel={t.monitoringNewSession}
+        onPress={() => {
+          if (onNewSession) {
+            onNewSession();
+            return;
+          }
+          setCreateOpen((prev) => !prev);
+          setLabelError(undefined);
+        }}
+      />
 
       {createOpen ? (
         <FrostedCard testID="monitoring-create-card" accentBorder="forest">
@@ -266,7 +259,6 @@ export function MonitoringListScreen({
                         pressed && styles.pressed,
                       ]}
                     >
-                      <CropCircleAvatar crop={crop} size={28} backgroundColor="#eaf4ed" />
                       <AppText
                         variant="secondarySemi"
                         color={selected ? COLORS.primary : COLORS.text}
@@ -295,7 +287,6 @@ export function MonitoringListScreen({
 
             <BtnForestFull
               label={t.monitoringStartDay1Scan}
-              icon={<Icon name="camera" size={18} color="#ffffff" />}
               onPress={handleCreateSubmit}
             />
           </Col>
@@ -341,34 +332,27 @@ export function MonitoringListScreen({
         <FrostedCard testID="error-state" accentBorder="severe">
           <View accessibilityRole="alert" accessibilityLiveRegion="polite">
             <Col gap={SPACING.md}>
-              <Row gap={SPACING.sm} align="flex-start">
-                <Icon name="warning" size={20} color="#b91c1c" />
-                <AppText variant="secondarySemi" color="#b91c1c" style={[styles.flexText, styles.justified]}>
-                  {t.monitoringListError}
-                </AppText>
-              </Row>
+              <AppText variant="secondarySemi" color="#b91c1c" style={styles.justified}>
+                {t.monitoringListError}
+              </AppText>
               {onRetry ? <BtnOutline label={t.retry} onPress={onRetry} /> : null}
             </Col>
           </View>
         </FrostedCard>
       ) : !loading && rows.length === 0 ? (
         <FrostedCard testID="empty-state">
-          <Col gap={SPACING.md} align="center">
-            <View style={styles.emptyIconCircle}>
-              <Icon name="leaf" size={24} color="#154d2e" />
-            </View>
-            <Col gap={SPACING.xs} align="center" style={styles.emptyTextCol}>
-              <AppText variant="heading" center accessibilityRole="header">
+          <Col gap={SPACING.md}>
+            <Col gap={SPACING.xs}>
+              <AppText variant="heading" accessibilityRole="header">
                 {t.monitoringListEmpty}
               </AppText>
-              <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+              <AppText variant="secondary" color={COLORS.textSecondary}>
                 {t.monitoringListEmptyDetail}
               </AppText>
             </Col>
             {onScan ? (
               <BtnForestFull
                 label={t.monitoringListNewPhoto}
-                icon={<Icon name="camera" size={18} color="#ffffff" />}
                 onPress={onScan}
               />
             ) : null}
@@ -376,14 +360,11 @@ export function MonitoringListScreen({
         </FrostedCard>
       ) : rows.length > 0 && visibleRows.length === 0 ? (
         <FrostedCard testID="empty-state">
-          <Col gap={SPACING.sm} align="center" style={styles.emptyTextCol}>
-            <View style={styles.emptyIconCircle}>
-              <Icon name="search" size={24} color="#154d2e" />
-            </View>
-            <AppText variant="heading" center accessibilityRole="header">
+          <Col gap={SPACING.sm}>
+            <AppText variant="heading" accessibilityRole="header">
               {t.monitoringListEmpty}
             </AppText>
-            <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+            <AppText variant="secondary" color={COLORS.textSecondary}>
               {t.monitoringListSubtitle}
             </AppText>
           </Col>
@@ -395,13 +376,9 @@ export function MonitoringListScreen({
             const cropSubtitle = isFil ? row.source.fruitNameFil : row.source.fruitNameEn;
             const startLabel = row.source.timeLabel || t.monitoringListDateUnavailable;
             const openFocusId = `open-${row.id}`;
-            const cropKey =
-              row.source.fruitKey && isSupportedCrop(row.source.fruitKey)
-                ? row.source.fruitKey
-                : 'unknown';
 
             return (
-              <FrostedCard key={row.id} style={styles.sessionCard}>
+              <FrostedCard key={row.id} accentBorder={completed ? 'healthy' : 'forest'} style={styles.sessionCard}>
                 <Col gap={SPACING.sm}>
                   <Row gap={SPACING.xs} align="center" justify="space-between">
                     <Pressable
@@ -416,23 +393,16 @@ export function MonitoringListScreen({
                         pressed && styles.pressed,
                       ]}
                     >
-                      <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                        <CropCircleAvatar
-                          crop={cropKey}
-                          size={44}
-                          backgroundColor="#eaf4ed"
-                        />
-                        <Col gap={3} style={styles.flexText}>
-                          <Text style={styles.sessionTitle} numberOfLines={1}>
-                            {displayTitle}
-                          </Text>
-                          <Text style={[styles.sessionSubtitle, styles.justified]} numberOfLines={2}>
-                            {cropSubtitle && cropSubtitle !== displayTitle
-                              ? `${cropSubtitle} · ${t.monitoringListStarted(startLabel)}`
-                              : t.monitoringListStarted(startLabel)}
-                          </Text>
-                        </Col>
-                      </Row>
+                      <Col gap={3} style={styles.flexText}>
+                        <Text style={styles.sessionTitle} numberOfLines={1}>
+                          {displayTitle}
+                        </Text>
+                        <Text style={styles.sessionSubtitle} numberOfLines={2}>
+                          {cropSubtitle && cropSubtitle !== displayTitle
+                            ? `${cropSubtitle} · ${t.monitoringListStarted(startLabel)}`
+                            : t.monitoringListStarted(startLabel)}
+                        </Text>
+                      </Col>
                     </Pressable>
 
                     {onDeleteSession || onDelete ? (
@@ -460,14 +430,11 @@ export function MonitoringListScreen({
                     </AppText>
                   </Row>
 
-                  <View style={styles.progressTrack}>
-                    <View
-                      style={[
-                        styles.progressFill,
-                        { width: `${progress.percent}%` },
-                      ]}
-                    />
-                  </View>
+                  <AnimatedProgressBar
+                    percent={progress.percent}
+                    trackStyle={styles.progressTrack}
+                    fillStyle={styles.progressFill}
+                  />
                 </Col>
               </FrostedCard>
             );
@@ -563,9 +530,13 @@ const styles = StyleSheet.create({
   },
   filterPillSelected: {
     backgroundColor: '#154d2e',
+    borderWidth: 1,
+    borderColor: '#154d2e',
   },
   filterPillUnselected: {
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: 'rgba(21, 77, 46, 0.18)',
   },
   filterPillText: {
     fontSize: 13,

@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   Pressable,
   StyleProp,
@@ -14,6 +16,7 @@ import {
   SupportedCrop,
 } from '../../core/config/cropMatrix';
 import { useLanguage, useT } from '../i18n/LanguageContext';
+import { isMotionInstant, useReducedMotion } from '../motion';
 import {
   COLORS,
   FONTS,
@@ -201,6 +204,35 @@ export function SeverityBadge({
   const hasPercent = typeof percent === 'number' && Number.isFinite(percent);
   const clamped = hasPercent ? Math.max(0, Math.min(100, percent)) : null;
 
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const markerAnim = useRef(new Animated.Value(clamped ?? 0)).current;
+  const markerMountedRef = useRef(false);
+
+  useEffect(() => {
+    if (clamped === null) return;
+    if (instant) {
+      markerAnim.setValue(clamped);
+      markerMountedRef.current = true;
+      return;
+    }
+    if (!markerMountedRef.current) {
+      markerMountedRef.current = true;
+      markerAnim.setValue(0);
+    }
+    Animated.spring(markerAnim, {
+      toValue: clamped,
+      speed: 14,
+      bounciness: 5,
+      useNativeDriver: false,
+    }).start();
+  }, [clamped, instant, markerAnim]);
+
+  const markerLeft = markerAnim.interpolate({
+    inputRange: [0, 100],
+    outputRange: ['0%', '100%'],
+  });
+
   return (
     <Card testID={testID ?? 'severity-badge'} style={[styles.widgetCard, style]}>
       <Col gap={SPACING.sm}>
@@ -237,7 +269,12 @@ export function SeverityBadge({
                 { left: '40%', width: '60%', backgroundColor: SEVERITY_TOKENS.severe.fg },
               ]}
             />
-            <View style={[styles.severityMarker, { left: `${clamped}%` }]} />
+            <Animated.View
+              style={[
+                styles.severityMarker,
+                { left: instant ? `${clamped}%` : markerLeft },
+              ]}
+            />
           </View>
         ) : null}
 
@@ -308,6 +345,57 @@ export function HeatmapOverlay({
   const isControlled = showHeatmap !== undefined;
   const heatmapVisible = isControlled ? showHeatmap : internalOpen;
   const canToggle = Boolean(gradCamUri);
+  const shouldShowLayer = Boolean(canToggle && heatmapVisible && gradCamUri);
+
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const [layerMounted, setLayerMounted] = useState(shouldShowLayer);
+  const layerOpacity = useRef(new Animated.Value(shouldShowLayer ? 0.55 : 0)).current;
+  const knobTranslate = useRef(new Animated.Value(heatmapVisible ? 16 : 0)).current;
+  const prevShowRef = useRef(shouldShowLayer);
+
+  useEffect(() => {
+    if (instant) {
+      layerOpacity.setValue(shouldShowLayer ? 0.55 : 0);
+      setLayerMounted(shouldShowLayer);
+      knobTranslate.setValue(heatmapVisible ? 16 : 0);
+      prevShowRef.current = shouldShowLayer;
+      return;
+    }
+
+    if (prevShowRef.current === shouldShowLayer) {
+      return;
+    }
+    prevShowRef.current = shouldShowLayer;
+
+    knobTranslate.stopAnimation();
+    Animated.spring(knobTranslate, {
+      toValue: heatmapVisible ? 16 : 0,
+      speed: 22,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
+
+    layerOpacity.stopAnimation();
+    if (shouldShowLayer) {
+      setLayerMounted(true);
+      Animated.timing(layerOpacity, {
+        toValue: 0.55,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(layerOpacity, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) setLayerMounted(false);
+      });
+    }
+  }, [heatmapVisible, instant, knobTranslate, layerOpacity, shouldShowLayer]);
 
   const handleToggle = () => {
     if (!canToggle) return;
@@ -326,12 +414,12 @@ export function HeatmapOverlay({
             resizeMode="cover"
             style={StyleSheet.absoluteFillObject}
           />
-          {canToggle && heatmapVisible && gradCamUri ? (
-            <Image
+          {layerMounted && gradCamUri ? (
+            <Animated.Image
               testID="heatmap-layer"
               source={{ uri: gradCamUri }}
               resizeMode="cover"
-              style={[StyleSheet.absoluteFillObject, { opacity: 0.55 }]}
+              style={[StyleSheet.absoluteFillObject, { opacity: layerOpacity }]}
             />
           ) : null}
           {bbox ? (
@@ -376,7 +464,15 @@ export function HeatmapOverlay({
                 { backgroundColor: heatmapVisible ? COLORS.primary : COLORS.borderStrong },
               ]}
             >
-              <View style={[styles.switchKnob, { left: heatmapVisible ? 18 : 2 }]} />
+              <Animated.View
+                style={[
+                  styles.switchKnob,
+                  {
+                    left: 2,
+                    transform: [{ translateX: instant ? (heatmapVisible ? 16 : 0) : knobTranslate }],
+                  },
+                ]}
+              />
             </View>
           </Pressable>
         ) : null}
@@ -411,6 +507,34 @@ export function RainfallChartWithTable({
   const t = useT();
   const [viewMode, setViewMode] = useState<'chart' | 'table'>('chart');
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const barAnims = useRef(
+    Array.from({ length: 12 }, () => new Animated.Value(instant ? 1 : 0)),
+  ).current;
+  const entranceRanRef = useRef(false);
+
+  useEffect(() => {
+    if (instant) {
+      barAnims.forEach(anim => anim.setValue(1));
+      entranceRanRef.current = true;
+      return;
+    }
+    if (entranceRanRef.current) return;
+    entranceRanRef.current = true;
+    Animated.stagger(
+      20,
+      barAnims.map(anim =>
+        Animated.timing(anim, {
+          toValue: 1,
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ),
+    ).start();
+  }, [barAnims, instant]);
 
   const normalizedValues = Array.from({ length: 12 }, (_, i) => {
     const raw = values[i];
@@ -499,7 +623,7 @@ export function RainfallChartWithTable({
                         }
                         style={styles.barPressable}
                       >
-                        <View
+                        <Animated.View
                           style={[
                             styles.barFill,
                             {
@@ -507,6 +631,8 @@ export function RainfallChartWithTable({
                               backgroundColor: bandColor(val),
                               borderColor: selected ? COLORS.focus : 'transparent',
                               borderWidth: selected ? 2 : 0,
+                              transformOrigin: 'bottom',
+                              transform: [{ scaleY: instant ? 1 : barAnims[idx] }],
                             },
                           ]}
                         />

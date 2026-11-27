@@ -11,6 +11,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import {
+  AnimatedProgressBar,
   AppText,
   BtnForestFull,
   BtnOutline,
@@ -23,7 +24,6 @@ import {
   FrostedCard,
   GreenTopCell,
   Icon,
-  type IconName,
   RADIUS,
   Row,
   Screen,
@@ -238,11 +238,11 @@ export function MonitoringScreen({
 
   const topBackButton = (
     <BtnSubtle
+      onDark
+      icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
       label={t.goBack}
       accessibilityLabel={t.goBack}
-      textColor="#ffffff"
       onPress={handleBack}
-      style={styles.topPillBtn}
     />
   );
 
@@ -287,25 +287,19 @@ export function MonitoringScreen({
                 </AppText>
                 <BtnOutline
                   label={t.captureRetry}
-                  icon={<Icon name="refresh" size={18} color="#154d2e" />}
                   onPress={() => void controller.reload()}
                 />
               </Col>
             </FrostedCard>
           ) : (
             <FrostedCard testID="empty-state">
-              <Col gap={SPACING.md} align="center">
-                <View style={styles.emptyIconCircle}>
-                  <Icon name="leaf" size={24} color="#154d2e" />
-                </View>
-                <Col gap={SPACING.xs} align="center" style={styles.fullWidth}>
-                  <AppText variant="heading" center accessibilityRole="header">
-                    {t.monitoringListEmpty}
-                  </AppText>
-                  <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
-                    {t.monitoringListEmptyDetail}
-                  </AppText>
-                </Col>
+              <Col gap={SPACING.xs} align="center" style={styles.fullWidth}>
+                <AppText variant="heading" center accessibilityRole="header">
+                  {t.monitoringListEmpty}
+                </AppText>
+                <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+                  {t.monitoringListEmptyDetail}
+                </AppText>
               </Col>
             </FrostedCard>
           )}
@@ -330,9 +324,17 @@ export function MonitoringScreen({
   );
   const trendConfig = getTrendBadgeConfig(comparisonTrend, t);
 
-  const baselinePhotoUri = day1?.photoUri ?? null;
-  const latestPhotoUri =
-    stagedPhotoUri ?? day10?.photoUri ?? day5?.photoUri ?? null;
+  const day1PhotoUri = day1?.photoUri ?? null;
+  const day5PhotoUri =
+    (targetDay === 5 ? stagedPhotoUri : null) ?? day5?.photoUri ?? null;
+  const day10PhotoUri =
+    (targetDay === 10 ? stagedPhotoUri : null) ?? day10?.photoUri ?? null;
+
+  const photoColumns: Array<{ key: string; label: string; uri: string | null }> = [
+    { key: 'day1', label: t.monitoringBaselineLabel, uri: day1PhotoUri },
+    { key: 'day5', label: t.monitoringDay5, uri: day5PhotoUri },
+    { key: 'day10', label: t.monitoringDay10, uri: day10PhotoUri },
+  ];
 
   const canRestartCycle = Boolean(
     day10?.completedDate != null &&
@@ -359,11 +361,11 @@ export function MonitoringScreen({
     { day: 10, label: t.monitoringDay10, cp: day10 },
   ];
 
-  const observationChoices: Array<{ key: Observation; label: string; icon: IconName }> = [
-    { key: 'better', label: t.observationBetter, icon: 'check' },
-    { key: 'same', label: t.observationAboutSame, icon: 'info' },
-    { key: 'worse', label: t.observationWorse, icon: 'warning' },
-    { key: 'unsure', label: t.observationUnsure, icon: 'monitoring' },
+  const observationChoices: Array<{ key: Observation; label: string }> = [
+    { key: 'better', label: t.observationBetter },
+    { key: 'same', label: t.observationAboutSame },
+    { key: 'worse', label: t.observationWorse },
+    { key: 'unsure', label: t.observationUnsure },
   ];
 
   return (
@@ -381,11 +383,12 @@ export function MonitoringScreen({
             <Row gap={SPACING.xs} align="center">
               {onDeleteSession ? (
                 <BtnSubtle
+                  onDark
+                  icon={<Icon name="trash" size={14} color="#fecaca" />}
                   label={t.delete}
                   accessibilityLabel={t.monitoringDeleteSession}
                   textColor="#fecaca"
                   onPress={() => setDeleteConfirmVisible(true)}
-                  style={styles.topPillBtn}
                 />
               ) : null}
               {topBackButton}
@@ -406,7 +409,6 @@ export function MonitoringScreen({
               </AppText>
               <BtnOutline
                 label={t.captureRetry}
-                icon={<Icon name="refresh" size={18} color="#154d2e" />}
                 disabled={saving}
                 onPress={() => void controller.reload()}
               />
@@ -430,11 +432,11 @@ export function MonitoringScreen({
               </AppText>
             </Row>
 
-            <View style={styles.progressTrack}>
-              <View
-                style={[styles.progressFill, { width: `${progress.percent}%` }]}
-              />
-            </View>
+            <AnimatedProgressBar
+              percent={progress.percent}
+              trackStyle={styles.progressTrack}
+              fillStyle={styles.progressFill}
+            />
 
             <Col gap={SPACING.sm}>
               {slots.map(({ day, label, cp }) => {
@@ -536,51 +538,34 @@ export function MonitoringScreen({
               />
             </Row>
 
-            <Row gap={SPACING.sm}>
-              <Col gap={SPACING.xs} style={styles.photoColumn}>
-                <AppText variant="secondarySemi" color={COLORS.textSecondary}>
-                  {t.monitoringBaselineLabel}
-                </AppText>
-                <View style={styles.photoFrame}>
-                  {baselinePhotoUri ? (
-                    <Image
-                      source={{ uri: baselinePhotoUri }}
-                      style={styles.photoImage}
-                      accessibilityLabel={t.monitoringBaselineLabel}
-                    />
-                  ) : (
-                    <Col gap={SPACING.xs} align="center" style={styles.photoEmpty}>
-                      <Icon name="camera" size={24} color={COLORS.textSecondary} />
-                      <AppText variant="secondary" color={COLORS.textSecondary} center>
-                        {t.monitoringNoPhotoYet}
-                      </AppText>
-                    </Col>
-                  )}
-                </View>
-              </Col>
-
-              <Col gap={SPACING.xs} style={styles.photoColumn}>
-                <AppText variant="secondarySemi" color={COLORS.textSecondary}>
-                  {t.monitoringLatestPhotoLabel}
-                </AppText>
-                <View style={styles.photoFrame}>
-                  {latestPhotoUri ? (
-                    <Image
-                      source={{ uri: latestPhotoUri }}
-                      style={styles.photoImage}
-                      accessibilityLabel={t.monitoringLatestPhotoLabel}
-                    />
-                  ) : (
-                    <Col gap={SPACING.xs} align="center" style={styles.photoEmpty}>
-                      <Icon name="camera" size={24} color={COLORS.textSecondary} />
-                      <AppText variant="secondary" color={COLORS.textSecondary} center>
-                        {t.monitoringNoPhotoYet}
-                      </AppText>
-                    </Col>
-                  )}
-                </View>
-              </Col>
-            </Row>
+            <View style={styles.photoCompareGrid}>
+              {photoColumns.map(({ key, label, uri }) => (
+                <Col key={key} gap={SPACING.xs} style={styles.photoColumn}>
+                  <AppText
+                    variant="secondarySemi"
+                    color={COLORS.textSecondary}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </AppText>
+                  <View style={styles.photoFrame}>
+                    {uri ? (
+                      <Image
+                        source={{ uri }}
+                        style={styles.photoImage}
+                        accessibilityLabel={label}
+                      />
+                    ) : (
+                      <View style={styles.photoEmpty}>
+                        <AppText variant="secondary" color={COLORS.textSecondary} center>
+                          {t.monitoringNoPhotoYet}
+                        </AppText>
+                      </View>
+                    )}
+                  </View>
+                </Col>
+              ))}
+            </View>
 
             {comparisonTrend === 'undetermined' ? (
               <AppText
@@ -599,15 +584,14 @@ export function MonitoringScreen({
           <FrostedCard accentBorder="forest" surfaceColor="#eaf4ed">
             <BtnForestFull
               label={t.monitoringRestartCycle}
-              icon={<Icon name="refresh" size={18} color="#ffffff" />}
               onPress={onStartNewCycle}
             />
           </FrostedCard>
         ) : null}
 
-        {/* 4. Checkpoint Observation Form (2x2 Grid + Note + Save) */}
+        {/* 4. Checkpoint Observation Form (prototype dashed-orange card: 2x2 Grid + Note + Save) */}
         {showCheckpointForm ? (
-          <FrostedCard>
+          <FrostedCard accentBorder="dashed-orange">
             <Col gap={SPACING.md}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>
                 {`${targetDay === 10 ? t.monitoringDay10 : t.monitoringDay5} ${t.monitoringCheckpoints}`}
@@ -617,7 +601,6 @@ export function MonitoringScreen({
                 <Row gap={SPACING.sm} wrap>
                   <BtnOutline
                     label={stagedPhotoUri ? t.monitoringReplacePhoto : t.monitoringCaptureRescan}
-                    icon={<Icon name="camera" size={18} color="#154d2e" />}
                     onPress={handleCapture}
                     style={styles.captureBtn}
                   />
@@ -670,11 +653,6 @@ export function MonitoringScreen({
                           pressed && styles.pressed,
                         ]}
                       >
-                        <Icon
-                          name={choice.icon}
-                          size={18}
-                          color={selected ? '#154d2e' : COLORS.textSecondary}
-                        />
                         <Text
                           style={[
                             styles.choiceChipText,
@@ -691,7 +669,6 @@ export function MonitoringScreen({
 
               <BtnForestFull
                 label={t.monitoringSaveObservation}
-                icon={<Icon name="check" size={18} color="#ffffff" />}
                 disabled={!canSave}
                 onPress={handleSave}
               />
@@ -799,8 +776,13 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
     marginTop: SPACING.xs,
   },
+  photoCompareGrid: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
   photoColumn: {
     flex: 1,
+    minWidth: 0,
   },
   photoFrame: {
     minHeight: 112,

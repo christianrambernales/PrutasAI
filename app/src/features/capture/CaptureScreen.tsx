@@ -1,5 +1,12 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  type GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -11,10 +18,12 @@ import {
   FONTS,
   FrostedCard,
   Icon,
+  isMotionInstant,
   RADIUS,
   Row,
   SPACING,
   useLanguage,
+  useReducedMotion,
   useT,
 } from '../../ui';
 import type { BlurStatus, DistanceStatus, LightingStatus } from './scanStateMachine';
@@ -70,6 +79,75 @@ export function CaptureScreen(props: CaptureScreenProps) {
     props.canCapture !== false && distanceAllowsCapture && !props.busy && !props.error;
   const flashOff = props.flashMode === 'off';
 
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const flashOpacity = useRef(new Animated.Value(0)).current;
+  const focusOpacity = useRef(new Animated.Value(0)).current;
+  const focusScale = useRef(new Animated.Value(1)).current;
+  const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(null);
+
+  const triggerShutterFlash = () => {
+    if (instant) {
+      flashOpacity.setValue(0);
+      return;
+    }
+    flashOpacity.stopAnimation();
+    flashOpacity.setValue(0);
+    Animated.sequence([
+      Animated.timing(flashOpacity, {
+        toValue: 0.65,
+        duration: 60,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(flashOpacity, {
+        toValue: 0,
+        duration: 130,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handleCapturePress = () => {
+    triggerShutterFlash();
+    props.onCapture();
+  };
+
+  const handleTapToFocus = (event: GestureResponderEvent) => {
+    if (!liveReady || props.busy) return;
+    const x = event?.nativeEvent?.locationX;
+    const y = event?.nativeEvent?.locationY;
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
+      return;
+    }
+    setFocusPoint({ x, y });
+    if (instant) {
+      focusOpacity.setValue(0);
+      focusScale.setValue(1);
+      return;
+    }
+    focusOpacity.stopAnimation();
+    focusScale.stopAnimation();
+    focusOpacity.setValue(1);
+    focusScale.setValue(1.28);
+    Animated.sequence([
+      Animated.spring(focusScale, {
+        toValue: 1,
+        speed: 24,
+        bounciness: 5,
+        useNativeDriver: true,
+      }),
+      Animated.timing(focusOpacity, {
+        toValue: 0,
+        duration: 380,
+        delay: 260,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
   const handlePickGallery = () => {
     if (props.onPickGallery) {
       props.onPickGallery();
@@ -98,7 +176,37 @@ export function CaptureScreen(props: CaptureScreenProps) {
   return (
     <View style={styles.root}>
       {/* Live Preview (fills entire container behind overlays) */}
-      <View style={styles.viewfinder}>{props.preview}</View>
+      <Pressable
+        style={styles.viewfinder}
+        onPress={handleTapToFocus}
+        disabled={!liveReady || Boolean(props.busy)}
+        accessible={false}
+      >
+        {props.preview}
+        {focusPoint ? (
+          <Animated.View
+            testID="camera-focus-ring"
+            pointerEvents="none"
+            style={[
+              styles.focusRing,
+              {
+                left: focusPoint.x - 28,
+                top: focusPoint.y - 28,
+                opacity: instant ? 0 : focusOpacity,
+                transform: [{ scale: instant ? 1 : focusScale }],
+              },
+            ]}
+          />
+        ) : null}
+        <Animated.View
+          testID="camera-shutter-flash"
+          pointerEvents="none"
+          style={[
+            styles.shutterFlashOverlay,
+            { opacity: instant ? 0 : flashOpacity },
+          ]}
+        />
+      </Pressable>
 
       {/* Top Controls: Plain Close text button and circular flash vector */}
       <Row
@@ -307,7 +415,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
           accessibilityLabel={t.captureTakePhoto}
           accessibilityState={{ disabled: !canCapture }}
           disabled={!canCapture}
-          onPress={props.onCapture}
+          onPress={handleCapturePress}
           style={[styles.shutterOuter, !canCapture && styles.controlDisabled]}
         >
           <LinearGradient
@@ -389,6 +497,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  focusRing: {
+    position: 'absolute',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: '#facc15',
+    backgroundColor: 'rgba(250, 204, 21, 0.12)',
+  },
+  shutterFlashOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#ffffff',
   },
   guidanceSection: {
     marginHorizontal: SPACING.md,
