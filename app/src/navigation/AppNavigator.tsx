@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import {
-  BottomNav, LanguageProvider, NoticeBar, Screen, ScreenBody, strings,
+  BottomNav, LanguageProvider, NoticeBar, RouteTransitionView, Screen, ScreenBody, strings,
 } from '../ui';
 import { appReducer, initialAppState, type AppAction } from '../state/appState';
 import { describeDetectionCapability } from '../core/status';
@@ -141,6 +141,21 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   const [accountRequested, setAccountRequested] = useState(false);
 
   const route = currentRoute(nav);
+  const routeKey = `${nav.tab}:${route?.name ?? 'root'}`;
+  const prevNavRef = React.useRef({ tab: nav.tab, depth: nav.stack.length, routeKey });
+  const transitionDir: 'tab' | 'push' | 'pop' =
+    prevNavRef.current.tab !== nav.tab
+      ? 'tab'
+      : nav.stack.length > prevNavRef.current.depth
+        ? 'push'
+        : nav.stack.length < prevNavRef.current.depth
+          ? 'pop'
+          : prevNavRef.current.routeKey !== routeKey
+            ? 'push'
+            : 'tab';
+  useEffect(() => {
+    prevNavRef.current = { tab: nav.tab, depth: nav.stack.length, routeKey };
+  }, [nav.tab, nav.stack.length, routeKey]);
   // Read directly rather than through useT: this component *provides* the
   // context its children consume.
   const t = strings(app.language);
@@ -461,17 +476,20 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     ? <RouteBody shell={shell} route={route} monitoring={monitoringForRoute} />
     : <TabBody shell={shell} tab={nav.tab} />;
   const chatTabActive = nav.tab === 'chat' && !route;
+  const scrollKey = route ? `${route.name}:${nav.stack.length}:${JSON.stringify(route)}` : `tab:${nav.tab}`;
 
   return (
     <LanguageProvider language={app.language}>
       <Screen>
-        {chatTabActive ? (
-          <View style={{ flex: 1 }} {...conversations.edgeSwipe.panHandlers}>
-            {body}
-          </View>
-        ) : (
-          <ScreenBody>{body}</ScreenBody>
-        )}
+        <RouteTransitionView routeKey={routeKey} direction={transitionDir}>
+          {chatTabActive ? (
+            <View style={{ flex: 1 }} {...conversations.edgeSwipe.panHandlers}>
+              {body}
+            </View>
+          ) : (
+            <ScreenBody scrollKey={scrollKey}>{body}</ScreenBody>
+          )}
+        </RouteTransitionView>
         {app.notice ? (
           <NoticeBar
             message={app.notice}

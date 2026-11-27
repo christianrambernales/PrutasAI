@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  Animated,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -9,7 +10,43 @@ import {
   ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { isMotionInstant, useReducedMotion } from '../../motion';
 import { FONTS } from '../../tokens';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+function usePressScale(disabled?: boolean, scaleTo = 0.97) {
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const scale = useRef(new Animated.Value(1)).current;
+  const [pressed, setPressed] = useState(false);
+
+  const animateTo = (target: number) => {
+    if (instant) {
+      scale.setValue(1);
+      return;
+    }
+    Animated.spring(scale, {
+      toValue: target,
+      speed: 28,
+      bounciness: 4,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return {
+    pressed,
+    scaleStyle: !instant ? { transform: [{ scale }] } : undefined,
+    onPressIn: () => {
+      setPressed(true);
+      if (!disabled) animateTo(scaleTo);
+    },
+    onPressOut: () => {
+      setPressed(false);
+      animateTo(1);
+    },
+  };
+}
 
 export interface PrototypeButtonProps {
   label: string;
@@ -24,6 +61,7 @@ export interface PrototypeButtonProps {
 
 export interface BtnSubtleProps extends PrototypeButtonProps {
   textColor?: string;
+  onDark?: boolean;
 }
 
 export function BtnOrangeFull({
@@ -38,21 +76,25 @@ export function BtnOrangeFull({
 }: PrototypeButtonProps) {
   const flattened = StyleSheet.flatten(style);
   const minHeight = flattened?.minHeight ?? 48;
+  const press = usePressScale(disabled);
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       accessibilityLabel={accessibilityLabel ?? label}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.orangeContainer,
         { minHeight },
         style,
         disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
+        press.pressed && !disabled && styles.pressed,
+        press.scaleStyle,
       ]}
     >
       <LinearGradient
@@ -64,7 +106,7 @@ export function BtnOrangeFull({
         {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
         <Text style={[styles.orangeText, textStyle]}>{label}</Text>
       </LinearGradient>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -78,24 +120,29 @@ export function BtnForestFull({
   testID,
   accessibilityLabel,
 }: PrototypeButtonProps) {
+  const press = usePressScale(disabled);
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       accessibilityLabel={accessibilityLabel ?? label}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.forestButton,
         style,
         disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
+        press.pressed && !disabled && styles.pressed,
+        press.scaleStyle,
       ]}
     >
       {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
       <Text style={[styles.forestText, textStyle]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -109,24 +156,29 @@ export function BtnOutline({
   testID,
   accessibilityLabel,
 }: PrototypeButtonProps) {
+  const press = usePressScale(disabled);
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       accessibilityLabel={accessibilityLabel ?? label}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.outlineButton,
         style,
         disabled && styles.disabled,
-        pressed && !disabled && styles.pressed,
+        press.pressed && !disabled && styles.pressed,
+        press.scaleStyle,
       ]}
     >
       {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
       <Text style={[styles.outlineText, textStyle]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -138,23 +190,60 @@ export function BtnSubtle({
   style,
   textStyle,
   textColor,
+  onDark = false,
   testID,
   accessibilityLabel,
 }: BtnSubtleProps) {
+  const press = usePressScale(disabled);
+
+  if (onDark) {
+    return (
+      <AnimatedPressable
+        onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!disabled }}
+        accessibilityLabel={accessibilityLabel ?? label}
+        testID={testID}
+        style={[
+          styles.onDarkHitTarget,
+          style,
+          disabled && styles.disabled,
+          press.pressed && !disabled && { opacity: 0.78 },
+          press.scaleStyle,
+        ]}
+      >
+        <View style={styles.onDarkPill}>
+          {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
+          {label ? (
+            <Text style={[styles.subtleText, styles.onDarkText, textColor ? { color: textColor } : null, textStyle]}>
+              {label}
+            </Text>
+          ) : null}
+        </View>
+      </AnimatedPressable>
+    );
+  }
+
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       disabled={disabled}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       accessibilityLabel={accessibilityLabel ?? label}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.subtleButton,
         style,
         disabled && styles.disabled,
-        pressed && !disabled && styles.pressedSubtle,
+        press.pressed && !disabled && styles.pressedSubtle,
+        press.scaleStyle,
       ]}
     >
       {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
@@ -167,7 +256,7 @@ export function BtnSubtle({
       >
         {label}
       </Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -254,6 +343,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
+  onDarkHitTarget: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  onDarkPill: {
+    minHeight: 30,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  onDarkText: {
+    color: '#ffffff',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
   subtleText: {
     color: '#3f5246',
     fontSize: 13,
@@ -269,7 +383,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
-    transform: [{ scale: 0.99 }],
   },
   pressedSubtle: {
     opacity: 0.7,

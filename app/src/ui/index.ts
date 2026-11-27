@@ -89,3 +89,15 @@ export type {
   CropCircleAvatarProps,
   CropType,
 } from './components/prototype';
+export {
+  useReducedMotion,
+  isMotionInstant,
+  ScalePressable,
+  RouteTransitionView,
+  AnimatedProgressBar,
+} from './motion';
+export type {
+  ScalePressableProps,
+  RouteTransitionViewProps,
+  AnimatedProgressBarProps,
+} from './motion';

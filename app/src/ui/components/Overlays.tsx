@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
-  AccessibilityInfo,
   Modal,
   Pressable,
   StyleProp,
@@ -9,30 +8,11 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useT } from '../i18n/LanguageContext';
+import { useReducedMotion } from '../motion';
 import { COLORS, RADIUS, SPACING } from '../tokens';
 import { Button, IconButton } from './controls';
 import { Icon, IconName } from './Icon';
 import { AppText, Card, Col, Row } from './primitives';
-
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let active = true;
-    AccessibilityInfo.isReduceMotionEnabled?.()
-      .then(v => {
-        if (active) setReduced(Boolean(v));
-      })
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', v => {
-      setReduced(Boolean(v));
-    });
-    return () => {
-      active = false;
-      sub?.remove?.();
-    };
-  }, []);
-  return reduced;
-}
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
