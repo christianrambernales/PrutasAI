@@ -1185,7 +1185,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
       expect(
         StyleSheet.flatten(screen.getByText(strings('EN').privacyPhotosOnDeviceBody).props.style).textAlign,
       ).toBe('justify');
-      expect(screen.getByText(/Gemini/i)).toBeTruthy();
+      expect(screen.getAllByText(/Gemini/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/require an internet connection/i)).toBeTruthy();
       expect(screen.getByTestId('about-screen')).toBeTruthy();
       const aboutPrivacyJson = JSON.stringify(screen.toJSON());

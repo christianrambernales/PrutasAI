@@ -235,7 +235,7 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
   test('Screen 14 (Create Account): renders dedicated sign up form with privacy disclosure', () => {
     const text = renderRoute({ name: 'signup' });
     expect(text).toMatch(/Create [Aa]ccount/);
-    expect(text).toContain('Fruit photos are saved only on your device.');
+    expect(text).toContain('Orchard scan and Day 1/5/10 monitoring photos stay on this phone and are never uploaded during scan sync.');
     expect(text).toMatch(/Continue [Oo]ffline/);
   });
 
