@@ -22,6 +22,7 @@ import manifest from '../core/ml/manifest.json';
 import verifiedModels from '../core/ml/verifiedModels.json';
 import { resolveModelRegistry } from '../core/ml/registry';
 import { purgeTrash } from '../core/sync/purgeTrash';
+import { currentAccessToken } from '../core/auth/session';
 import { useAccountSync } from '../features/account/useAccountSync';
 import { CameraCapture } from '../features/capture/CameraCapture';
 import { useCaptureRoute } from '../features/capture/useCaptureRoute';
@@ -173,8 +174,8 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   }, []);
   const push = useCallback((r: Route) => {
     const action = () => dispatch({ type: 'push', route: r });
-    // The explicit checkpoint camera preserves the mounted monitoring draft.
-    if (r.name === 'capture' && r.target?.type === 'checkpoint') action();
+    // The explicit checkpoint or chat-photo camera preserves the mounted draft.
+    if (r.name === 'capture' && (r.target?.type === 'checkpoint' || r.target?.type === 'chatPhoto')) action();
     else navigate(action);
   }, [navigate]);
   const replace = useCallback((r: Route) => dispatch({ type: 'replace', route: r }), []);
@@ -260,7 +261,31 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   const depth = capability.depth;
   const readyCount = statuses.filter(s => s.state === 'ready').length;
 
-  // --- climate ---------------------------------------------------------------
+  // --- connectivity & climate ------------------------------------------------
+
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' && navigator.onLine === false ? false : true,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const accessTokenRef = React.useRef(accountSync.account.accessToken);
+  accessTokenRef.current = accountSync.account.accessToken;
+  const getChatAccessToken = useCallback(async (): Promise<string | null> => {
+    const inMemory = accessTokenRef.current.trim();
+    if (inMemory) return inMemory;
+    const stored = (await currentAccessToken()).trim();
+    return stored || null;
+  }, []);
 
   const climateViews = useClimateViews({ savedLocation: app.savedLocation, fruits, db });
 
@@ -268,6 +293,8 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     db, notify, app, fruits, varietiesByFruit, strainsByFruit, sourcesByFruit,
     climate: climateViews, capability, depth,
     bumpData, scope: accountScope,
+    accessToken: getChatAccessToken,
+    isOnline,
   });
 
   const conversations = useConversationsUi({
@@ -351,9 +378,13 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     savedLocation: app.savedLocation,
     bumpData,
     replace,
+    back: () => dispatch({ type: 'back' }),
     notify,
     accountId: accountScope.activeAccountId,
     target: route?.name === 'capture' ? route.target : undefined,
+    onChatPhotoCaptured: (ownedUri) => {
+      chat.stagePhoto({ uri: ownedUri, label: t.chatAttachedPhotoLabel });
+    },
   });
   const captureRef = React.useRef(capture);
   captureRef.current = capture;

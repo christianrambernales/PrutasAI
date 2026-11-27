@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -35,6 +36,7 @@ import {
 import type { ChatMessage, Suitability } from '../viewModels';
 import { EDGE_WIDTH } from './ConversationSidebar';
 import { TypingIndicator } from './TypingIndicator';
+import type { ChatPhotoGateStatus, StagedChatPhoto } from './useChat';
 
 export interface ChatScreenProps {
   messages: ChatMessage[];
@@ -52,6 +54,13 @@ export interface ChatScreenProps {
   onOpenDrawer?: () => void;
   onNewChat?: () => void;
   activeTitle?: string;
+  photoGateStatus?: ChatPhotoGateStatus;
+  photoQuotaResetAt?: string | null;
+  stagedPhoto?: StagedChatPhoto | null;
+  stagedScanSummary?: string | null;
+  onCaptureChatPhoto?: () => void;
+  onPickChatPhoto?: () => void;
+  onClearAttachment?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -79,6 +88,25 @@ function evidenceStatusLabel(status: EvidenceStatus, t: ReturnType<typeof useT>)
     default:
       return t.evidenceUnknown;
   }
+}
+
+function formatQuotaDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) return null;
+  return new Date(parsed).toISOString().slice(0, 10);
+}
+
+function gateHintText(
+  status: ChatPhotoGateStatus | undefined,
+  resetAt: string | null | undefined,
+  t: ReturnType<typeof useT>,
+): string | null {
+  if (!status || status === 'ready') return null;
+  if (status === 'offline') return t.chatPhotoOfflineHint;
+  if (status === 'signed_out') return t.chatPhotoSignInHint;
+  const date = formatQuotaDate(resetAt);
+  return date ? `${t.chatPhotoQuotaHint} ${t.chatPhotoQuotaResetLabel(date)}` : t.chatPhotoQuotaHint;
 }
 
 function VerdictCard({ verdict }: { verdict: Suitability }) {
@@ -194,6 +222,13 @@ export function ChatScreen(props: ChatScreenProps) {
     onOpenDrawer,
     onNewChat,
     activeTitle,
+    photoGateStatus,
+    photoQuotaResetAt,
+    stagedPhoto = null,
+    stagedScanSummary = null,
+    onCaptureChatPhoto,
+    onPickChatPhoto,
+    onClearAttachment,
     style,
   } = props;
 
@@ -204,8 +239,11 @@ export function ChatScreen(props: ChatScreenProps) {
   const scrollRef = useRef<ScrollView>(null);
   const [composerFocused, setComposerFocused] = useState(false);
   const [focusedChip, setFocusedChip] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
-  const canSend = !pending && draft.trim().length > 0;
+  const canSend = !pending && (draft.trim().length > 0 || Boolean(stagedPhoto));
+  const photoReady = photoGateStatus === 'ready';
+  const gateHint = gateHintText(photoGateStatus, photoQuotaResetAt, t);
   const greetingText = curatedWording ? t.chatGreetingOffline : t.chatGreetingOnline;
 
   return (
@@ -310,9 +348,24 @@ export function ChatScreen(props: ChatScreenProps) {
                   if (msg.role === 'user') {
                     return (
                       <View key={msg.id} style={styles.userBubble}>
-                        <AppText variant="body" color="#ffffff">
-                          {msg.text}
-                        </AppText>
+                        <Col gap={SPACING.xs}>
+                          {msg.imageUri ? (
+                            <Image
+                              source={{ uri: msg.imageUri }}
+                              resizeMode="cover"
+                              accessibilityLabel={msg.scanSummary ?? msg.text}
+                              style={styles.messageImage}
+                            />
+                          ) : null}
+                          {msg.scanSummary ? (
+                            <AppText variant="xs" color="#d1fae5">
+                              {msg.scanSummary}
+                            </AppText>
+                          ) : null}
+                          <AppText variant="body" color="#ffffff">
+                            {msg.text}
+                          </AppText>
+                        </Col>
                       </View>
                     );
                   }
@@ -359,11 +412,11 @@ export function ChatScreen(props: ChatScreenProps) {
                           </View>
                         ) : null}
 
-                        {msg.kind === 'general' ? (
+                        {msg.kind === 'general' || msg.kind === 'vision' ? (
                           <View style={styles.generalNotice}>
                             <Col gap={2}>
                               <AppText variant="secondarySemi" color={COLORS.info}>
-                                {t.generalGuidance}
+                                {msg.kind === 'vision' ? t.visionGuidance : t.generalGuidance}
                               </AppText>
                               <AppText
                                 variant="secondary"
@@ -422,8 +475,93 @@ export function ChatScreen(props: ChatScreenProps) {
             </Col>
           </ScrollView>
 
-          {/* 4. Composer Input Bar (prototype rounded pill input + separate circular orange send button) */}
+          {/* 4. Staged photo / scan summary / gate hint */}
+          {stagedPhoto ? (
+            <View testID="staged-photo-preview" style={styles.stagedChip}>
+              <Image
+                source={{ uri: stagedPhoto.uri }}
+                resizeMode="cover"
+                accessibilityLabel={stagedPhoto.label}
+                style={styles.stagedThumb}
+              />
+              <AppText
+                variant="secondarySemi"
+                color={COLORS.text}
+                numberOfLines={1}
+                style={styles.flexText}
+              >
+                {stagedPhoto.label}
+              </AppText>
+              {onClearAttachment ? (
+                <Pressable
+                  testID="clear-staged-attachment"
+                  accessibilityRole="button"
+                  accessibilityLabel={t.chatRemoveAttachment}
+                  onPress={onClearAttachment}
+                  style={styles.clearAttachmentBtn}
+                >
+                  <Icon name="close" size={16} color={COLORS.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : stagedScanSummary ? (
+            <View testID="staged-scan-summary" style={styles.stagedChip}>
+              <Icon name="records" size={16} color="#154d2e" />
+              <AppText
+                variant="secondarySemi"
+                color="#154d2e"
+                numberOfLines={1}
+                style={styles.flexText}
+              >
+                {stagedScanSummary}
+              </AppText>
+              {onClearAttachment ? (
+                <Pressable
+                  testID="clear-staged-attachment"
+                  accessibilityRole="button"
+                  accessibilityLabel={t.chatRemoveAttachment}
+                  onPress={onClearAttachment}
+                  style={styles.clearAttachmentBtn}
+                >
+                  <Icon name="close" size={16} color={COLORS.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {gateHint ? (
+            <View testID="chat-photo-gate-hint" style={styles.gateHintRow}>
+              <Icon name="info" size={14} color={COLORS.textSecondary} />
+              <AppText variant="xs" color={COLORS.textSecondary} style={styles.flexText}>
+                {gateHint}
+              </AppText>
+            </View>
+          ) : null}
+
+          {/* 5. Composer Input Bar (attach photo + pill input + circular orange send button) */}
           <View style={styles.composerRow}>
+            <Pressable
+              testID="chat-attach-photo-button"
+              accessibilityRole="button"
+              accessibilityLabel={t.chatAttachPhoto}
+              accessibilityState={{ disabled: pending || !photoReady }}
+              disabled={pending || !photoReady}
+              onPress={() => {
+                if (!pending && photoReady) setPickerOpen(true);
+              }}
+              style={({ pressed }) => [
+                styles.attachTarget,
+                (pending || !photoReady) && styles.attachDisabled,
+                pressed && photoReady && !pending && styles.pressed,
+              ]}
+            >
+              <Icon
+                name="camera"
+                size={20}
+                color={pending || !photoReady ? COLORS.textLight : '#154d2e'}
+              />
+            </Pressable>
+
             <View style={[styles.inputBar, composerFocused && styles.inputBarFocused]}>
               <TextInput
                 value={draft}
@@ -470,6 +608,62 @@ export function ChatScreen(props: ChatScreenProps) {
               </LinearGradient>
             </Pressable>
           </View>
+
+          {/* 6. Camera / Gallery Picker Sheet */}
+          {pickerOpen ? (
+            <View testID="chat-photo-picker-sheet" style={styles.pickerOverlay}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.dismiss}
+                style={styles.pickerBackdrop}
+                onPress={() => setPickerOpen(false)}
+              />
+              <View style={styles.pickerSheet}>
+                <Col gap={SPACING.sm}>
+                  <AppText variant="bodySemi" color={COLORS.text}>
+                    {t.chatAttachPhoto}
+                  </AppText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.chatTakePhoto}
+                    onPress={() => {
+                      setPickerOpen(false);
+                      onCaptureChatPhoto?.();
+                    }}
+                    style={({ pressed }) => [styles.pickerOption, pressed && styles.pressed]}
+                  >
+                    <Row gap={SPACING.sm} align="center">
+                      <Icon name="camera" size={20} color="#154d2e" />
+                      <AppText variant="bodySemi" color="#154d2e">
+                        {t.chatTakePhoto}
+                      </AppText>
+                    </Row>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t.chatChooseFromGallery}
+                    onPress={() => {
+                      setPickerOpen(false);
+                      onPickChatPhoto?.();
+                    }}
+                    style={({ pressed }) => [styles.pickerOption, pressed && styles.pressed]}
+                  >
+                    <Row gap={SPACING.sm} align="center">
+                      <Icon name="image" size={20} color="#154d2e" />
+                      <AppText variant="bodySemi" color="#154d2e">
+                        {t.chatChooseFromGallery}
+                      </AppText>
+                    </Row>
+                  </Pressable>
+                  <BtnSubtle
+                    label={t.dismiss}
+                    accessibilityLabel={t.dismiss}
+                    onPress={() => setPickerOpen(false)}
+                  />
+                </Col>
+              </View>
+            </View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </Screen>
@@ -547,19 +741,11 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 16,
     borderBottomRightRadius: 4,
   },
-  infoBanner: {
-    backgroundColor: '#e0f2fe',
-    borderRadius: 10,
-    padding: SPACING.xs,
-    borderWidth: 1,
-    borderColor: '#bae6fd',
-  },
-  warningBanner: {
-    backgroundColor: COLORS.warningSurface,
-    borderRadius: 10,
-    padding: SPACING.xs,
-    borderWidth: 1,
-    borderColor: COLORS.warning,
+  messageImage: {
+    width: 180,
+    height: 135,
+    borderRadius: RADIUS.sm,
+    backgroundColor: '#102418',
   },
   restrictedNotice: {
     backgroundColor: COLORS.warningSurface,
@@ -610,11 +796,55 @@ const styles = StyleSheet.create({
   retryWrap: {
     alignSelf: 'flex-start',
   },
+  stagedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 4,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d1fae5',
+  },
+  stagedThumb: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.sm,
+    backgroundColor: '#102418',
+  },
+  clearAttachmentBtn: {
+    minWidth: 32,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gateHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
+    paddingBottom: 4,
+  },
   composerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingTop: 4,
+  },
+  attachTarget: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#cbd5e1',
+  },
+  attachDisabled: {
+    opacity: 0.5,
   },
   inputBar: {
     flex: 1,
@@ -654,6 +884,33 @@ const styles = StyleSheet.create({
   },
   sendDisabled: {
     opacity: 0.55,
+  },
+  pickerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'flex-end',
+    zIndex: 20,
+  },
+  pickerBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.35)',
+  },
+  pickerSheet: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  pickerOption: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
   },
   pressed: {
     opacity: 0.85,

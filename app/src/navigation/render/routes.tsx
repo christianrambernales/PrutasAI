@@ -76,6 +76,39 @@ export function RouteBar(_props: { shell: Shell; route: Route }) {
   return null;
 }
 
+export function handleAskAssistantAboutResult(
+  shell: Shell,
+  params: { photoUri?: string | null; summaryLabel: string },
+): void {
+  const { t, chat } = shell;
+  const { selectTab, notify } = shell.nav;
+  const cleanUri = typeof params.photoUri === 'string' && params.photoUri.trim().length > 0
+    ? params.photoUri.trim()
+    : null;
+  const cleanSummary = params.summaryLabel.trim() || t.titleScan;
+
+  selectTab('chat');
+  if (chat?.photoGateStatus === 'ready' && cleanUri) {
+    chat.stagePhoto?.({
+      uri: cleanUri,
+      label: cleanSummary,
+      scanContext: cleanSummary,
+    });
+    return;
+  }
+
+  chat?.stageScanSummary?.(cleanSummary);
+  if (chat?.photoGateStatus === 'offline') {
+    notify(t.chatPhotoOfflineHint);
+  } else if (chat?.photoGateStatus === 'signed_out') {
+    notify(t.chatPhotoSignInHint);
+  } else if (chat?.photoGateStatus === 'quota_used') {
+    notify(t.chatPhotoQuotaHint);
+  } else if (!cleanUri) {
+    notify(t.chatResultNoPhotoNotice);
+  }
+}
+
 export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route: Route; monitoring?: MonitoringController }) {
   const { t, app, dispatchApp, climate, account } = shell;
   const {
@@ -92,27 +125,37 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       return <HistoryBody shell={shell} />;
     case 'climate':
       return <ClimateBody shell={shell} />;
-    case 'captureResult':
+    case 'captureResult': {
+      const record = findScan(db, r.scanId, accountScope);
+      const summaryLabel = record ? localizeStoredScan(record, app.language, t).title : t.resultNoModelHeadline;
       return (
         <CaptureResultScreen
           photoUri={r.photoUri}
           view={r.view}
           onRetake={() => replace({ name: 'capture' })}
-          onBrowseKnowledge={() => push({ name: 'varietyInfo', fruitKey: 'mango' })}
+          onBrowseKnowledge={() => push({ name: 'varietyInfo', fruitKey: record?.fruitKey ?? 'mango' })}
           onBrowseGuidance={() => selectTab('home')}
           onStartMonitoring={() => replace({ name: 'monitoring', sessionId: r.scanId })}
+          onAskAssistant={() => handleAskAssistantAboutResult(shell, {
+            photoUri: r.photoUri,
+            summaryLabel,
+          })}
           onOpenDemoResult={() => push({ name: 'result', scanId: 'demo-sample' })}
           onReviewPhoto={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: r.photoUri, view: 'photo' })}
           onBackToSummary={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: r.photoUri, view: 'summary' })}
         />
       );
+    }
     case 'result': {
       const record = r.scanId === 'demo-sample' ? null : findScan(db, r.scanId, accountScope);
       if (r.scanId === 'demo-sample' || !record) {
         return (
           <ResultScreen
             onStartMonitoring={() => selectTab('monitoring')}
-            onAskAssistant={() => selectTab('chat')}
+            onAskAssistant={() => handleAskAssistantAboutResult(shell, {
+              photoUri: null,
+              summaryLabel: t.resultNoModelHeadline,
+            })}
           />
         );
       }
@@ -133,6 +176,10 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
             }
           }}
           onStartMonitoring={() => replace({ name: 'monitoring', sessionId: r.scanId })}
+          onAskAssistant={() => handleAskAssistantAboutResult(shell, {
+            photoUri: localized.imageUri ?? null,
+            summaryLabel: localized.title,
+          })}
           onOpenDemoResult={() => push({ name: 'result', scanId: 'demo-sample' })}
           onReviewPhoto={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: record.imageUri ?? '', view: 'photo' })}
           onBackToSummary={() => back()}
@@ -308,6 +355,8 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onSetSyncMode={account.handleChooseMode}
           syncCounts={account.account.syncCounts}
           lastSuccessfulSyncAt={account.account.lastSuccessfulSyncAt}
+          syncBusy={account.account.syncBusy}
+          syncFeedback={account.account.syncFeedback}
           onSyncNow={() => void account.syncNow()}
           onRemoveLocalDeviceCopy={() => void account.removeLocalDeviceCopy()}
           language={app.language}

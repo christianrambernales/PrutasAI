@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useChat } from './useChat';
 import { createProxyProvider } from '../../core/chat/providers/proxy';
 import { templateProvider } from '../../core/chat/providers/template';
@@ -27,6 +27,8 @@ export interface ChatRuntimeInput {
   /** Invalidates every dataVersion-keyed read after a write. */
   bumpData: () => void;
   scope?: LocalAccountScope;
+  accessToken?: () => Promise<string | null>;
+  isOnline?: boolean;
 }
 
 export interface ChatRuntime {
@@ -39,7 +41,11 @@ export function useChatRuntime(input: ChatRuntimeInput): ChatRuntime {
   const {
     db, notify, app, fruits, varietiesByFruit, strainsByFruit, sourcesByFruit,
     climate, capability, depth, bumpData, scope = { activeAccountId: null },
+    accessToken, isOnline = true,
   } = input;
+
+  const accessTokenRef = useRef(accessToken);
+  accessTokenRef.current = accessToken;
 
   // Only a public URL ships. The model credential lives as a Vercel Function's
   // environment variable, so there is nothing in the bundle worth extracting.
@@ -53,6 +59,7 @@ export function useChatRuntime(input: ChatRuntimeInput): ChatRuntime {
         baseUrl: apiBaseUrl(),
         deviceId: deviceId(db),
         onDiagnostic: notify,
+        accessToken: async () => (accessTokenRef.current ? accessTokenRef.current() : null),
       }),
     [db, notify],
   );
@@ -86,7 +93,7 @@ export function useChatRuntime(input: ChatRuntimeInput): ChatRuntime {
     ],
   );
 
-  const chat = useChat(chatContext, provider, db, deviceId(db), bumpData, scope);
+  const chat = useChat(chatContext, provider, db, deviceId(db), bumpData, scope, isOnline);
 
   return { chat, aiAvailable: proxyProvider.isAvailable() };
 }

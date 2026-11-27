@@ -1,6 +1,9 @@
 import React from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import { TabItem } from '../../ui';
 import { deleteMonitoringSession } from '../../core/db/repositories/monitoring';
+import { ExpoPhotoStore } from '../../core/files/expoPhotoStore';
+import type { PhotoStore } from '../../core/files/photoStore';
 import { ChatScreen } from '../../features/chat/ChatScreen';
 import { HomeScreen } from '../../features/home/HomeScreen';
 import { MonitoringListScreen } from '../../features/monitoring/MonitoringListScreen';
@@ -9,6 +12,33 @@ import type { Shell } from '../shell';
 import { RouteBody } from './routes';
 
 type Strings = Shell['t'];
+
+export async function pickChatPhotoFromGallery(params: {
+  photoStore: PhotoStore;
+  stagePhoto: (photo: { uri: string; label: string; scanContext?: string }) => void;
+  notify: (message: string) => void;
+  t: Strings;
+}): Promise<void> {
+  const { photoStore, stagePhoto, notify, t } = params;
+  try {
+    if (typeof ImagePicker.requestMediaLibraryPermissionsAsync === 'function') {
+      const allowed = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!allowed.granted) {
+        notify(t.capturePhotoAccessDenied);
+        return;
+      }
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.75,
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+    const ownedUri = await photoStore.copyToOwned(result.assets[0].uri);
+    stagePhoto({ uri: ownedUri, label: t.chatAttachedPhotoLabel });
+  } catch {
+    notify(t.captureLibraryUnavailable);
+  }
+}
 
 /** The four bottom-navigation entries. AppNavigator renders the bar itself. */
 export function tabItems(t: Strings): TabItem[] {
@@ -26,8 +56,9 @@ export function TabBar(_props: { shell: Shell; tab: TabKey }) {
 
 export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
   const { t, app, dispatchApp, climate, chat, conversations, monitoringList } = shell;
-  const { push, selectTab } = shell.nav;
+  const { push, selectTab, notify } = shell.nav;
   const { db, accountScope, bumpData, fruits, allScans, statuses, readyCount, aiAvailable } = shell.data;
+  const photoStore = React.useMemo(() => new ExpoPhotoStore(), []);
 
   switch (tab) {
     case 'home': {
@@ -90,7 +121,7 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
           onRetry={() => void monitoringList.reload()}
           onOpen={sourceScanId => push({ name: 'monitoring', sessionId: sourceScanId })}
           onScan={() => push({ name: 'capture' })}
-          onNewSession={() => push({ name: 'capture' })}
+          onNewSession={() => push({ name: 'capture', target: { type: 'baseline' } })}
           onCreateSession={({ crop, label }) =>
             push({ name: 'capture', target: { type: 'baseline', crop, label } })
           }
@@ -117,6 +148,20 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
           onOpenConversations={conversations.openSidebar}
           onNewConversation={chat.clear}
           activeTitle={activeConv?.title}
+          photoGateStatus={chat.photoGateStatus}
+          photoQuotaResetAt={chat.photoQuotaResetAt}
+          stagedPhoto={chat.stagedPhoto}
+          stagedScanSummary={chat.stagedScanSummary}
+          onClearAttachment={chat.clearStagedAttachment}
+          onCaptureChatPhoto={() => push({ name: 'capture', target: { type: 'chatPhoto' } })}
+          onPickChatPhoto={() => {
+            void pickChatPhotoFromGallery({
+              photoStore,
+              stagePhoto: chat.stagePhoto,
+              notify,
+              t,
+            });
+          }}
         />
       );
     }

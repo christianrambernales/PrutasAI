@@ -38,6 +38,7 @@ export interface ProxyOptions {
   deviceId: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  accessToken?: () => Promise<string | null>;
   /**
    * Called for transport failures that help diagnose an outage or timeout.
    * Guard decisions are returned as typed outcomes; the hook shows a localized
@@ -57,13 +58,28 @@ const ERRORS: Record<GeneralErrorKind, string> = {
   unreachable: 'Could not reach the assistant.',
   rateLimited: 'There are too many questions just now. Try again in a minute.',
   unavailable: 'The assistant is unavailable.',
+  weeklyPhotoLimit: 'Photo upload limit reached for this 7-day window.',
+  authRequired: 'Sign in to analyze a crop photo.',
 };
 
-function failed(kind: GeneralErrorKind, policy: GeneralPolicy = 'general'): GeneralAnswer {
-  return { onTopic: false, text: '', error: ERRORS[kind], errorKind: kind, policy, warning: false };
+function failed(
+  kind: GeneralErrorKind,
+  policy: GeneralPolicy = 'general',
+  quotaResetAt: string | null = null,
+): GeneralAnswer {
+  return {
+    onTopic: false,
+    text: '',
+    error: ERRORS[kind],
+    errorKind: kind,
+    policy,
+    warning: false,
+    ...(quotaResetAt ? { quotaResetAt } : {}),
+  };
 }
 
 const UNSAFE_AWARENESS = /\b(?:diagnos\w*|anthrac\w*|powdery mildew|rust|scab|blight|fungicide|pesticide|insecticide|chemical|treat\w*|cure\w*|spray\w*|apply|application|dose|dosage|ml|gram|grams|lit(?:er|re)s?|kill|eradicate|gamot|gamutin|lunas|dosis|wisik|ipahid|ilagay)\b|\b\d+(?:\.\d+)?\s*(?:%|mg|g|ml|l|lit(?:er|re)s?)\b/i;
+const VISION_UNSAFE_CHEMICAL = /\b(?:fungicide|pesticide|insecticide|herbicide|bactericide|chemical spray|dose|dosage|dosis|capful|teaspoon|tablespoon|dilute|concentrat\w*)\b|\b\d+(?:\.\d+)?\s*(?:mg|g|grams?|ml|lit(?:er|re)s?)\b/i;
 const REFERRAL = /\b(?:local agriculturist|agriculturist|agricultural extension worker|extension worker|local expert|agriculturista)\b/i;
 
 function awarenessFallback(language: 'EN' | 'FIL'): string {
@@ -80,6 +96,19 @@ function safeAwarenessText(text: string, language: 'EN' | 'FIL'): string {
   return candidate;
 }
 
+function safeVisionText(text: string, language: 'EN' | 'FIL'): string {
+  const candidate = text.trim();
+  if (
+    candidate === '' ||
+    candidate.length > 1000 ||
+    VISION_UNSAFE_CHEMICAL.test(candidate) ||
+    !REFERRAL.test(candidate)
+  ) {
+    return awarenessFallback(language);
+  }
+  return candidate;
+}
+
 interface Call {
   status: number;
   data: Record<string, unknown>;
@@ -91,6 +120,7 @@ export function createProxyProvider(options: ProxyOptions): ChatProvider {
     deviceId,
     fetchImpl = fetch,
     timeoutMs = TIMEOUT_MS,
+    accessToken,
     onDiagnostic,
   } = options;
 
@@ -98,13 +128,20 @@ export function createProxyProvider(options: ProxyOptions): ChatProvider {
   const configured = baseUrl.trim() !== '';
 
   /** Resolves to null on any transport failure; never rejects. */
-  async function call(body: unknown): Promise<Call | null> {
+  async function call(body: unknown, bearerToken?: string | null): Promise<Call | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-Device-Id': deviceId,
+      };
+      if (bearerToken) {
+        headers.Authorization = `Bearer ${bearerToken}`;
+      }
       const response = await fetchImpl(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
+        headers,
         body: JSON.stringify(body),
         signal: controller.signal,
       });
@@ -136,7 +173,7 @@ export function createProxyProvider(options: ProxyOptions): ChatProvider {
 
       if (result === null) {
         onDiagnostic?.('Could not reach the assistant — using curated wording.');
-      return { status: 'rejected', reason: 'unavailable' };
+        return { status: 'rejected', reason: 'unavailable' };
       }
       if (result.status >= 400) {
         onDiagnostic?.(`The assistant returned ${result.status} — using curated wording.`);
@@ -146,23 +183,46 @@ export function createProxyProvider(options: ProxyOptions): ChatProvider {
       return guardRephrasing(result.data, answer);
     },
 
-    async answerGeneral(question, context, options = {
+    async answerGeneral(question, context, reqOptions = {
       policy: classifyAssistantPolicy(question),
       language: 'EN',
     }): Promise<GeneralAnswer> {
-      const language = options.language;
-      const policy: GeneralPolicy = options.policy === 'restricted'
-        || classifyAssistantPolicy(question) === 'restricted'
-        ? 'restricted'
-        : 'general';
+      const language = reqOptions.language;
+      const isVision = Boolean(reqOptions.image);
+      const policy: GeneralPolicy = isVision
+        ? 'vision'
+        : reqOptions.policy === 'restricted' || classifyAssistantPolicy(question) === 'restricted'
+          ? 'restricted'
+          : 'general';
       if (!configured) return failed('unconfigured', policy);
 
-      const result = await call({
-        mode: 'general', question, context, policy, language,
-        ...(options.history && options.history.length > 0 ? { history: options.history } : {}),
-      });
+      let bearerToken: string | null = null;
+      if (isVision) {
+        bearerToken = accessToken ? ((await accessToken())?.trim() || null) : null;
+        if (!bearerToken) return failed('authRequired', 'vision');
+      }
+
+      const body: Record<string, unknown> = {
+        mode: 'general',
+        question,
+        context,
+        policy,
+        language,
+        ...(reqOptions.history && reqOptions.history.length > 0 ? { history: reqOptions.history } : {}),
+        ...(reqOptions.image ? { image: reqOptions.image } : {}),
+        ...(reqOptions.scanContext ? { scanContext: reqOptions.scanContext } : {}),
+      };
+
+      const result = await call(body, bearerToken);
       if (result === null) return failed('unreachable', policy);
-      if (result.status === 429) return failed('rateLimited', policy);
+      if (result.status === 401) return failed('authRequired', policy);
+      if (result.status === 429) {
+        if (result.data.error === 'weekly_photo_limit') {
+          const resetAt = typeof result.data.reset_at === 'string' ? result.data.reset_at : null;
+          return failed('weeklyPhotoLimit', 'vision', resetAt);
+        }
+        return failed('rateLimited', policy);
+      }
       if (result.status >= 400) return failed('unavailable', policy);
 
       // An off-topic verdict must not smuggle an answer through its text field.
@@ -171,6 +231,23 @@ export function createProxyProvider(options: ProxyOptions): ChatProvider {
       }
 
       const text = typeof result.data.text === 'string' ? result.data.text.trim() : '';
+
+      if (isVision) {
+        const quotaResetAt = typeof result.data.quota_reset_at === 'string'
+          ? result.data.quota_reset_at
+          : null;
+        const metadataValid = result.data.warning === true;
+        return {
+          onTopic: true,
+          text: metadataValid ? safeVisionText(text, language) : awarenessFallback(language),
+          error: null,
+          errorKind: null,
+          policy: 'vision',
+          warning: true,
+          quotaResetAt,
+        };
+      }
+
       // The server owns the authoritative question classifier. It can discover
       // an uncertain symptom that the offline client classifier missed.
       const effectivePolicy: GeneralPolicy = result.data.policy === 'restricted' ? 'restricted' : policy;

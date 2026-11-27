@@ -813,6 +813,20 @@ const EN = {
   chatSuggestion3: 'What diseases affect papaya?',
   sidebarPastChats: 'Past Chats',
   sidebarNewChat: 'Start New Chat',
+  chatAttachPhoto: 'Attach photo',
+  chatTakePhoto: 'Take photo',
+  chatChooseFromGallery: 'Choose from gallery',
+  chatRemoveAttachment: 'Remove attachment',
+  chatAttachedPhotoLabel: 'Attached crop photo',
+  chatPhotoOfflineHint: 'Online required for photo AI.',
+  chatPhotoSignInHint: 'Sign in for photo AI.',
+  chatPhotoQuotaHint: 'Photo AI limit reached: 1 upload per 7 days.',
+  chatPhotoQuotaResetLabel: (date: string) => `Next photo upload available on ${date}.`,
+  chatPhotoTooLargeNotice: 'The selected photo exceeds the 1.5 MB upload limit. Choose a smaller photo.',
+  chatPhotoAuthNotice: 'Sign in again to send a photo to the assistant.',
+  chatPhotoDefaultPrompt: 'Describe what is visible in this crop photo.',
+  visionGuidance: 'Photo observation · AI guidance',
+  chatResultNoPhotoNotice: 'No local photo was attached, so the assistant will use your scan summary only.',
 };
 
 type Dictionary = typeof EN;
@@ -1605,6 +1619,20 @@ const FIL: Dictionary = {
   chatSuggestion3: 'Anong mga sakit ang nakakaapekto sa papaya?',
   sidebarPastChats: 'Mga Usapan',
   sidebarNewChat: 'Bagong Usapan',
+  chatAttachPhoto: 'Maglakip ng larawan',
+  chatTakePhoto: 'Kumuha ng larawan',
+  chatChooseFromGallery: 'Pumili mula sa gallery',
+  chatRemoveAttachment: 'Alisin ang nakalakip',
+  chatAttachedPhotoLabel: 'Nakalakip na larawan ng pananim',
+  chatPhotoOfflineHint: 'Kailangan ng internet para sa pagsusuri ng larawan.',
+  chatPhotoSignInHint: 'Mag-sign in para sa pagsusuri ng larawan.',
+  chatPhotoQuotaHint: 'Naabot na ang limitasyon sa pag-upload ng larawan, 1 larawan bawat 7 araw.',
+  chatPhotoQuotaResetLabel: (date: string) => `Maaaring mag-upload muli sa ${date}.`,
+  chatPhotoTooLargeNotice: 'Lumampas sa 1.5 MB ang laki ng napiling larawan. Pumili ng mas maliit na larawan.',
+  chatPhotoAuthNotice: 'Mag-sign in muli upang makapagpadala ng larawan sa katuwang.',
+  chatPhotoDefaultPrompt: 'Ilarawan ang nakikita sa larawan ng pananim na ito.',
+  visionGuidance: 'Obserbasyon sa larawan · gabay ng AI',
+  chatResultNoPhotoNotice: 'Walang lokal na larawan na nakalakip, kaya buod lamang ng scan ang gagamitin ng katuwang.',
 };
 
 const DICTIONARIES: Record<Language, Dictionary> = { EN, FIL };
@@ -1757,6 +1785,8 @@ const AGRONOMIC_KEYS = new Set<StringKey>([
   'chatSuggestion1',
   'chatSuggestion2',
   'chatSuggestion3',
+  'chatPhotoDefaultPrompt',
+  'visionGuidance',
 ]);
 
 export const STRING_REVIEW_STATUS: Record<keyof typeof EN, StringReviewEntry> = Object.fromEntries(

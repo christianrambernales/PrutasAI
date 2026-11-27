@@ -1,7 +1,7 @@
 import type { GroundedAnswer } from '../answer';
-import type { GeneralPolicy } from '../intent';
+import type { GeneralPolicy as IntentGeneralPolicy } from '../intent';
 import type { RephraseOutcome } from './guard';
-export type { GeneralPolicy } from '../intent';
+export type GeneralPolicy = IntentGeneralPolicy | 'vision';
 export type { RephraseOutcome, RephraseRejectionReason } from './guard';
 
 /**
@@ -9,7 +9,13 @@ export type { RephraseOutcome, RephraseRejectionReason } from './guard';
  * than only prose so the UI can say it in the user's language — the English
  * `error` is the fallback, not the source of truth.
  */
-export type GeneralErrorKind = 'unconfigured' | 'unreachable' | 'rateLimited' | 'unavailable';
+export type GeneralErrorKind =
+  | 'unconfigured'
+  | 'unreachable'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'weeklyPhotoLimit'
+  | 'authRequired';
 
 /**
  * An open-question answer. `text` is non-empty only when `onTopic` is true and
@@ -23,12 +29,20 @@ export interface GeneralAnswer {
   errorKind: GeneralErrorKind | null;
   policy: GeneralPolicy;
   warning: boolean;
+  quotaResetAt?: string | null;
+}
+
+export interface GeneralRequestImage {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  data: string;
 }
 
 export interface GeneralRequestOptions {
   policy: GeneralPolicy;
   language: 'EN' | 'FIL';
   history?: HistoryTurn[];
+  image?: GeneralRequestImage;
+  scanContext?: string;
 }
 
 /** One prior turn of a general-tier conversation, oldest first. */

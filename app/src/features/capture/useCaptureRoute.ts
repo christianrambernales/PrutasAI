@@ -28,12 +28,15 @@ export interface CaptureRouteInput {
   /** Invalidates every dataVersion-keyed read after a write. */
   bumpData: () => void;
   replace: (route: Route) => void;
+  back?: () => void;
   notify: (msg: string) => void;
   /** The verified local account scope at the instant the scan is saved. */
   accountId?: string | null;
   target?: CaptureTarget;
   /** Whether on-device inference weights can execute. Defaults to false. */
   canRunInference?: boolean;
+  /** Invoked when a capture was initiated from Chat for 1-photo assistant staging. */
+  onChatPhotoCaptured?: (ownedUri: string) => void;
 }
 
 export interface SaveScanOptions {
@@ -71,9 +74,11 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
     savedLocation,
     bumpData,
     replace,
+    back,
     accountId = null,
     target,
     canRunInference = false,
+    onChatPhotoCaptured,
   } = input;
 
   const [scanState, setScanState] = useState<ScanMachineState>(() => initialScanMachineState());
@@ -99,6 +104,12 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
           stagedPhotoUri: ownedUri,
         });
         return;
+      }
+
+      if (target?.type === 'chatPhoto') {
+        onChatPhotoCaptured?.(ownedUri);
+        back?.();
+        return ownedUri;
       }
 
       const previousStaged = scanStateRef.current.stagedUri;
@@ -127,7 +138,7 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
       }
       throw new Error('Failed to save the captured photo.');
     }
-  }, [applyAction, canRunInference, photoStore, replace, target]);
+  }, [applyAction, back, canRunInference, onChatPhotoCaptured, photoStore, replace, target]);
 
   const onCaptured = useCallback(async (uri: string): Promise<void> => {
     await stageCapture(uri);
