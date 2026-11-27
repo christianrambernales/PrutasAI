@@ -57,6 +57,20 @@ create policy chat_photos_insert_own on storage.objects
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
+drop policy if exists chat_photos_update_own on storage.objects;
+create policy chat_photos_update_own on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'chat-photos'
+    and auth.uid() is not null
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'chat-photos'
+    and auth.uid() is not null
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
 drop policy if exists chat_photos_delete_own on storage.objects;
 create policy chat_photos_delete_own on storage.objects
   for delete to authenticated
