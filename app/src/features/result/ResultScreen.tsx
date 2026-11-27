@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DISEASE_METADATA,
@@ -19,7 +19,6 @@ import {
   BtnSubtle,
   Col,
   COLORS,
-  FONTS,
   FrostedCard,
   FruitChip,
   GreenTopCell,
@@ -248,23 +247,20 @@ export function ResultScreen(props: ResultScreenProps) {
     (resolved.remedy?.verified === false ? 'pending' : null);
   const showSampleBadge = Boolean(isSample && typeof __DEV__ !== 'undefined' && __DEV__);
 
-  const renderHero = (badge?: { label: string; variant: 'offline' | 'sample' | 'healthy' | 'warning' | 'info' | 'severe' }) => (
+  const renderHero = () => (
     <GreenTopCell
       testID="result-hero"
       title={t.resultHeaderTitle}
       subtitle={t.aboutPlainSummary}
-      badge={badge}
       leftAction={
         onBack ? (
-          <Pressable
-            accessibilityRole="button"
+          <BtnSubtle
+            onDark
+            icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+            label={t.a11yBack}
             accessibilityLabel={t.a11yBack}
             onPress={onBack}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
-          >
-            <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
-          </Pressable>
+          />
         ) : undefined
       }
     />
@@ -353,7 +349,7 @@ export function ResultScreen(props: ResultScreenProps) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderHero()}
         {renderBadges()}
         <FrostedCard testID="result-no-model-card" accentBorder="amber" surfaceColor="#fffbeb">
           <Col gap={SPACING.sm}>
@@ -390,7 +386,7 @@ export function ResultScreen(props: ResultScreenProps) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderHero()}
         {renderBadges()}
         <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
         <FrostedCard testID="result-unsupported-card" accentBorder="severe" surfaceColor="#fef2f2">
@@ -430,7 +426,7 @@ export function ResultScreen(props: ResultScreenProps) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderHero()}
         {renderBadges()}
         <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
         {hasPhoto ? (
@@ -493,7 +489,7 @@ export function ResultScreen(props: ResultScreenProps) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+        {renderHero()}
         {renderBadges()}
         <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
         {hasPhoto ? (
@@ -555,16 +551,13 @@ export function ResultScreen(props: ResultScreenProps) {
             >
               {awarenessPrevention}
             </AppText>
-            <Row gap={SPACING.sm} align="flex-start">
-              <Icon name="shield" size={18} color={COLORS.info} />
-              <AppText
-                variant="secondary"
-                color={COLORS.text}
-                style={[styles.flexText, styles.justifiedText]}
-              >
-                {t.resultAwarenessExtensionGuidance}
-              </AppText>
-            </Row>
+            <AppText
+              variant="secondary"
+              color={COLORS.text}
+              style={styles.justifiedText}
+            >
+              {t.resultAwarenessExtensionGuidance}
+            </AppText>
           </Col>
         </FrostedCard>
 
@@ -590,7 +583,7 @@ export function ResultScreen(props: ResultScreenProps) {
       ]}
       showsVerticalScrollIndicator={false}
     >
-      {renderHero({ label: t.captureOnDeviceBadge, variant: 'offline' })}
+      {renderHero()}
       {renderBadges()}
       <FruitChip crop={resolved.cropKey} confidencePct={cropConfidencePct} />
 
@@ -676,16 +669,13 @@ export function ResultScreen(props: ResultScreenProps) {
             </AppText>
             {!isOnline ? (
               <View testID="offline-timing-notice" style={styles.offlineNoticeBox}>
-                <Row gap={SPACING.sm} align="flex-start">
-                  <Icon name="wifiOff" size={18} color={COLORS.warning} />
-                  <AppText
-                    variant="secondary"
-                    color={COLORS.warningText}
-                    style={[styles.flexText, styles.justifiedText]}
-                  >
-                    {t.resultTimingNeedsInternet}
-                  </AppText>
-                </Row>
+                <AppText
+                  variant="secondary"
+                  color={COLORS.warningText}
+                  style={styles.justifiedText}
+                >
+                  {t.resultTimingNeedsInternet}
+                </AppText>
               </View>
             ) : null}
           </Col>
@@ -693,16 +683,13 @@ export function ResultScreen(props: ResultScreenProps) {
       </FrostedCard>
 
       <FrostedCard testID="chemical-safety-warning" accentBorder="amber" surfaceColor="#fffbeb">
-        <Row gap={SPACING.sm} align="flex-start">
-          <Icon name="warning" size={20} color={COLORS.warning} />
-          <AppText
-            variant="secondary"
-            color={COLORS.warningText}
-            style={[styles.flexText, styles.justifiedText]}
-          >
-            {t.resultChemicalSafetyWarning}
-          </AppText>
-        </Row>
+        <AppText
+          variant="secondary"
+          color={COLORS.warningText}
+          style={styles.justifiedText}
+        >
+          {t.resultChemicalSafetyWarning}
+        </AppText>
       </FrostedCard>
 
       {renderActionButtons(true)}
@@ -719,23 +706,6 @@ const styles = StyleSheet.create({
   scrollContainer: {
     padding: 16,
     gap: 12,
-  },
-  topCellBackBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topCellBackText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
   },
   offlineNoticeBox: {
     marginTop: SPACING.xs,

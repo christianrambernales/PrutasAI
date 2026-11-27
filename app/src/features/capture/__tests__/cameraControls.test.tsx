@@ -72,7 +72,7 @@ describe('CaptureScreen camera controls', () => {
 
     expect(screen.getByLabelText(/isara ang camera|close camera/i)).toBeTruthy();
     expect(screen.getByText('Close')).toBeTruthy();
-    expect(screen.getByText(/On-Device Only|Lokal na Device Lamang/i)).toBeTruthy();
+    expect(screen.queryByTestId('camera-on-device-pill')).toBeNull();
     expect(screen.getByText(/Center the fruit within the frame|Itapat ang prutas/i)).toBeTruthy();
     const guidanceSubtitle = screen.getByText(/Ensure natural lighting and steady focus on lesions/i);
     expect(guidanceSubtitle).toBeTruthy();
@@ -459,9 +459,10 @@ describe('UnsupportedFruitScreen', () => {
     const bodyEl = screen.getByText(strings('FIL').unsupportedFruitBody);
     expect(bodyEl).toBeTruthy();
     expect(StyleSheet.flatten(bodyEl.props.style).textAlign).toBe('justify');
-    expect(screen.getByTestId('crop-vector-banana')).toBeTruthy();
-    expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
-    expect(screen.getByTestId('crop-vector-papaya')).toBeTruthy();
+    expect(screen.getByTestId('manual-crop-banana')).toBeTruthy();
+    expect(screen.getByTestId('manual-crop-mango')).toBeTruthy();
+    expect(screen.getByTestId('manual-crop-papaya')).toBeTruthy();
+    expect(screen.queryByTestId('crop-vector-banana')).toBeNull();
     expect(screen.queryByText(EMOJI_PATTERN)).toBeNull();
     expect(JSON.stringify(screen.toJSON())).not.toMatch(EMOJI_PATTERN);
 

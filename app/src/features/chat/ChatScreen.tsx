@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleProp,
   StyleSheet,
-  Text,
   TextInput,
   View,
   ViewStyle,
@@ -16,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   AppText,
   BtnOutline,
+  BtnSubtle,
   Col,
   COLORS,
   Divider,
@@ -84,7 +84,7 @@ function evidenceStatusLabel(status: EvidenceStatus, t: ReturnType<typeof useT>)
 function VerdictCard({ verdict }: { verdict: Suitability }) {
   const t = useT();
   return (
-    <FrostedCard accentBorder="amber" surfaceColor="#faf8f3" style={styles.verdictCard}>
+    <FrostedCard accentBorder="amber" surfaceColor="#fffbeb" style={styles.verdictCard}>
       <Col gap={SPACING.sm}>
         <Col gap={2}>
           <AppText variant="bodySemi" color={COLORS.warningText}>
@@ -223,58 +223,40 @@ export function ChatScreen(props: ChatScreenProps) {
             title={activeTitle ?? t.titleAssistant}
             leftAction={
               openConversations ? (
-                <Pressable
-                  accessibilityRole="button"
+                <BtnSubtle
+                  onDark
+                  icon={<Icon name="menu" size={16} color="#ffffff" />}
+                  label=""
                   accessibilityLabel={t.chatConversations}
                   onPress={openConversations}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   style={styles.drawerButton}
-                >
-                  <Icon name="menu" size={20} color="#ffffff" />
-                </Pressable>
+                />
               ) : undefined
             }
             rightAction={
               newConversation ? (
-                <Pressable
-                  accessibilityRole="button"
+                <BtnSubtle
+                  onDark
+                  label={`+ ${t.newConversation}`}
                   accessibilityLabel={t.newConversation}
                   onPress={newConversation}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  style={styles.headerNewPill}
-                >
-                  <Text style={styles.headerNewPillText}>{`+ ${t.newConversation}`}</Text>
-                </Pressable>
+                  textStyle={styles.headerNewPillText}
+                />
               ) : undefined
             }
           />
 
-          {/* 2. Mode Badge + Decision-Support & Privacy Notices */}
-          <Col gap={SPACING.xs} style={styles.bannerGroup}>
-            <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
-              <StatusBadge
-                variant={curatedWording ? 'info' : 'healthy'}
-                label={curatedWording ? t.chatModeOffline : t.chatModeOnline}
-                testID="chat-mode-badge"
-              />
-            </Row>
-            <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
-              <Icon name="info" size={16} color={COLORS.info} />
-              <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
+          {/* 2. Decision-Support & Privacy Disclosure */}
+          <View style={styles.bannerGroup}>
+            <FrostedCard accentBorder="info" style={styles.noticeCardCompact}>
+              <AppText variant="xsSemi" color="#0369a1">
                 {t.chatDecisionSupportBanner}
               </AppText>
-            </Row>
-            <Row gap={SPACING.xs} align="center" style={styles.warningBanner}>
-              <Icon name="warning" size={16} color={COLORS.warningText} />
-              <AppText
-                variant="secondary"
-                color={COLORS.warningText}
-                style={[styles.flexText, styles.justified]}
-              >
+              <AppText variant="xs" color="#0369a1">
                 {t.chatPrivacyWarning}
               </AppText>
-            </Row>
-          </Col>
+            </FrostedCard>
+          </View>
 
           {/* 3. Transcript Messages List */}
           <ScrollView
@@ -290,13 +272,10 @@ export function ChatScreen(props: ChatScreenProps) {
                 <Col gap={SPACING.sm}>
                   <FrostedCard surfaceColor="#ffffff" style={styles.botCard}>
                     <Col gap={SPACING.xs}>
-                      <Row gap={SPACING.xs} align="center">
-                        <Icon name="leaf" size={16} color="#154d2e" />
-                        <AppText variant="secondarySemi" color="#154d2e">
-                          {t.assistantBotName}
-                        </AppText>
-                      </Row>
-                      <AppText variant="body" color={COLORS.text} style={styles.justified}>
+                      <AppText variant="secondarySemi" color="#154d2e">
+                        {t.assistantBotName}
+                      </AppText>
+                      <AppText variant="body" color={COLORS.text}>
                         {greetingText}
                       </AppText>
                     </Col>
@@ -331,7 +310,7 @@ export function ChatScreen(props: ChatScreenProps) {
                   if (msg.role === 'user') {
                     return (
                       <View key={msg.id} style={styles.userBubble}>
-                        <AppText variant="body" color="#ffffff" style={styles.justified}>
+                        <AppText variant="body" color="#ffffff">
                           {msg.text}
                         </AppText>
                       </View>
@@ -436,7 +415,6 @@ export function ChatScreen(props: ChatScreenProps) {
                 <View style={styles.retryWrap}>
                   <BtnOutline
                     label={t.retry}
-                    icon={<Icon name="refresh" size={16} color="#154d2e" />}
                     onPress={onRetry}
                   />
                 </View>
@@ -444,29 +422,31 @@ export function ChatScreen(props: ChatScreenProps) {
             </Col>
           </ScrollView>
 
-          {/* 4. Composer Input Bar */}
-          <View style={styles.inputBar}>
-            <TextInput
-              value={draft}
-              onChangeText={onChangeDraft}
-              placeholder={t.askPlaceholder}
-              placeholderTextColor={COLORS.textLight}
-              accessibilityLabel={t.askPlaceholder}
-              onFocus={() => setComposerFocused(true)}
-              onBlur={() => setComposerFocused(false)}
-              onSubmitEditing={() => {
-                if (canSend) onSend();
-              }}
-              onKeyPress={e => {
-                const native = e.nativeEvent as { key?: string; shiftKey?: boolean };
-                if (native.key === 'Enter' && !native.shiftKey) {
-                  e.preventDefault?.();
+          {/* 4. Composer Input Bar (prototype rounded pill input + separate circular orange send button) */}
+          <View style={styles.composerRow}>
+            <View style={[styles.inputBar, composerFocused && styles.inputBarFocused]}>
+              <TextInput
+                value={draft}
+                onChangeText={onChangeDraft}
+                placeholder={t.askPlaceholder}
+                placeholderTextColor={COLORS.textLight}
+                accessibilityLabel={t.askPlaceholder}
+                onFocus={() => setComposerFocused(true)}
+                onBlur={() => setComposerFocused(false)}
+                onSubmitEditing={() => {
                   if (canSend) onSend();
-                }
-              }}
-              multiline
-              style={[styles.field, composerFocused && styles.fieldFocused]}
-            />
+                }}
+                onKeyPress={e => {
+                  const native = e.nativeEvent as { key?: string; shiftKey?: boolean };
+                  if (native.key === 'Enter' && !native.shiftKey) {
+                    e.preventDefault?.();
+                    if (canSend) onSend();
+                  }
+                }}
+                multiline
+                style={styles.field}
+              />
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t.send}
@@ -499,42 +479,28 @@ export function ChatScreen(props: ChatScreenProps) {
 const styles = StyleSheet.create({
   kav: {
     flex: 1,
-    backgroundColor: '#f1f5f3',
+    backgroundColor: COLORS.background,
   },
   body: {
     flex: 1,
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.sm,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 10,
   },
   drawerButton: {
-    minWidth: 48,
-    minHeight: 48,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerNewPill: {
-    minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 999,
-    justifyContent: 'center',
-    alignItems: 'center',
+    marginLeft: -4,
   },
   headerNewPillText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
+    fontSize: 11.5,
   },
   bannerGroup: {
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
+    paddingTop: 8,
+    paddingBottom: 2,
+  },
+  noticeCardCompact: {
+    paddingVertical: 8,
+    paddingHorizontal: 11,
+    gap: 2,
   },
   scroll: {
     flex: 1,
@@ -644,29 +610,34 @@ const styles = StyleSheet.create({
   retryWrap: {
     alignSelf: 'flex-start',
   },
-  inputBar: {
+  composerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: SPACING.xs,
-    paddingTop: SPACING.xs,
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 4,
+  },
+  inputBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 14,
+  },
+  inputBarFocused: {
+    borderColor: '#154d2e',
   },
   field: {
     flex: 1,
-    minHeight: 48,
-    maxHeight: 120,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    minHeight: 44,
+    maxHeight: 112,
+    paddingVertical: 10,
     color: COLORS.text,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 14,
+    lineHeight: 20,
     fontFamily: FONTS.regular,
-    borderWidth: 1.5,
-    borderColor: '#cbd5e1',
-  },
-  fieldFocused: {
-    borderColor: COLORS.focus,
   },
   sendTarget: {
     minWidth: 48,
@@ -675,14 +646,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   sendGradient: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sendDisabled: {
-    opacity: 0.4,
+    opacity: 0.55,
   },
   pressed: {
     opacity: 0.85,

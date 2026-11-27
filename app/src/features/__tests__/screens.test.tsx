@@ -121,12 +121,12 @@ test('Home renders prototype dashboard, camera actions, and crop profiles', () =
   expect(content).toContain('View all');
 });
 
-test('Capture shows the framing hint and the on-device promise', () => {
+test('Capture shows the framing hint without the header on-device pill', () => {
   const content = texts(
     render(<CaptureScreen onClose={noop} onCapture={noop} onPickImage={noop} onFlip={noop} />),
   );
   expect(content).toContain('Center the fruit within the frame');
-  expect(content).toContain('On-Device Only');
+  expect(content).not.toContain('On-Device Only');
 });
 
 test('Result shows grounded disease guidance, lesion ratio, and safety notice', () => {

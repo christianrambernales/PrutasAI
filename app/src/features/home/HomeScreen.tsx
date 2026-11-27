@@ -9,7 +9,6 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
   CROP_METADATA,
   isSupportedCrop,
@@ -26,7 +25,6 @@ import {
   FONTS,
   FrostedCard,
   GreenTopCell,
-  Icon,
   RADIUS,
   Row,
   Screen,
@@ -125,7 +123,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const isFil = language === 'FIL';
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
-  const recentScans = (props.recentScans ?? []).slice(0, 3);
+  const recentScans = (props.recentScans ?? []).slice(0, 2);
   const climate = props.climate ?? null;
   const savedPlace = climate?.place ?? props.savedPlace ?? null;
   const isClimateUnavailable =
@@ -139,202 +137,42 @@ export function HomeScreen(props: HomeScreenProps) {
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Top Greeting Header */}
+        {/* 1. Top Green Header Cell */}
         <GreenTopCell
           testID="home-green-top-cell"
-          badge={{
-            label: t.prototypeLocalOffline,
-            variant: 'offline',
-          }}
           title={t.prototypeGreeting}
           subtitle={t.prototypeTagline}
-          rightAction={
-            props.onToggleLanguage ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${t.languageLabel}: ${language}`}
-                onPress={props.onToggleLanguage}
-                onFocus={() => setFocusedKey('lang')}
-                onBlur={() => setFocusedKey(cur => (cur === 'lang' ? null : cur))}
-                style={({ pressed }) => [
-                  styles.langChip,
-                  pressed && styles.pressed,
-                  focusedKey === 'lang' && styles.focused,
-                ]}
-              >
-                <Icon name="globe" size={16} color="#ffffff" />
-                <AppText variant="secondarySemi" color="#ffffff">
-                  {language}
-                </AppText>
-              </Pressable>
-            ) : undefined
-          }
         />
 
-        {/* 2. Primary Scan Action Card */}
-        <FrostedCard style={styles.primaryActionCard}>
-          <View style={styles.primaryCardHeader}>
-            <LinearGradient
-              colors={['#c2410c', '#ea580c']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.cameraIconCircle}
-            >
-              <Icon name="camera" size={24} color="#ffffff" />
-            </LinearGradient>
-            <View style={styles.primaryCardText}>
-              <Text accessibilityRole="header" style={styles.primaryCardTitle}>
-                {t.scanHeadline}
-              </Text>
-              <Text style={[styles.primaryCardSubtitle, styles.justified]}>
-                {t.scanBlurb}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.actionButtonGroup}>
-            <BtnOrangeFull
-              testID="home-scan-button"
-              label={t.openCamera}
-              icon={<Icon name="camera" size={18} color="#ffffff" />}
-              onPress={props.onScan}
-              style={styles.actionButton}
-            />
-            <BtnOutline
-              label={t.prototypeGalleryAction}
-              icon={<Icon name="image" size={18} color="#154d2e" />}
-              onPress={props.onPickFromGallery ?? props.onScan}
-              style={styles.actionButton}
-            />
-          </View>
-        </FrostedCard>
-
-        {/* 3. Recent Activity (real stored data only, zero fake placeholders) */}
-        <FrostedCard>
-          <View style={styles.cardHeaderRow}>
-            <Text accessibilityRole="header" style={styles.cardSectionTitle}>
-              {t.recentScans}
+        {/* 2. Scan a Fruit Card (single full-width orange CTA, zero icons/emojis) */}
+        <FrostedCard accentBorder="orange" style={styles.scanCard}>
+          <View style={styles.scanTextBlock}>
+            <Text accessibilityRole="header" style={styles.scanCardTitle}>
+              {t.scanHeadline}
             </Text>
-            <BtnSubtle
-              label={t.viewAll}
-              accessibilityLabel={t.viewAll}
-              onPress={props.onViewAllScans}
-              textColor="#154d2e"
-              style={styles.cardSubtleAction}
-            />
+            <Text style={[styles.scanCardSubtitle, styles.justified]}>
+              {t.scanBlurb}
+            </Text>
           </View>
-
-          {props.activeMonitoring ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={props.activeMonitoring.title}
-              onPress={props.onOpenMonitoring ?? props.onViewAllScans}
-              onFocus={() => setFocusedKey('active-monitoring')}
-              onBlur={() =>
-                setFocusedKey(cur => (cur === 'active-monitoring' ? null : cur))
-              }
-              style={({ pressed }) => [
-                styles.monitoringItem,
-                pressed && styles.pressed,
-                focusedKey === 'active-monitoring' && styles.focused,
-              ]}
-            >
-              <View style={styles.monitoringAvatar}>
-                <Icon name="monitoring" size={20} color="#154d2e" />
-              </View>
-              <View style={styles.itemContent}>
-                <View style={styles.itemTitleRow}>
-                  <Text style={styles.itemTitle} numberOfLines={1}>
-                    {props.activeMonitoring.title}
-                  </Text>
-                  {props.activeMonitoring.badgeLabel ? (
-                    <StatusBadge variant="info" label={props.activeMonitoring.badgeLabel} />
-                  ) : null}
-                </View>
-                {props.activeMonitoring.subtitle ? (
-                  <Text style={[styles.itemSubtitle, styles.justified]} numberOfLines={2}>
-                    {props.activeMonitoring.subtitle}
-                  </Text>
-                ) : null}
-              </View>
-              <Icon name="chevronRight" size={18} color="#4f6356" />
-            </Pressable>
-          ) : null}
-
-          {recentScans.length > 0 ? (
-            <Col gap={SPACING.xs}>
-              {recentScans.map(scan => {
-                const crop =
-                  scan.fruitKey && isSupportedCrop(scan.fruitKey) ? scan.fruitKey : 'unknown';
-                const title = isFil
-                  ? scan.fruitNameFil || scan.title
-                  : scan.fruitNameEn || scan.title;
-                const detail =
-                  !scan.detail ||
-                  scan.detail === 'No disease model' ||
-                  scan.detail.includes('no model installed')
-                    ? t.scanNoDiseaseModel
-                    : scan.detail;
-                const badge = scanStatusBadge(scan.status, t);
-                const focusId = `scan-${scan.id}`;
-
-                return (
-                  <Pressable
-                    key={scan.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${title}, ${detail}, ${scan.timeLabel}`}
-                    onPress={() => props.onOpenScan(scan.id)}
-                    onFocus={() => setFocusedKey(focusId)}
-                    onBlur={() => setFocusedKey(cur => (cur === focusId ? null : cur))}
-                    style={({ pressed }) => [
-                      styles.scanItem,
-                      pressed && styles.pressed,
-                      focusedKey === focusId && styles.focused,
-                    ]}
-                  >
-                    <CropCircleAvatar crop={crop} size={40} backgroundColor="#eaf4ed" />
-                    <View style={styles.itemContent}>
-                      <View style={styles.itemTitleRow}>
-                        <Text style={styles.itemTitle} numberOfLines={1}>
-                          {title}
-                        </Text>
-                        <StatusBadge variant={badge.variant} label={badge.label} />
-                      </View>
-                      <Text style={[styles.itemSubtitle, styles.justified]} numberOfLines={1}>
-                        {detail}
-                      </Text>
-                      <Text style={styles.itemDate}>{scan.timeLabel}</Text>
-                    </View>
-                    <Icon name="chevronRight" size={18} color="#4f6356" />
-                  </Pressable>
-                );
-              })}
-            </Col>
-          ) : (
-            <View style={styles.emptyScansBox}>
-              <View style={styles.emptyIconCircle}>
-                <Icon name="camera" size={20} color="#154d2e" />
-              </View>
-              <AppText variant="bodySemi" color={COLORS.text}>
-                {t.noScansYet}
-              </AppText>
-              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                {t.noScansYetBlurb}
-              </AppText>
-            </View>
-          )}
+          <BtnOrangeFull
+            testID="home-scan-button"
+            label={t.openCamera}
+            onPress={props.onScan}
+          />
         </FrostedCard>
 
-        {/* 4. Explore Supported Crops (General profiles only, zero varieties, zero emojis) */}
-        <View style={styles.cropsSection}>
-          <View style={styles.cropsHeaderRow}>
-            <Text accessibilityRole="header" style={styles.cardSectionTitle}>
+        {/* 3. Explore Supported Crops (3-column grid with line-art CropCircleAvatars) */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeaderRow}>
+            <Text accessibilityRole="header" style={styles.sectionLabel}>
               {t.cropEncyclopediaTitle}
             </Text>
             <BtnSubtle
               label={t.browseFruits}
               onPress={() => props.onOpenFruit('mango')}
               textColor="#154d2e"
-              style={styles.cardSubtleAction}
+              style={styles.sectionLinkBtn}
+              textStyle={styles.sectionLinkText}
             />
           </View>
           <View style={styles.fruitGrid}>
@@ -364,120 +202,215 @@ export function HomeScreen(props: HomeScreenProps) {
                 >
                   <CropCircleAvatar
                     crop={cropKey}
-                    size={44}
+                    size={42}
                     backgroundColor="#eaf4ed"
                   />
                   <Text style={styles.fruitTitle}>{displayName}</Text>
-                  <Text style={styles.fruitSubtitle}>{meta.scientificName}</Text>
+                  <Text style={styles.fruitSubtitle} numberOfLines={1}>
+                    {meta.scientificName}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* 5. Compact Climate & Suitability Snapshot */}
-        <FrostedCard accentBorder="info">
-          <View style={styles.climateHeaderRow}>
-            <Row gap={SPACING.xs} align="center" style={styles.flexText}>
-              <Icon name="cloud" size={18} color={COLORS.info} />
-              <Text accessibilityRole="header" style={styles.cardSectionTitle}>
-                {t.climateAndSuitability}
+        {/* 4. Active Monitoring (plain text card, zero emojis/icon boxes) */}
+        {props.activeMonitoring ? (
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHeaderRow}>
+              <Text accessibilityRole="header" style={styles.sectionLabel}>
+                {isFil ? 'Kasalukuyang Pagsubaybay' : 'Active Monitoring'}
               </Text>
-            </Row>
+              <BtnSubtle
+                label={isFil ? 'Lahat' : 'All sessions'}
+                onPress={props.onOpenMonitoring ?? props.onViewAllScans}
+                textColor="#154d2e"
+                style={styles.sectionLinkBtn}
+                textStyle={styles.sectionLinkText}
+              />
+            </View>
+            <FrostedCard
+              accentBorder="forest"
+              onPress={props.onOpenMonitoring ?? props.onViewAllScans}
+              accessibilityRole="button"
+              accessibilityLabel={props.activeMonitoring.title}
+              style={styles.compactCard}
+            >
+              <View style={styles.monitoringRow}>
+                <View style={styles.flexText}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    {props.activeMonitoring.title}
+                  </Text>
+                  {props.activeMonitoring.subtitle ? (
+                    <Text style={styles.rowSubtitle} numberOfLines={2}>
+                      {props.activeMonitoring.subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+                {props.activeMonitoring.badgeLabel ? (
+                  <StatusBadge variant="warning" label={props.activeMonitoring.badgeLabel} />
+                ) : null}
+              </View>
+            </FrostedCard>
+          </View>
+        ) : null}
+
+        {/* 5. Local Climate & Suitability */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeaderRow}>
+            <Text accessibilityRole="header" style={styles.sectionLabel}>
+              {t.climateAndSuitability}
+            </Text>
             <BtnSubtle
-              label={climate || savedPlace ? t.changeLocation : t.chooseLocation}
+              label={climate || savedPlace ? (isFil ? 'Palitan' : 'Change') : t.chooseLocation}
               onPress={props.onSetLocation}
               textColor="#154d2e"
-              style={styles.cardSubtleAction}
+              style={styles.sectionLinkBtn}
+              textStyle={styles.sectionLinkText}
             />
           </View>
 
-          {props.climateLoading ? (
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel={t.fetchingWeather}
-              accessibilityState={{ busy: true }}
-              accessibilityLiveRegion="polite"
-              style={styles.climateLoadingRow}
-            >
-              <ActivityIndicator size="small" color={COLORS.primary} />
-              <AppText variant="secondarySemi" color={COLORS.textSecondary}>
-                {t.fetchingWeather}
-              </AppText>
-            </View>
-          ) : isClimateUnavailable ? (
-            <Col gap={SPACING.xs}>
-              <Row gap={SPACING.xs} align="center">
-                <Icon name="wifiOff" size={18} color={COLORS.warning} />
-                <AppText variant="bodySemi">{savedPlace ?? ''}</AppText>
-              </Row>
-              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                {t.climateUnreachable}
-              </AppText>
-              <BtnOutline
-                label={t.climateAndSuitability}
-                onPress={props.onOpenClimate}
-              />
-            </Col>
-          ) : !climate ? (
-            <Col gap={SPACING.sm}>
-              <AppText variant="bodySemi">{t.setLocation}</AppText>
-              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                {t.setLocationBlurb}
-              </AppText>
-              <BtnOutline
-                label={t.chooseLocation}
-                icon={<Icon name="pin" size={18} color="#154d2e" />}
-                onPress={props.onSetLocation}
-              />
-            </Col>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${climate.place}, ${climate.temperatureC ?? ''}°C`}
-              onPress={props.onOpenClimate}
-              onFocus={() => setFocusedKey('climate')}
-              onBlur={() => setFocusedKey(cur => (cur === 'climate' ? null : cur))}
-              style={({ pressed }) => [
-                styles.climateBox,
-                pressed && styles.pressed,
-                focusedKey === 'climate' && styles.focused,
-              ]}
-            >
-              <View style={styles.climateBodyRow}>
-                <View style={styles.flexText}>
-                  <View style={styles.climateLocationRow}>
-                    <Icon name="pin" size={14} color="#154d2e" />
-                    <Text style={styles.climateLocationText}>{climate.place}</Text>
-                  </View>
-                  <Text style={styles.climateTempText}>
-                    {climate.temperatureC != null
-                      ? `${climate.temperatureC}°C`
-                      : t.climateUnavailable}
-                  </Text>
-                  {updatedTime ? (
-                    <Text style={styles.climateSubText}>
-                      {t.climateUpdatedAt(updatedTime)}
-                    </Text>
-                  ) : null}
-                  <Text style={[styles.climateSubText, styles.justified]}>
-                    {t.homeWeatherAttribution}
-                  </Text>
-                </View>
-                <Icon name="chevronRight" size={18} color="#4f6356" />
+          <FrostedCard
+            accentBorder="info"
+            surfaceColor="#f0f9ff"
+            onPress={!props.climateLoading && climate ? props.onOpenClimate : undefined}
+            accessibilityRole={!props.climateLoading && climate ? 'button' : undefined}
+            accessibilityLabel={
+              !props.climateLoading && climate
+                ? `${climate.place}, ${climate.temperatureC ?? ''}°C`
+                : undefined
+            }
+            style={styles.compactCard}
+          >
+            {props.climateLoading ? (
+              <View
+                accessibilityRole="progressbar"
+                accessibilityLabel={t.fetchingWeather}
+                accessibilityState={{ busy: true }}
+                accessibilityLiveRegion="polite"
+                style={styles.climateLoadingRow}
+              >
+                <ActivityIndicator size="small" color={COLORS.primary} />
+                <AppText variant="secondarySemi" color={COLORS.textSecondary}>
+                  {t.fetchingWeather}
+                </AppText>
               </View>
-            </Pressable>
-          )}
-        </FrostedCard>
+            ) : isClimateUnavailable ? (
+              <Col gap={SPACING.xs}>
+                <Text style={styles.rowTitle}>{savedPlace ?? ''}</Text>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {t.climateUnreachable}
+                </AppText>
+                <BtnOutline
+                  label={t.climateAndSuitability}
+                  onPress={props.onOpenClimate}
+                />
+              </Col>
+            ) : !climate ? (
+              <Col gap={SPACING.sm}>
+                <Text style={styles.rowTitle}>{t.setLocation}</Text>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {t.setLocationBlurb}
+                </AppText>
+                <BtnOutline
+                  label={t.chooseLocation}
+                  onPress={props.onSetLocation}
+                />
+              </Col>
+            ) : (
+              <View>
+                <View style={styles.climateTopRow}>
+                  <View style={styles.flexText}>
+                    <Text style={styles.rowTitle} numberOfLines={1}>
+                      {climate.place}
+                    </Text>
+                    <Text style={styles.rowSubtitle}>
+                      {[
+                        climate.temperatureC != null ? `${climate.temperatureC}°C` : t.climateUnavailable,
+                        climate.humidityPct != null ? `${t.humidity} ${climate.humidityPct}%` : null,
+                        climate.rainTodayMm != null ? `${climate.rainTodayMm} mm` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                  <StatusBadge
+                    variant="healthy"
+                    label={climate.freshnessLabel || t.freshnessFresh}
+                  />
+                </View>
+                <View style={styles.climateFooterRow}>
+                  <Text style={styles.climateFooterText}>
+                    {updatedTime ? t.climateUpdatedAt(updatedTime) : t.freshnessCached}
+                  </Text>
+                  <Text style={styles.climateFooterText}>{t.homeWeatherAttribution}</Text>
+                </View>
+              </View>
+            )}
+          </FrostedCard>
+        </View>
 
-        {/* 6. Assistant Quick Entry */}
-        {props.onOpenChat ? (
-          <BtnOutline
-            label={t.homeActionChat}
-            icon={<Icon name="chat" size={18} color="#154d2e" />}
-            onPress={props.onOpenChat}
-          />
-        ) : null}
+        {/* 6. Recent Scans (plain text rows, zero emojis/avatars) */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeaderRow}>
+            <Text accessibilityRole="header" style={styles.sectionLabel}>
+              {t.recentScans}
+            </Text>
+            <BtnSubtle
+              label={t.viewAll}
+              accessibilityLabel={t.viewAll}
+              onPress={props.onViewAllScans}
+              textColor="#154d2e"
+              style={styles.sectionLinkBtn}
+              textStyle={styles.sectionLinkText}
+            />
+          </View>
+
+          {recentScans.length === 0 ? (
+            <FrostedCard style={styles.compactCard}>
+              <Col gap={SPACING.xs}>
+                <Text style={styles.rowTitle}>{t.noScansYet}</Text>
+                <Text style={[styles.emptyCopy, styles.justified]}>{t.noScansYetBlurb}</Text>
+              </Col>
+            </FrostedCard>
+          ) : (
+            <Col gap={SPACING.sm}>
+              {recentScans.map(scan => {
+                const title = isFil
+                  ? scan.fruitNameFil || scan.title
+                  : scan.fruitNameEn || scan.title;
+                const detail =
+                  !scan.detail ||
+                  scan.detail === 'No disease model' ||
+                  scan.detail.includes('no model installed')
+                    ? t.scanNoDiseaseModel
+                    : scan.detail;
+                const badge = scanStatusBadge(scan.status, t);
+
+                return (
+                  <FrostedCard
+                    key={scan.id}
+                    onPress={() => props.onOpenScan(scan.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${title}, ${detail}, ${scan.timeLabel}`}
+                    style={styles.compactCard}
+                  >
+                    <View style={styles.recentScanRow}>
+                      <View style={styles.flexText}>
+                        <Text style={styles.rowTitle} numberOfLines={1}>
+                          {`${title} · ${detail}`}
+                        </Text>
+                        <Text style={styles.rowSubtitle}>{scan.timeLabel}</Text>
+                      </View>
+                      <StatusBadge variant={badge.variant} label={badge.label} />
+                    </View>
+                  </FrostedCard>
+                );
+              })}
+            </Col>
+          )}
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -490,176 +423,56 @@ const styles = StyleSheet.create({
   container: {
     padding: 14,
     paddingBottom: SPACING.xl,
-    gap: 14,
-  },
-  langChip: {
-    minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: SPACING.sm,
-    borderRadius: RADIUS.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  primaryActionCard: {
-    borderWidth: 1.5,
-    borderColor: 'rgba(194, 65, 12, 0.25)',
-  },
-  primaryCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 12,
-    marginBottom: 8,
   },
-  cameraIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#c2410c',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 4,
-    flexShrink: 0,
+  scanCard: {
+    paddingVertical: 14,
+    paddingHorizontal: 15,
   },
-  primaryCardText: {
-    flex: 1,
+  scanTextBlock: {
+    marginBottom: 10,
   },
-  primaryCardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#0f1d14',
-  },
-  primaryCardSubtitle: {
-    fontSize: 13,
-    fontFamily: FONTS.regular,
-    color: '#3f5246',
-    lineHeight: 18,
-    marginTop: 2,
-  },
-  actionButtonGroup: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 10,
-  },
-  actionButton: {
-    flex: 1,
-    flexBasis: 135,
-    width: undefined,
-    minHeight: 48,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-    gap: 8,
-  },
-  cardSectionTitle: {
+  scanCardTitle: {
     fontSize: 15,
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
-    color: '#154d2e',
-    flexShrink: 1,
-  },
-  cardSubtleAction: {
-    minHeight: 48,
-    paddingHorizontal: 8,
-  },
-  monitoringItem: {
-    backgroundColor: '#f8faf9',
-    borderWidth: 1,
-    borderColor: 'rgba(21, 77, 46, 0.12)',
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 8,
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  monitoringAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#eaf4ed',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  scanItem: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: 'rgba(21, 77, 46, 0.12)',
-    borderRadius: 12,
-    padding: 10,
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  itemContent: {
-    flex: 1,
-    minWidth: 0,
-  },
-  itemTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
     color: '#0f1d14',
-    flexShrink: 1,
   },
-  itemSubtitle: {
+  scanCardSubtitle: {
     fontSize: 12,
     fontFamily: FONTS.regular,
     color: '#3f5246',
+    lineHeight: 17,
     marginTop: 2,
   },
-  itemDate: {
-    fontSize: 11,
-    color: '#4f6356',
-    fontFamily: FONTS.medium,
-    marginTop: 2,
+  sectionBlock: {
+    gap: 8,
   },
-  emptyScansBox: {
-    backgroundColor: '#f8faf9',
-    borderWidth: 1,
-    borderColor: 'rgba(21, 77, 46, 0.1)',
-    borderRadius: 12,
-    padding: 14,
-    alignItems: 'center',
-    gap: 6,
-  },
-  emptyIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#eaf4ed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cropsSection: {
-    marginTop: 2,
-  },
-  cropsHeaderRow: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    paddingHorizontal: 2,
+    paddingTop: 2,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#3f5246',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  sectionLinkBtn: {
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  sectionLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
   },
   fruitGrid: {
     flexDirection: 'row',
@@ -667,99 +480,114 @@ const styles = StyleSheet.create({
   },
   fruitCard: {
     flex: 1,
+    minHeight: 92,
     backgroundColor: '#ffffff',
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(21, 77, 46, 0.14)',
-    borderRadius: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     paddingHorizontal: 6,
     alignItems: 'center',
-    minHeight: 100,
-    shadowColor: 'rgba(15, 35, 22, 0.04)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 4,
-    elevation: 1,
+    justifyContent: 'center',
+    gap: 3,
+    shadowColor: '#0f2316',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   fruitTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
     color: '#154d2e',
     textAlign: 'center',
-    marginTop: 6,
-  },
-  fruitSubtitle: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    fontStyle: 'italic',
-    color: '#4f6356',
-    textAlign: 'center',
     marginTop: 2,
   },
-  climateHeaderRow: {
+  fruitSubtitle: {
+    fontSize: 10.5,
+    fontStyle: 'italic',
+    fontFamily: FONTS.regular,
+    color: '#3f5246',
+    textAlign: 'center',
+  },
+  compactCard: {
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+  },
+  monitoringRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  recentScanRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  rowTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
+  },
+  rowSubtitle: {
+    fontSize: 11.5,
+    fontFamily: FONTS.regular,
+    color: '#3f5246',
+    marginTop: 2,
+    lineHeight: 16,
   },
   climateLoadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
+    gap: 8,
+    paddingVertical: 4,
   },
-  climateBox: {
-    backgroundColor: '#f8faf9',
-    borderWidth: 1,
-    borderColor: 'rgba(21, 77, 46, 0.12)',
-    borderRadius: 12,
-    padding: 12,
-    minHeight: 56,
-  },
-  climateLocationRow: {
+  climateTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  climateLocationText: {
-    fontSize: 14,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#0f1d14',
-    flexShrink: 1,
-  },
-  climateBodyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
     gap: 8,
   },
-  climateTempText: {
-    fontSize: 22,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#154d2e',
-    marginTop: 2,
+  climateFooterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(3, 105, 161, 0.14)',
   },
-  climateSubText: {
-    fontSize: 12,
+  climateFooterText: {
+    fontSize: 10.5,
     fontFamily: FONTS.regular,
     color: '#3f5246',
-    marginTop: 2,
+  },
+  emptyCopy: {
+    fontSize: 12.5,
+    fontFamily: FONTS.regular,
+    color: '#3f5246',
+    lineHeight: 18,
   },
   flexText: {
     flex: 1,
+    minWidth: 0,
   },
   justified: {
     textAlign: 'justify',
   },
   pressed: {
-    opacity: 0.86,
+    opacity: 0.85,
   },
   focused: {
-    borderColor: COLORS.focus,
+    borderColor: '#0284c7',
     borderWidth: 2,
+  },
+  langChip: {
+    minHeight: 48,
   },
 });

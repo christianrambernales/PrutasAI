@@ -211,7 +211,7 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
   test('Screen 11 (Chat / Assistant): renders safety disclaimer, greeting, and message composer', () => {
     const text = renderTab('chat');
     expect(text).toContain('Assistant');
-    expect(text).toContain('Offline: stored remedies');
+    expect(text).not.toContain('Offline: stored remedies');
     expect(text).toContain('Decision support only');
   });
 

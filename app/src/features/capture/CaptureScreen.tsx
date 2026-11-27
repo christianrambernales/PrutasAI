@@ -14,6 +14,7 @@ import {
   RADIUS,
   Row,
   SPACING,
+  useLanguage,
   useT,
 } from '../../ui';
 import type { BlurStatus, DistanceStatus, LightingStatus } from './scanStateMachine';
@@ -52,17 +53,19 @@ export interface CaptureScreenProps {
 /**
  * Dark `#0c140e` camera viewfinder restored from `f29cb2a` with approved
  * line-art controls (flash on/off, gallery, rotate/flip), plain-text `Close`
- * and `On-Device Only` chrome, guidance strictly above the reticle, and
- * zero emojis.
+ * chrome, guidance strictly above the reticle, and zero emojis.
  */
 export function CaptureScreen(props: CaptureScreenProps) {
   const t = useT();
+  const language = useLanguage();
+  const isFil = language === 'FIL';
   const insets = useSafeAreaInsets();
 
   const distanceStatus: DistanceStatus = props.distanceStatus ?? 'optimal';
   const lightingStatus: LightingStatus = props.lightingStatus ?? 'good';
   const blurStatus: BlurStatus = props.blurStatus ?? 'sharp';
   const distanceAllowsCapture = distanceStatus === 'optimal';
+  const liveReady = props.canCapture !== false && !props.error;
   const canCapture =
     props.canCapture !== false && distanceAllowsCapture && !props.busy && !props.error;
   const flashOff = props.flashMode === 'off';
@@ -97,7 +100,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
       {/* Live Preview (fills entire container behind overlays) */}
       <View style={styles.viewfinder}>{props.preview}</View>
 
-      {/* Top Controls: Plain Close text button, plain On-Device Only pill, circular flash vector */}
+      {/* Top Controls: Plain Close text button and circular flash vector */}
       <Row
         justify="space-between"
         align="center"
@@ -118,12 +121,6 @@ export function CaptureScreen(props: CaptureScreenProps) {
             {t.a11yClose}
           </AppText>
         </Pressable>
-
-        <View testID="camera-on-device-pill" style={styles.onDeviceBadge}>
-          <AppText style={styles.onDeviceBadgeText} allowFontScaling>
-            {t.captureOnDeviceBadge}
-          </AppText>
-        </View>
 
         <Pressable
           testID="camera-flash-button"
@@ -150,7 +147,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
       </Row>
 
       {/* Guidance & Distance/Lighting/Blur Feedback Pills strictly ABOVE the reticle */}
-      {!props.error ? (
+      {liveReady ? (
         <View
           style={styles.guidanceSection}
           testID="camera-guidance-header"
@@ -196,37 +193,51 @@ export function CaptureScreen(props: CaptureScreenProps) {
               </AppText>
             </View>
 
-            {lightingStatus !== 'good' ? (
-              <View
-                testID="camera-lighting-pill"
-                style={[styles.feedbackPill, styles.feedbackPillWarn]}
+            <View
+              testID="camera-lighting-pill"
+              style={[
+                styles.feedbackPill,
+                lightingStatus === 'good'
+                  ? styles.feedbackPillOk
+                  : styles.feedbackPillWarn,
+              ]}
+            >
+              <AppText
+                variant="badge"
+                color={lightingStatus === 'good' ? '#dcfce7' : '#ffedd5'}
+                style={styles.pillText}
+                allowFontScaling
               >
-                <AppText
-                  variant="badge"
-                  color="#ffedd5"
-                  style={styles.pillText}
-                  allowFontScaling
-                >
-                  {t.cameraLightingHint}
-                </AppText>
-              </View>
-            ) : null}
+                {lightingStatus === 'good'
+                  ? isFil
+                    ? 'Sapat ang ilaw'
+                    : 'Good light'
+                  : t.cameraLightingHint}
+              </AppText>
+            </View>
 
-            {blurStatus === 'blurry' ? (
-              <View
-                testID="camera-blur-pill"
-                style={[styles.feedbackPill, styles.feedbackPillError]}
+            <View
+              testID="camera-blur-pill"
+              style={[
+                styles.feedbackPill,
+                blurStatus === 'sharp'
+                  ? styles.feedbackPillOk
+                  : styles.feedbackPillError,
+              ]}
+            >
+              <AppText
+                variant="badge"
+                color={blurStatus === 'sharp' ? '#dcfce7' : '#fee2e2'}
+                style={styles.pillText}
+                allowFontScaling
               >
-                <AppText
-                  variant="badge"
-                  color="#fee2e2"
-                  style={styles.pillText}
-                  allowFontScaling
-                >
-                  {t.cameraBlurWarning}
-                </AppText>
-              </View>
-            ) : null}
+                {blurStatus === 'sharp'
+                  ? isFil
+                    ? 'Malinaw ang kuha'
+                    : 'Sharp focus'
+                  : t.cameraBlurWarning}
+              </AppText>
+            </View>
           </Row>
         </View>
       ) : null}
@@ -259,7 +270,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
               </Col>
             </FrostedCard>
           </View>
-        ) : (
+        ) : props.canCapture !== false ? (
           <View
             style={[
               styles.targetFrame,
@@ -268,7 +279,7 @@ export function CaptureScreen(props: CaptureScreenProps) {
             testID="camera-target-frame"
             pointerEvents="none"
           />
-        )}
+        ) : null}
       </View>
 
       {/* Bottom Shutter & Picker Bar: gallery vector, 76px orange shutter, rotate/flip vector */}
@@ -327,9 +338,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#0c140e',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
     overflow: 'hidden',
     position: 'relative',
     justifyContent: 'space-between',
@@ -370,26 +378,10 @@ const styles = StyleSheet.create({
   },
   flashActiveButton: {
     borderColor: '#facc15',
+    backgroundColor: 'rgba(250, 204, 21, 0.16)',
   },
   flashOff: {
     opacity: 0.65,
-  },
-  onDeviceBadge: {
-    backgroundColor: 'rgba(0,0,0,0.68)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  onDeviceBadgeText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    letterSpacing: 0.2,
   },
   viewfinder: {
     ...StyleSheet.absoluteFillObject,
@@ -440,12 +432,14 @@ const styles = StyleSheet.create({
   },
   targetFrame: {
     width: '100%',
-    height: '100%',
-    borderWidth: 2.5,
+    maxWidth: 310,
+    height: 224,
+    maxHeight: '88%',
+    borderWidth: 2,
     borderStyle: 'dashed',
     borderColor: 'rgba(74, 222, 128, 0.85)',
     borderRadius: 24,
-    backgroundColor: 'rgba(21, 77, 46, 0.14)',
+    backgroundColor: 'rgba(21, 77, 46, 0.12)',
   },
   targetFrameWarn: {
     borderColor: '#f97316',

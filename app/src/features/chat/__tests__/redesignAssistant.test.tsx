@@ -309,7 +309,7 @@ describe('Redesign Assistant and Chat flows', () => {
         />,
       );
       expect(screen.getByText(/Mango Leaf Spot Question/i)).toBeTruthy();
-      expect(screen.getByText(/Offline: stored remedies/i)).toBeTruthy();
+      expect(screen.queryByTestId('chat-mode-badge')).toBeNull();
       expect(screen.getByText(/Decision support only/i)).toBeTruthy();
       expect(screen.getByText(/Hello! I am your PrutasAI Agro-Assistant\./i)).toBeTruthy();
       expect(screen.getByText(/How do I manage anthracnose\?/i)).toBeTruthy();
@@ -333,7 +333,7 @@ describe('Redesign Assistant and Chat flows', () => {
         </LanguageProvider>,
       );
       expect(screen.getByText(/Tanong ukol sa Batik ng Mangga/i)).toBeTruthy();
-      expect(screen.getByText(/Offline: mga nakaimbak na gabay/i)).toBeTruthy();
+      expect(screen.queryByTestId('chat-mode-badge')).toBeNull();
       expect(screen.getByText(/Gabay sa pagpapasya lamang/i)).toBeTruthy();
       expect(screen.getByText(/\+ Bagong usapan/i)).toBeTruthy();
       expect(screen.getByText(/Kamusta! Ako ang iyong PrutasAI Agro-Assistant\./i)).toBeTruthy();

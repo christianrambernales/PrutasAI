@@ -220,7 +220,7 @@ describe('Task 6: ResultScreen three templates & safety/honesty gates', () => {
     await fireEvent.press(screen.getByText('Start observation monitoring'));
     expect(onStartMonitoring).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(screen.getByText('Ask Assistant'));
+    await fireEvent.press(screen.getByText('Ask Assistant About this Result'));
     expect(onAskAssistant).toHaveBeenCalledTimes(1);
   });
 

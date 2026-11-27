@@ -20,12 +20,10 @@ import {
   BtnSubtle,
   Col,
   COLORS,
-  CropCircleAvatar,
   FONTS,
   FrostedCard,
   type FrostedCardAccent,
   GreenTopCell,
-  Icon,
   RADIUS,
   RainfallChartWithTable,
   Row,
@@ -192,27 +190,20 @@ export function ClimateScreen(props: ClimateScreenProps) {
               ? locationDisplay ?? t.homeWeatherAttribution
               : t.homeWeatherAttribution
           }
-          badge={
-            effectiveHasLocation && climate
-              ? { label: freshness.label, variant: freshness.variant }
-              : undefined
-          }
           rightAction={
             effectiveHasLocation && onChangeLocation ? (
               <BtnSubtle
+                onDark
                 label={isFil ? 'Palitan' : 'Change'}
                 accessibilityLabel={isFil ? 'Palitan ang lokasyon' : 'Edit location'}
-                textColor="#ffffff"
                 onPress={onChangeLocation}
-                style={styles.topActionBtn}
               />
             ) : !effectiveHasLocation && onBackHome ? (
               <BtnSubtle
+                onDark
                 label={t.goBack}
                 accessibilityLabel={t.goBack}
-                textColor="#ffffff"
                 onPress={onBackHome}
-                style={styles.topActionBtn}
               />
             ) : undefined
           }
@@ -220,19 +211,15 @@ export function ClimateScreen(props: ClimateScreenProps) {
 
         {!effectiveHasLocation ? (
           <FrostedCard style={styles.card}>
-            <Row gap={SPACING.sm} align="center">
-              <Icon name="pin" size={20} color="#154d2e" />
-              <Text accessibilityRole="header" style={styles.sectionHeader}>
-                {t.noLocationSet}
-              </Text>
-            </Row>
+            <Text accessibilityRole="header" style={styles.sectionHeader}>
+              {t.noLocationSet}
+            </Text>
             <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
               {t.noLocationBlurb}
             </AppText>
             {onChangeLocation ? (
               <BtnForestFull
                 label={t.chooseLocation}
-                icon={<Icon name="pin" size={18} color="#ffffff" />}
                 onPress={onChangeLocation}
               />
             ) : null}
@@ -258,23 +245,19 @@ export function ClimateScreen(props: ClimateScreenProps) {
           </FrostedCard>
         ) : status === 'error' && !climate && !suitability ? (
           <FrostedCard accentBorder="amber" style={styles.card}>
-            <Row gap={SPACING.sm} align="center">
-              <Icon name="wifiOff" size={20} color="#b45309" />
-              <Text
-                accessibilityRole="header"
-                accessibilityLiveRegion="polite"
-                style={styles.errorHeader}
-              >
-                {t.climateUnavailable}
-              </Text>
-            </Row>
+            <Text
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+              style={styles.errorHeader}
+            >
+              {t.climateUnavailable}
+            </Text>
             <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
               {safeError ?? t.climateUnreachable}
             </AppText>
             {onRetry ? (
               <BtnOutline
                 label={t.retry}
-                icon={<Icon name="refresh" size={16} color="#154d2e" />}
                 onPress={onRetry}
               />
             ) : null}
@@ -284,21 +267,17 @@ export function ClimateScreen(props: ClimateScreenProps) {
             {safeError ? (
               <FrostedCard accentBorder="amber" style={styles.warningBanner}>
                 <View accessibilityRole="alert" accessibilityLiveRegion="polite">
-                  <Row gap={SPACING.xs} align="center">
-                    <Icon name="warning" size={16} color={COLORS.warningText} />
-                    <AppText
-                      variant="secondary"
-                      color={COLORS.warningText}
-                      style={[styles.flexText, styles.justified]}
-                    >
-                      {safeError}
-                    </AppText>
-                  </Row>
+                  <AppText
+                    variant="secondary"
+                    color={COLORS.warningText}
+                    style={styles.justified}
+                  >
+                    {safeError}
+                  </AppText>
                 </View>
                 {onRetry ? (
                   <BtnOutline
                     label={t.tryAgain}
-                    icon={<Icon name="refresh" size={16} color="#154d2e" />}
                     onPress={onRetry}
                   />
                 ) : null}
@@ -308,12 +287,9 @@ export function ClimateScreen(props: ClimateScreenProps) {
             {/* 1. Selected Location & Timestamp & Attribution */}
             <FrostedCard style={styles.card}>
               <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
-                <Row gap={SPACING.xs} align="center" style={styles.flexText}>
-                  <Icon name="pin" size={18} color="#154d2e" />
-                  <AppText variant="bodySemi" color="#154d2e" style={styles.flexText}>
-                    {locationDisplay ?? t.noLocationSet}
-                  </AppText>
-                </Row>
+                <AppText variant="bodySemi" color="#154d2e" style={styles.flexText}>
+                  {locationDisplay ?? t.noLocationSet}
+                </AppText>
                 {climate ? (
                   <StatusBadge variant={freshness.variant} label={freshness.label} />
                 ) : null}
@@ -338,13 +314,12 @@ export function ClimateScreen(props: ClimateScreenProps) {
               {onChangeLocation ? (
                 <BtnOutline
                   label={t.changeLocation}
-                  icon={<Icon name="pin" size={16} color="#154d2e" />}
                   onPress={onChangeLocation}
                 />
               ) : null}
             </FrostedCard>
 
-            {/* 2. Crop Selector */}
+            {/* 2. Crop Selector (plain text, zero emojis/avatars) */}
             {onSelectFruit && cropTabs.length > 0 ? (
               <Row gap={SPACING.xs} wrap accessibilityRole="tablist">
                 {cropTabs.map(crop => {
@@ -368,13 +343,6 @@ export function ClimateScreen(props: ClimateScreenProps) {
                         focusedKey === focusId && styles.focused,
                       ]}
                     >
-                      {isSupportedCrop(key) ? (
-                        <CropCircleAvatar
-                          crop={key}
-                          size={22}
-                          backgroundColor={selected ? '#ffffff' : '#eaf4ed'}
-                        />
-                      ) : null}
                       <AppText
                         variant="secondarySemi"
                         color={selected ? '#ffffff' : '#154d2e'}
@@ -391,12 +359,9 @@ export function ClimateScreen(props: ClimateScreenProps) {
             {suitability || props.suitabilityHeadline ? (
               <FrostedCard accentBorder={verdictBadge.accent} style={styles.card}>
                 <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
-                  <Row gap={SPACING.xs} align="center" style={styles.flexText}>
-                    <CropCircleAvatar crop={activeCrop} size={34} />
-                    <AppText variant="heading" color="#154d2e" style={styles.flexText}>
-                      {suitability?.headline ?? props.suitabilityHeadline}
-                    </AppText>
-                  </Row>
+                  <AppText variant="heading" color="#154d2e" style={styles.flexText}>
+                    {suitability?.headline ?? props.suitabilityHeadline}
+                  </AppText>
                   <Row gap={SPACING.xs} wrap>
                     <StatusBadge
                       variant={verdictBadge.variant}
@@ -409,16 +374,15 @@ export function ClimateScreen(props: ClimateScreenProps) {
                 </Row>
 
                 {suitability?.provisional ? (
-                  <Row gap={SPACING.xs} align="center" style={styles.provisionalBanner}>
-                    <Icon name="warning" size={16} color={COLORS.warningText} />
+                  <View style={styles.provisionalBanner}>
                     <AppText
                       variant="secondary"
                       color={COLORS.warningText}
-                      style={[styles.flexText, styles.justified]}
+                      style={styles.justified}
                     >
                       {t.climateProvisionalWarning}
                     </AppText>
-                  </Row>
+                  </View>
                 ) : null}
 
                 <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
@@ -466,7 +430,6 @@ export function ClimateScreen(props: ClimateScreenProps) {
                 <View style={styles.metricsGrid}>
                   {climate ? (
                     <View style={styles.metricItem}>
-                      <Icon name="thermometer" size={18} color={COLORS.accent} />
                       <Text style={styles.metricValue}>{`${climate.temperatureC}°C`}</Text>
                       <Text style={styles.metricLabel} numberOfLines={1}>
                         {climate.feelsLikeLabel}
@@ -474,7 +437,6 @@ export function ClimateScreen(props: ClimateScreenProps) {
                     </View>
                   ) : null}
                   <View style={styles.metricItem}>
-                    <Icon name="droplet" size={18} color={COLORS.info} />
                     <Text style={styles.metricValue}>
                       {props.humidity ??
                         (climate ? `${climate.humidityPct}%` : t.climateMissingElevation)}
@@ -484,7 +446,6 @@ export function ClimateScreen(props: ClimateScreenProps) {
                     </Text>
                   </View>
                   <View style={styles.metricItem}>
-                    <Icon name="cloudRain" size={18} color={COLORS.info} />
                     <Text style={styles.metricValue}>
                       {props.rainfall ??
                         (climate ? `${climate.rainTodayMm} mm` : t.climateMissingElevation)}
@@ -494,7 +455,6 @@ export function ClimateScreen(props: ClimateScreenProps) {
                     </Text>
                   </View>
                   <View style={styles.metricItem}>
-                    <Icon name="mountain" size={18} color="#154d2e" />
                     <Text style={styles.metricValue}>
                       {props.elevation ??
                         (climate?.elevationM != null
@@ -538,7 +498,6 @@ export function ClimateScreen(props: ClimateScreenProps) {
             {onBackHome ? (
               <BtnForestFull
                 label={t.goBack}
-                icon={<Icon name="arrowLeft" size={18} color="#ffffff" />}
                 onPress={onBackHome}
                 testID="back-to-home-btn"
               />

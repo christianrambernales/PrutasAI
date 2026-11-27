@@ -80,9 +80,9 @@ test('the history route renders the empty state when nothing is stored', () => {
   expect(renderRoute({ name: 'history' })).toContain('No scans yet');
 });
 
-test('the chat tab renders the decision-support and offline mode badge', () => {
+test('the chat tab renders the decision-support banner without mode badge', () => {
   const output = render('chat');
-  expect(output).toContain('Offline: stored remedies');
+  expect(output).not.toContain('Offline: stored remedies');
   expect(output).toContain('Decision support only');
 });
 

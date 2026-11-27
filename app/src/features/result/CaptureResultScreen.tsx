@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSupportedCrop, SupportedCrop } from '../../core/config/cropMatrix';
 import {
@@ -9,7 +9,6 @@ import {
   BtnSubtle,
   Col,
   COLORS,
-  FONTS,
   FrostedCard,
   FruitChip,
   GreenTopCell,
@@ -41,6 +40,7 @@ export interface CaptureResultScreenProps {
   onBrowseKnowledge?: () => void;
   onBrowseGuidance?: () => void;
   onStartMonitoring?: () => void;
+  onAskAssistant?: () => void;
   onOpenDemoResult?: () => void;
   onReviewPhoto?: () => void;
   onBackToSummary?: () => void;
@@ -73,6 +73,7 @@ export function CaptureResultScreen({
   onBrowseKnowledge,
   onBrowseGuidance,
   onStartMonitoring,
+  onAskAssistant,
   onReviewPhoto,
   onBackToSummary,
   onBack,
@@ -116,18 +117,15 @@ export function CaptureResultScreen({
         <GreenTopCell
           testID="capture-result-top-cell"
           title={t.resultActionReviewPhoto}
-          badge={{ label: t.captureOnDeviceBadge, variant: 'offline' }}
           leftAction={
             backAction ? (
-              <Pressable
-                accessibilityRole="button"
+              <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+                label={t.a11yBack}
                 accessibilityLabel={t.a11yBack}
                 onPress={backAction}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
-              >
-                <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
-              </Pressable>
+              />
             ) : undefined
           }
         />
@@ -192,18 +190,15 @@ export function CaptureResultScreen({
         testID="capture-result-top-cell"
         title={t.resultHeaderTitle}
         subtitle={t.aboutPlainSummary}
-        badge={{ label: t.captureOnDeviceBadge, variant: 'offline' }}
         leftAction={
           backHandler ? (
-            <Pressable
-              accessibilityRole="button"
+            <BtnSubtle
+              onDark
+              icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+              label={t.a11yBack}
               accessibilityLabel={t.a11yBack}
               onPress={backHandler}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
-            >
-              <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
-            </Pressable>
+            />
           ) : undefined
         }
       />
@@ -329,6 +324,12 @@ export function CaptureResultScreen({
             />
           )
         ) : null}
+        {onAskAssistant ? (
+          <BtnOutline
+            label={t.resultAskAssistant}
+            onPress={onAskAssistant}
+          />
+        ) : null}
         {browseHandler ? (
           <BtnOutline
             label={t.resultBrowseCropKnowledge}
@@ -356,23 +357,6 @@ const styles = StyleSheet.create({
   scrollContainer: {
     padding: 16,
     gap: 12,
-  },
-  topCellBackBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topCellBackText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
   },
   flexText: {
     flex: 1,

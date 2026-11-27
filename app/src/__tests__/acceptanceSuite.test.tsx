@@ -915,8 +915,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
           />
         </LanguageProvider>,
       );
-      expect(screen.getByTestId('chat-mode-badge')).toBeTruthy();
-      expect(screen.getByText('Offline: stored remedies')).toBeTruthy();
+      expect(screen.queryByTestId('chat-mode-badge')).toBeNull();
 
       await render(
         <LanguageProvider language="EN">
@@ -1514,7 +1513,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
           />
         </LanguageProvider>,
       );
-      expect(screen.getByText(strings('EN').chatModeOnline)).toBeTruthy();
+      expect(screen.queryByTestId('chat-mode-badge')).toBeNull();
       expect(screen.getByText(strings('EN').chatPrivacyWarning)).toBeTruthy();
       expect(screen.getByText(strings('EN').chatDecisionSupportBanner)).toBeTruthy();
       expect(screen.getAllByText(/BPI Mango Production Guide/).length).toBeGreaterThanOrEqual(1);
