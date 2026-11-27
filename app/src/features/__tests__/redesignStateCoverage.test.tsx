@@ -116,53 +116,64 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
 
   test('Screen 1 (Home): renders home dashboard with fruit catalog, actions, and local offline status', () => {
     const text = renderTab('home');
-    expect(text).toContain('Good day!');
-    expect(text).toContain('Take or Choose Photo');
-    expect(text).toContain('Camera');
-    expect(text).toContain('View History');
-    expect(text).toContain('Davao City');
-    expect(text).toContain('Local Offline Mode');
+    expect(text).toContain('Scan a fruit');
+    expect(text).toContain('Open camera');
+    expect(text).toContain('View all');
+    expect(text).toContain('Choose a location');
+    expect(text).toContain('Crop Encyclopedia');
+    expect(text).toContain('No scans yet');
   });
 
   test('Screen 2 (Camera) & Screen 3 (CaptureResult): no-model capture renders truthful no model weights status', () => {
     const text = renderRoute({ name: 'captureResult', scanId: 'scan-1', photoUri: 'file:///photo.jpg', view: 'summary' });
-    expect(text).toContain('Disease Diagnosis: No Model Weights');
-    expect(text).toContain('Photo retained in local SQLite repository');
+    expect(text).toContain('Photo saved. Automated detection unavailable.');
+    expect(text).toContain('Your photo stays on this device.');
     expect(text).not.toContain('Anthracnose');
     expect(text).not.toContain('Confidence:');
   });
 
-  test('Screen 4 (Result): renders illustrative sample diagnosis and agronomic guidance without fabricated heatmaps', () => {
+  test('Screen 4 (Result): renders truthful no-model state without fabricated heatmaps or mock diagnoses', () => {
     const text = renderRoute({ name: 'result', scanId: 'scan-1' });
-    expect(text).toContain('Illustrative Sample Scenario');
-    expect(text).toContain('Anthracnose');
-    expect(text).toContain('Agronomic Guidance (Decision-Support)');
+    expect(text).toContain('Photo saved. Automated detection unavailable.');
+    expect(text).toContain('No detection model is installed in this release.');
+    expect(text).toContain('Start observation monitoring');
+    expect(text).not.toContain('Illustrative Sample Scenario');
     expect(text).not.toContain('Eigen-CAM');
     expect(text).not.toContain('Heatmap');
   });
 
-  test('Screen 5 (Monitoring List): renders observation list and prototype sessions', () => {
-    const text = renderTab('monitoring');
-    expect(text).toMatch(/Crop [Mm]onitoring/);
-    expect(text).toContain('Track crop condition across Day 1, 5, and 10');
-    expect(text).toContain('Mangga Carabao #042');
+  test('Screen 5 (Monitoring List): renders Monitoring tab with monitoring list view', () => {
+    const shell = makeShell();
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<TabBody shell={shell} tab="monitoring" />);
+    });
+    const monText = textOf(tree.root);
+    act(() => {
+      tree.unmount();
+    });
+    expect(monText).toContain('Crop monitoring');
+    expect(monText).toContain('New monitoring session');
+    expect(monText).toContain('No monitoring sessions yet');
   });
 
   test('Screen 6 (Recovery / Monitoring Detail): detail renders timeline without fabricated recovery trend', () => {
     const text = renderRoute({ name: 'monitoring', sessionId: 'mon-1' }, undefined, mockMonitoringCtrl as any);
-    expect(text).toContain('Record Observation');
+    expect(text).toContain('Monitoring timeline');
     expect(text).toContain('Day 1 (Baseline)');
+    expect(text).toContain('Undetermined');
     expect(text).not.toContain('Recovered');
   });
 
-  test('Screen 7 (History): renders scan history with prototype list and honest filter empty state', () => {
+  test('Screen 7 (History): renders scan history and honest filter empty state', () => {
     const defaultText = renderRoute({ name: 'history' }, shell => {
       shell.history.filters = [{ key: 'All', label: 'All' }];
       shell.app.historyFilter = 'All';
       shell.app.historyQuery = null;
     });
-    expect(defaultText).toContain('Scan History');
-    expect(defaultText).toContain('Carabao Mango');
+    expect(defaultText).toContain('History');
+    expect(defaultText).toContain('No scans yet');
+    expect(defaultText).toContain('Open camera');
 
     const emptyText = renderRoute({ name: 'history' }, shell => {
       shell.history.filters = [{ key: 'All', label: 'All' }];
@@ -186,17 +197,21 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
     expect(text).toMatch(/Use Device GPS|Use my location/i);
   });
 
-  test('Screen 10 (Variety Info): displays crop details with thresholds and vulnerabilities', () => {
+  test('Screen 10 (Variety Info): displays variety-free crop details with thresholds and diseases', () => {
     const text = renderRoute({ name: 'varietyInfo', fruitKey: 'mango' }, shell => {
-      shell.data.fruits = [{ key: 'mango', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2, emoji: '🥭' }];
+      shell.data.fruits = [{ key: 'mango', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2, emoji: '' }];
     });
+    expect(text).toContain('General profiles cover Banana, Mango, and Papaya only.');
     expect(text).toMatch(/Agronomic Thresholds|Growing conditions/i);
-    expect(text).toContain('Key Vulnerabilities');
+    expect(text).toContain('Diseases');
+    expect(text).not.toContain('Carabao');
+    expect(text).not.toContain('Lakatan');
   });
 
   test('Screen 11 (Chat / Assistant): renders safety disclaimer, greeting, and message composer', () => {
     const text = renderTab('chat');
-    expect(text).toContain('Agro-Assistant');
+    expect(text).toContain('Assistant');
+    expect(text).not.toContain('Offline: stored remedies');
     expect(text).toContain('Decision support only');
   });
 
@@ -212,7 +227,7 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
   test('Screen 13 (Login): renders dedicated sign in form with guest offline fallback', () => {
     const text = renderRoute({ name: 'login' });
     expect(text).toContain('Log In');
-    expect(text).toContain('Email Address');
+    expect(text).toContain('Email');
     expect(text).toContain('Password');
     expect(text).toContain('Continue Offline (No Account)');
   });
@@ -220,7 +235,7 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
   test('Screen 14 (Create Account): renders dedicated sign up form with privacy disclosure', () => {
     const text = renderRoute({ name: 'signup' });
     expect(text).toMatch(/Create [Aa]ccount/);
-    expect(text).toContain('Data Privacy:');
+    expect(text).toContain('Orchard scan and Day 1/5/10 monitoring photos stay on this phone and are never uploaded during scan sync.');
     expect(text).toMatch(/Continue [Oo]ffline/);
   });
 
@@ -241,18 +256,18 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
     expect(text).toContain('Send Reset Link');
   });
 
-  test('Screen 17 (Model Status): explains 3-stage neural pipeline and truthful no-weights status', () => {
+  test('Screen 17 (About / Model Status): explains 3-stage checks in plain language without dev jargon', () => {
     const text = renderRoute({ name: 'modelStatus' });
-    expect(text).toContain('AI Model Registry');
-    expect(text).toContain('On-Device Neural Pipeline Health');
-    expect(text).toContain('Thesis Phase Disclosure');
-    expect(text).toContain('No Weights');
+    expect(text).toContain('About PrutasAI');
+    expect(text).toContain('How Checks Work');
+    expect(text).toContain('Not installed');
+    expect(text).not.toMatch(/SQLite|ONNX|TFLite|YOLO|MobileNet|manifest/i);
   });
 
   test('Screen 18 (Trash): renders soft delete manager with 15-day retention notice', () => {
     const text = renderRoute({ name: 'trash' });
     expect(text).toContain('Trash Manager');
-    expect(text).toContain('15-Day retention policy');
+    expect(text).toContain('stay in Trash for 15 days');
     expect(text).toContain('Trash is empty');
   });
 
@@ -326,6 +341,6 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
     expect(allText).not.toContain('Eigen-CAM');
     expect(allText).not.toContain('Heatmap');
     const captureText = renderRoute({ name: 'captureResult', scanId: 'scan-1', photoUri: 'file:///photo.jpg', view: 'summary' });
-    expect(captureText).toContain('Disease Diagnosis: No Model Weights');
+    expect(captureText).toContain('Photo saved. Automated detection unavailable.');
   });
 });

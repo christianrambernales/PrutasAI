@@ -102,6 +102,9 @@ export interface NewMessage {
   kind: string | null;
   text: string;
   verdictJson: string | null;
+  localImageUri?: string | null;
+  cloudImagePath?: string | null;
+  scanSummary?: string | null;
   createdAt: string;
   updatedAt?: string;
   syncedAt?: string | null;
@@ -119,6 +122,9 @@ export interface StoredMessage {
   kind: string | null;
   text: string;
   verdictJson: string | null;
+  localImageUri?: string | null;
+  cloudImagePath?: string | null;
+  scanSummary?: string | null;
   createdAt: string;
   updatedAt?: string;
   accountId?: string | null;
@@ -175,9 +181,11 @@ export function insertMessage(db: SqlDriver, m: NewMessage): void {
   // INSERT OR IGNORE: replaying a queue or sync restore must not duplicate or overwrite a locally-held row
   db.all(
     `INSERT OR IGNORE INTO conversation_message
-       (uuid, conversation_id, role, kind, text, verdict_json, created_at, updated_at, synced_at,
+       (uuid, conversation_id, role, kind, text, verdict_json,
+        local_image_uri, cloud_image_path, scan_summary,
+        created_at, updated_at, synced_at,
         account_id, sync_status, sync_error_code, retry_count, next_retry_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING uuid`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING uuid`,
     [
       m.uuid,
       m.conversationId,
@@ -185,6 +193,9 @@ export function insertMessage(db: SqlDriver, m: NewMessage): void {
       m.kind,
       m.text,
       m.verdictJson,
+      m.localImageUri ?? null,
+      m.cloudImagePath ?? null,
+      m.scanSummary ?? null,
       m.createdAt,
       updatedAt,
       m.syncedAt ?? null,
@@ -285,13 +296,16 @@ export function findConversation(
   return row ? toSummary(row) : null;
 }
 
-function toMessage(row: {
+interface MessageRow {
   uuid: string;
   conversation_id: string;
   role: 'user' | 'assistant';
   kind: string | null;
   text: string;
   verdict_json: string | null;
+  local_image_uri?: string | null;
+  cloud_image_path?: string | null;
+  scan_summary?: string | null;
   created_at: string;
   updated_at?: string;
   account_id?: string | null;
@@ -299,7 +313,9 @@ function toMessage(row: {
   sync_error_code?: string | null;
   retry_count?: number;
   next_retry_at?: string | null;
-}): StoredMessage {
+}
+
+function toMessage(row: MessageRow): StoredMessage {
   return {
     uuid: row.uuid,
     conversationId: row.conversation_id,
@@ -307,6 +323,9 @@ function toMessage(row: {
     kind: row.kind,
     text: row.text,
     verdictJson: row.verdict_json,
+    localImageUri: row.local_image_uri ?? null,
+    cloudImagePath: row.cloud_image_path ?? null,
+    scanSummary: row.scan_summary ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     accountId: row.account_id,
@@ -324,13 +343,9 @@ export function listMessages(
 ): StoredMessage[] {
   const { clause, params } = buildScopeCondition(scope, 'c');
   return db
-    .all<{
-      uuid: string; conversation_id: string; role: 'user' | 'assistant'; kind: string | null;
-      text: string; verdict_json: string | null; created_at: string; updated_at: string;
-      account_id: string | null; sync_status: SyncStatus; sync_error_code: string | null;
-      retry_count: number; next_retry_at: string | null;
-    }>(
+    .all<MessageRow>(
       `SELECT m.uuid, m.conversation_id, m.role, m.kind, m.text, m.verdict_json,
+              m.local_image_uri, m.cloud_image_path, m.scan_summary,
               m.created_at, m.updated_at, m.account_id, m.sync_status, m.sync_error_code,
               m.retry_count, m.next_retry_at
          FROM conversation_message m
@@ -351,13 +366,9 @@ export function lastMessages(
 ): StoredMessage[] {
   const { clause, params } = buildScopeCondition(scope, 'c');
   const rows = db
-    .all<{
-      uuid: string; conversation_id: string; role: 'user' | 'assistant'; kind: string | null;
-      text: string; verdict_json: string | null; created_at: string; updated_at: string;
-      account_id: string | null; sync_status: SyncStatus; sync_error_code: string | null;
-      retry_count: number; next_retry_at: string | null;
-    }>(
+    .all<MessageRow>(
       `SELECT m.uuid, m.conversation_id, m.role, m.kind, m.text, m.verdict_json,
+              m.local_image_uri, m.cloud_image_path, m.scan_summary,
               m.created_at, m.updated_at, m.account_id, m.sync_status, m.sync_error_code,
               m.retry_count, m.next_retry_at
          FROM conversation_message m
@@ -770,13 +781,10 @@ export function pendingMessages(
   const timeParams = nowIso ? [nowIso] : [];
 
   return db
-    .all<{
-      uuid: string; conversation_id: string; role: 'user' | 'assistant'; kind: string | null;
-      text: string; verdict_json: string | null; created_at: string; updated_at: string;
-      account_id: string | null; sync_status: SyncStatus; sync_error_code: string | null;
-      retry_count: number; next_retry_at: string | null;
-    }>(
-      `SELECT uuid, conversation_id, role, kind, text, verdict_json, created_at, updated_at,
+    .all<MessageRow>(
+      `SELECT uuid, conversation_id, role, kind, text, verdict_json,
+              local_image_uri, cloud_image_path, scan_summary,
+              created_at, updated_at,
               account_id, sync_status, sync_error_code, retry_count, next_retry_at
          FROM conversation_message
         WHERE sync_status = 'pending' AND ${clause} ${timeClause}
@@ -1029,4 +1037,83 @@ export function removeLocalAccountConversations(
     };
   });
   return result;
+}
+
+function updateMessageImageColumn(
+  db: SqlDriver,
+  column: 'cloud_image_path' | 'local_image_uri',
+  uuid: string,
+  value: string,
+  scope?: LocalAccountScope,
+): void {
+  let where = 'uuid = ?';
+  const params: unknown[] = [value, uuid];
+  if (scope) {
+    const { clause, params: scopeParams } = buildScopeCondition(scope, 'conversation_message');
+    where += ` AND ${clause}`;
+    params.push(...scopeParams);
+  }
+  db.all(
+    `UPDATE conversation_message
+        SET ${column} = ?
+      WHERE ${where}
+      RETURNING uuid`,
+    params,
+  );
+}
+
+/** Records the remote Storage object path for a chat photo attachment. */
+export function setMessageCloudImagePath(
+  db: SqlDriver,
+  uuid: string,
+  cloudImagePath: string,
+  scope?: LocalAccountScope,
+): void {
+  updateMessageImageColumn(db, 'cloud_image_path', uuid, cloudImagePath, scope);
+}
+
+/** Records or refreshes the on-device URI for a chat photo attachment. */
+export function setMessageLocalImageUri(
+  db: SqlDriver,
+  uuid: string,
+  localImageUri: string,
+  scope?: LocalAccountScope,
+): void {
+  updateMessageImageColumn(db, 'local_image_uri', uuid, localImageUri, scope);
+}
+
+/** Reads whether the signed-in account has an active cached 7-day chat photo quota lock. */
+export function getCachedPhotoQuota(
+  db: SqlDriver,
+  accountId: string,
+  nowMs: number = Date.now(),
+): { used: boolean; resetAt: string | null } {
+  const row = db.get<{ reset_at: string }>(
+    'SELECT reset_at FROM chat_photo_quota_cache WHERE account_id = ?',
+    [accountId],
+  );
+  if (!row) return { used: false, resetAt: null };
+  const resetMs = Date.parse(row.reset_at);
+  if (!Number.isFinite(resetMs) || nowMs >= resetMs) {
+    return { used: false, resetAt: null };
+  }
+  return { used: true, resetAt: row.reset_at };
+}
+
+/** Persists the rolling 7-day chat photo upload timestamp and reset timestamp for an account. */
+export function saveCachedPhotoQuota(
+  db: SqlDriver,
+  accountId: string,
+  lastUploadedAt: string,
+  resetAt: string,
+): void {
+  db.all(
+    `INSERT INTO chat_photo_quota_cache (account_id, last_uploaded_at, reset_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(account_id) DO UPDATE SET
+       last_uploaded_at = excluded.last_uploaded_at,
+       reset_at = excluded.reset_at
+     RETURNING account_id`,
+    [accountId, lastUploadedAt, resetAt],
+  );
 }

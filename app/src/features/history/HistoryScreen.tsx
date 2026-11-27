@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -10,19 +11,25 @@ import {
 } from 'react-native';
 import {
   AppText,
+  BtnForestFull,
+  BtnOutline,
   BtnSubtle,
-  Button,
   Col,
   COLORS,
+  Dialog,
   FONTS,
   FrostedCard,
   GreenTopCell,
   Icon,
+  IconButton,
   RADIUS,
   Row,
-  Section,
+  ScalePressable,
+  Screen,
+  Snackbar,
   SPACING,
   StatusBadge,
+  type StatusBadgeVariant,
   useLanguage,
   useT,
 } from '../../ui';
@@ -46,12 +53,18 @@ export interface HistoryScreenProps {
   onChangeQuery: (query: string) => void;
   onFilter: (key: string) => void;
   onOpenScan: (id: string) => void;
+  /** Soft-deletes a scan into 15-day Trash. */
+  onDeleteScan?: (id: string) => void;
+  /** Restores a scan after undo on the snackbar. */
+  onUndoDeleteScan?: (id: string) => void;
   /** Triggered when empty state offers to scan. */
   onScan?: () => void;
   /** Top cell Home / Back action */
   onBack?: () => void;
   onHome?: () => void;
   onBackHome?: () => void;
+  /** True when embedded inside RecordsScreen (suppresses duplicate Header). */
+  embedded?: boolean;
   /** True if currently fetching or syncing. */
   loading?: boolean;
   /** True if device is explicitly offline. */
@@ -62,154 +75,192 @@ export interface HistoryScreenProps {
   onRetry?: () => void;
 }
 
+function localizedScanTitle(scan: ScanSummary, isFil: boolean, unknownFruit: string): string {
+  if (isFil && scan.fruitNameFil) return scan.fruitNameFil;
+  if (!isFil && scan.fruitNameEn) return scan.fruitNameEn;
+  if (!scan.fruitKey && (scan.title === 'Unidentified' || !scan.title)) return unknownFruit;
+  return scan.title;
+}
+
+function localizedScanDetail(scan: ScanSummary, noModelLabel: string): string {
+  if (!scan.detail || scan.detail === 'No disease model' || scan.detail.includes('no model installed')) {
+    return noModelLabel;
+  }
+  return scan.detail;
+}
+
+function scanStatusBadge(
+  status: ScanSummary['status'],
+  t: ReturnType<typeof useT>,
+): { variant: StatusBadgeVariant; label: string } {
+  const normalized = status === 'early' ? 'mild' : status;
+  switch (normalized) {
+    case 'mild':
+      return { variant: 'warning', label: t.severityMild };
+    case 'moderate':
+      return { variant: 'warning', label: t.severityModerate };
+    case 'severe':
+      return { variant: 'severe', label: t.severitySevere };
+    case 'healthy':
+      return { variant: 'healthy', label: t.severityHealthy };
+    default:
+      return { variant: 'offline', label: t.severityUndetermined };
+  }
+}
+
 export function HistoryScreen(props: HistoryScreenProps) {
-  const { groups, filters, activeFilterKey, query } = props;
+  const {
+    groups,
+    filters,
+    activeFilterKey,
+    query,
+    embedded = false,
+    onDeleteScan,
+    onUndoDeleteScan,
+  } = props;
   const language = useLanguage();
   const isFil = language === 'FIL';
   const t = useT();
+
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
+  const [focusedFilterKey, setFocusedFilterKey] = useState<string | null>(null);
+  const [pendingDeleteScan, setPendingDeleteScan] = useState<ScanSummary | null>(null);
+  const [lastDeletedScan, setLastDeletedScan] = useState<ScanSummary | null>(null);
 
-  const prototypeScans: ScanSummary[] = [
-    {
-      id: 'SCAN-2026-0042',
-      fruitKey: 'mango',
-      emoji: '🥭',
-      title: isFil ? 'Mangga Carabao' : 'Carabao Mango',
-      detail: isFil
-        ? 'Halimbawa: Anthracnose (Moderate 28%)'
-        : 'Sample: Anthracnose (Moderate 28%)',
-      timeLabel: isFil ? 'Ngayong araw • 9:15 AM' : 'Today • 9:15 AM',
-      status: 'moderate',
-    },
-    {
-      id: 'SCAN-2026-0039',
-      fruitKey: 'banana',
-      emoji: '🍌',
-      title: isFil ? 'Saging Lakatan' : 'Lakatan Banana',
-      detail: isFil
-        ? 'Naka-save sa device • Hindi nasuri'
-        : 'Saved on device • Unanalyzed',
-      timeLabel: isFil ? 'Kahapon • 3:40 PM' : 'Yesterday • 3:40 PM',
-      status: 'undetermined',
-    },
-    {
-      id: 'SCAN-2026-0031',
-      fruitKey: 'papaya',
-      emoji: '🍈',
-      title: isFil ? 'Papaya Red Lady' : 'Red Lady Papaya',
-      detail: isFil
-        ? 'Halimbawa: Malusog (97.1%)'
-        : 'Sample: Healthy (97.1%)',
-      timeLabel: isFil ? 'Okt 5, 2026 • 10:12 AM' : 'Oct 5, 2026 • 10:12 AM',
-      status: 'healthy',
-    },
-  ];
+  const effectiveFilters = useMemo<HistoryFilter[]>(() => {
+    if (filters.length > 0) return filters;
+    return [
+      { key: 'All', label: t.filterAll },
+      { key: 'Mango', label: t.filterMango },
+      { key: 'Banana', label: t.filterBanana },
+      { key: 'Papaya', label: t.filterPapaya },
+    ];
+  }, [filters, t]);
 
-  const effectiveFilters: HistoryFilter[] =
-    filters.length > 0
-      ? filters
-      : [
-          { key: 'All', label: isFil ? 'Lahat (3)' : 'All (3)' },
-          { key: 'mango', label: isFil ? '🥭 Mangga' : '🥭 Mango' },
-          { key: 'banana', label: isFil ? '🍌 Saging' : '🍌 Banana' },
-          { key: 'papaya', label: '🍈 Papaya' },
-        ];
+  const firstKey = effectiveFilters[0]?.key ?? 'All';
+  const empty = groups.every(g => g.scans.length === 0);
+  const filtered =
+    (query !== null && query.trim() !== '') ||
+    activeFilterKey.toLowerCase() !== firstKey.toLowerCase();
 
-  const firstKey = filters[0]?.key?.toLowerCase();
-  const matchesPrototypeScan = (scan: ScanSummary): boolean => {
-    const normFilter = (activeFilterKey || 'All').toLowerCase();
-    if (normFilter !== 'all' && normFilter !== firstKey) {
-      if (normFilter === 'diseased') {
-        if (scan.status !== 'early' && scan.status !== 'moderate' && scan.status !== 'severe') {
-          return false;
-        }
-      } else if (
-        scan.fruitKey?.toLowerCase() !== normFilter &&
-        !scan.title.toLowerCase().includes(normFilter)
-      ) {
-        return false;
-      }
+  const handleConfirmSoftDelete = () => {
+    if (!pendingDeleteScan || !onDeleteScan) {
+      setPendingDeleteScan(null);
+      return;
     }
-    const q = (query ?? '').trim().toLowerCase();
-    if (!q) return true;
-    return `${scan.id} ${scan.title} ${scan.detail} ${scan.fruitKey ?? ''}`
-      .toLowerCase()
-      .includes(q);
+    const target = pendingDeleteScan;
+    setPendingDeleteScan(null);
+    onDeleteScan(target.id);
+    setLastDeletedScan(target);
   };
 
-  const groupScansCount = groups.reduce((acc, g) => acc + g.scans.length, 0);
-  const effectiveGroups: ScanGroup[] =
-    groupScansCount > 0
-      ? groups
-      : filters.length > 0 && (props.allCount ?? 0) === 0
-      ? [{ label: 'DEFAULT', scans: prototypeScans.filter(matchesPrototypeScan) }]
-      : groups;
+  const handleUndoSoftDelete = () => {
+    if (!lastDeletedScan) return;
+    const id = lastDeletedScan.id;
+    setLastDeletedScan(null);
+    onUndoDeleteScan?.(id);
+  };
 
-  const empty = effectiveGroups.every(g => g.scans.length === 0);
-  const filtered =
-    query !== null && query.trim() !== ''
-      ? true
-      : activeFilterKey.toLowerCase() !== firstKey;
+  const backTarget = props.onBack ?? props.onBackHome ?? props.onHome;
 
-  return (
-    <View style={styles.container}>
-      {/* 1. GreenTopCell */}
-      <GreenTopCell
-        title={isFil ? 'Kasaysayan ng mga Scan' : 'Scan History'}
-        subtitle={isFil ? 'Ligtas na naka-imbak sa SQLite database' : 'Persisted locally on device SQLite'}
-        rightAction={
-          <BtnSubtle
-            label={`← ${isFil ? 'Home' : 'Home'}`}
-            textColor="#ffffff"
-            onPress={props.onBackHome ?? props.onHome ?? props.onBack}
-            accessibilityLabel="Home"
+  const body = (
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      {!embedded ? (
+        <GreenTopCell
+          title={t.tabHistory}
+          subtitle={
+            isFil
+              ? 'Nakaimbak nang lokal sa device na ito'
+              : 'Stored locally on this device'
+          }
+          rightAction={
+            backTarget ? (
+              <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                onPress={backTarget}
+              />
+            ) : undefined
+          }
+        />
+      ) : null}
+
+      {props.offline ? (
+        <FrostedCard accentBorder="forest" style={styles.offlineBanner} testID="history-offline-banner">
+          <Row gap={SPACING.sm} align="center">
+            <Icon name="wifiOff" size={18} color="#154d2e" />
+            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
+              {t.offlineBanner}
+            </AppText>
+          </Row>
+        </FrostedCard>
+      ) : null}
+
+      {/* Search bar (prototype rounded white input with search icon) */}
+      <View
+        style={[
+          styles.searchContainer,
+          searchFocused && styles.searchContainerFocused,
+        ]}
+      >
+        <Icon name="search" size={16} color={COLORS.textSecondary} />
+        <TextInput
+          value={query ?? ''}
+          onChangeText={props.onChangeQuery}
+          placeholder={t.searchScans}
+          placeholderTextColor={COLORS.textLight}
+          accessibilityLabel={t.searchScans}
+          accessibilityRole="search"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          style={styles.searchInput}
+          returnKeyType="search"
+        />
+        {query && query.length > 0 ? (
+          <IconButton
+            icon="close"
+            accessibilityLabel={t.a11yClose}
+            onPress={() => props.onChangeQuery('')}
+            color={COLORS.textSecondary}
           />
-        }
-      />
-
-      {/* 2. Search Field */}
-      <View style={styles.searchSection}>
-        <View style={styles.searchContainer}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
-            style={styles.searchInput}
-            value={query ?? ''}
-            onChangeText={props.onChangeQuery}
-            placeholder={isFil ? 'Maghanap ng prutas, sakit, o ID...' : 'Search scans, fruits, diseases, IDs...'}
-            placeholderTextColor="#9ca3af"
-            accessibilityLabel={t.searchScans}
-            accessibilityRole="search"
-          />
-        </View>
+        ) : null}
       </View>
 
-      {/* 3. Filter Chips */}
-      <View style={styles.filtersSection}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScroll}
-        >
-          {effectiveFilters.map(f => {
-            const isSelected = f.key === activeFilterKey;
-            const emoji = f.key.toLowerCase().includes('mango') ? '🥭 '
-              : f.key.toLowerCase().includes('banana') ? '🍌 '
-              : f.key.toLowerCase().includes('papaya') ? '🍈 '
-              : '';
-            const displayLabel = f.label.startsWith('🥭') || f.label.startsWith('🍌') || f.label.startsWith('🍈')
-              ? f.label
-              : `${emoji}${f.label}`;
-
-            return (
-              <Pressable
-                key={f.key}
-                accessibilityRole="button"
-                accessibilityLabel={f.label}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => props.onFilter(f.key)}
-                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+      {/* Filter chips (wrapped pills inside 48dp accessible hit targets so nothing clips horizontally) */}
+      <View
+        style={styles.filterRow}
+        accessibilityRole="tablist"
+      >
+        {effectiveFilters.map(f => {
+          const isSelected = activeFilterKey.toLowerCase() === f.key.toLowerCase();
+          const isFocused = focusedFilterKey === f.key;
+          return (
+            <ScalePressable
+              key={f.key}
+              scaleTo={0.95}
+              accessibilityRole="tab"
+              accessibilityLabel={f.label}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => props.onFilter(f.key)}
+              onFocus={() => setFocusedFilterKey(f.key)}
+              onBlur={() => setFocusedFilterKey(cur => (cur === f.key ? null : cur))}
+              style={[
+                styles.filterChip,
+                isFocused && styles.filterChipFocused,
+              ]}
+            >
+              <View
                 style={[
-                  styles.filterChip,
+                  styles.filterPillInner,
                   isSelected ? styles.filterChipSelected : styles.filterChipDefault,
                 ]}
               >
@@ -219,183 +270,298 @@ export function HistoryScreen(props: HistoryScreenProps) {
                     isSelected ? styles.filterChipTextSelected : styles.filterChipTextDefault,
                   ]}
                 >
-                  {displayLabel}
+                  {f.label}
                 </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+              </View>
+            </ScalePressable>
+          );
+        })}
       </View>
 
-      {/* 4. Error banner */}
-      {props.error ? (
-        <Section>
-          <Col gap={SPACING.sm} style={styles.errorBox}>
-            <Row gap={SPACING.sm} align="center">
-              <Icon name="warning" size={20} color={COLORS.accent} />
-              <AppText
-                variant="smSemi"
-                color={COLORS.text}
-                style={{ flex: 1 }}
-                accessibilityRole="alert"
-                accessibilityLiveRegion="polite"
-              >
-                {t.historyReadError}
-              </AppText>
-            </Row>
-            {props.onRetry && (
-              <Row justify="flex-end">
-                <Button label={t.retry} variant="secondary" onPress={props.onRetry} />
-              </Row>
-            )}
-          </Col>
-        </Section>
-      ) : props.loading ? (
-        <Section>
-          <AppText
-            variant="xs"
-            color={COLORS.textSecondary}
-            center
-            style={{ paddingBottom: SPACING.sm }}
+      {props.totalLabel ? (
+        <AppText variant="secondary" color={COLORS.textSecondary}>
+          {props.totalLabel}
+        </AppText>
+      ) : null}
+
+      {props.loading ? (
+        <FrostedCard testID="loading-state">
+          <View
             accessibilityRole="progressbar"
             accessibilityLabel={t.historyLoading}
             accessibilityState={{ busy: true }}
             accessibilityLiveRegion="polite"
           >
-            {t.historyLoading}
-          </AppText>
-        </Section>
+            <Row gap={SPACING.md} align="center">
+              <ActivityIndicator size="small" color={COLORS.primary} />
+              <AppText variant="bodySemi">{t.historyLoading}</AppText>
+            </Row>
+          </View>
+        </FrostedCard>
       ) : null}
 
-      {/* 5. Records or Empty State */}
-      {empty ? (
-        <Section>
-          <Col gap={SPACING.sm} align="center" style={{ paddingVertical: SPACING.xxl }}>
-            <AppText variant="mdSemi" color={COLORS.textSecondary}>
-              {filtered ? t.noScansMatch : t.noScansYet}
-            </AppText>
-            <AppText variant="sm" color={COLORS.textSecondary} center>
-              {filtered ? t.noScansMatchBlurb : t.noScansYetBlurb}
-            </AppText>
-            {!filtered && props.onScan ? (
-              <View style={{ marginTop: SPACING.md }}>
-                <Button label={t.homeActionScan} icon="camera" onPress={props.onScan} />
-              </View>
+      {props.error ? (
+        <FrostedCard testID="error-state" accentBorder="severe">
+          <View accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Col gap={SPACING.sm}>
+              <Row gap={SPACING.sm} align="flex-start">
+                <Icon name="warning" size={20} color={COLORS.error} />
+                <AppText variant="secondarySemi" color={COLORS.error} style={[styles.flexText, styles.justified]}>
+                  {t.historyReadError}
+                </AppText>
+              </Row>
+              {props.onRetry ? (
+                <BtnOutline label={t.retry} onPress={props.onRetry} />
+              ) : null}
+            </Col>
+          </View>
+        </FrostedCard>
+      ) : null}
+
+      {!props.loading && !props.error && empty ? (
+        <FrostedCard testID="empty-state">
+          <Col gap={SPACING.md}>
+            <Col gap={SPACING.xs}>
+              <AppText variant="heading" accessibilityRole="header">
+                {filtered ? t.noScansMatch : t.noScansYet}
+              </AppText>
+              <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
+                {filtered ? t.noScansMatchBlurb : t.noScansYetBlurb}
+              </AppText>
+            </Col>
+            {filtered ? (
+              <BtnForestFull
+                label={t.filterAll}
+                onPress={() => {
+                  props.onFilter(firstKey);
+                  props.onChangeQuery('');
+                }}
+              />
+            ) : props.onScan ? (
+              <BtnForestFull
+                label={t.openCamera}
+                onPress={props.onScan}
+              />
             ) : null}
           </Col>
-        </Section>
-      ) : (
-        effectiveGroups
-          .filter(group => group.scans.length > 0)
-          .map(group => (
-            <View key={group.label} style={styles.groupSection}>
-              <View style={styles.recordsList}>
-                {group.scans.map(scan => (
-                  <FrostedCard
-                    key={scan.id}
-                    onPress={() => props.onOpenScan(scan.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={scan.title}
-                    style={styles.recordCard}
-                  >
-                    <View style={styles.cardContent}>
-                      {scan.imageUri && !imageErrors[scan.id] ? (
-                        <Image
-                          source={{ uri: scan.imageUri }}
-                          style={styles.avatarImage}
-                          testID={`scan-photo-${scan.id}`}
-                          onError={() => setImageErrors(prev => ({ ...prev, [scan.id]: true }))}
-                        />
-                      ) : imageErrors[scan.id] ? (
-                        <View style={[styles.avatarCrop, styles.errorAvatar]}>
-                          <AppText variant="xs" color={COLORS.textSecondary} center numberOfLines={2}>
-                            {t.localPhotoUnavailable}
-                          </AppText>
-                        </View>
-                      ) : (
-                        <View style={styles.avatarCrop}>
-                          <Text style={styles.avatarCropEmoji}>
-                            {scan.emoji || (scan.fruitKey === 'mango' ? '🥭' : scan.fruitKey === 'banana' ? '🍌' : scan.fruitKey === 'papaya' ? '🍈' : '🌱')}
-                          </Text>
-                        </View>
-                      )}
-                      <View style={styles.cardDetails}>
-                        <View style={styles.cardTopRow}>
-                          <Text style={styles.cropTitle} numberOfLines={1}>{scan.title}</Text>
-                          <StatusBadge variant="offline" label={isFil ? 'Lokal' : 'Local'} />
-                        </View>
-                        <View style={styles.cardFindingRow}>
-                          <Text style={styles.findingText} numberOfLines={1}>{scan.detail}</Text>
-                        </View>
-                        <Text style={styles.recordMeta} numberOfLines={1}>
-                          {scan.id} • {scan.timeLabel}
-                        </Text>
-                      </View>
-                      <Icon name="chevronRight" size={18} color="#9ca3af" />
-                    </View>
-                  </FrostedCard>
-                ))}
-              </View>
-            </View>
-          ))
-      )}
-    </View>
+        </FrostedCard>
+      ) : null}
+
+      {!props.loading && !empty ? (
+        <Col gap={SPACING.md} accessibilityRole="list">
+          {groups.map(group => {
+            if (group.scans.length === 0) return null;
+            return (
+              <Col key={group.label} gap={SPACING.sm}>
+                <AppText variant="secondarySemi" color={COLORS.textSecondary} accessibilityRole="header">
+                  {group.label}
+                </AppText>
+                {group.scans.map(scan => {
+                  const title = localizedScanTitle(scan, isFil, t.unknownFruit);
+                  const detail = localizedScanDetail(scan, t.scanNoDiseaseModel);
+                  const hasPhoto = Boolean(scan.imageUri) && !imageErrors[scan.id];
+                  const isFocused = focusedRowId === scan.id;
+                  const badge = scanStatusBadge(scan.status, t);
+
+                  return (
+                    <FrostedCard key={scan.id} style={styles.rowCard}>
+                      <Row gap={SPACING.xs} align="center">
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${title}, ${detail}, ${scan.timeLabel}`}
+                          onPress={() => props.onOpenScan(scan.id)}
+                          onFocus={() => setFocusedRowId(scan.id)}
+                          onBlur={() => setFocusedRowId(cur => (cur === scan.id ? null : cur))}
+                          style={({ pressed }) => [
+                            styles.rowPressable,
+                            pressed && styles.rowPressed,
+                            isFocused && styles.rowFocused,
+                          ]}
+                        >
+                          {hasPhoto ? (
+                            <Image
+                              source={{ uri: scan.imageUri }}
+                              style={styles.thumbImage}
+                              onError={() => setImageErrors(prev => ({ ...prev, [scan.id]: true }))}
+                              accessibilityIgnoresInvertColors
+                            />
+                          ) : imageErrors[scan.id] ? (
+                            <View style={styles.errorThumbBox}>
+                              <AppText variant="xs" color={COLORS.textSecondary} center numberOfLines={2}>
+                                {t.localPhotoUnavailable}
+                              </AppText>
+                            </View>
+                          ) : null}
+
+                          <Col style={styles.rowBody} gap={4}>
+                            <Row gap={SPACING.xs} align="center" wrap>
+                              <Text style={styles.cropTitle} numberOfLines={1}>
+                                {title}
+                              </Text>
+                              <StatusBadge variant={badge.variant} label={badge.label} />
+                            </Row>
+                            <Text style={styles.findingText} numberOfLines={2}>
+                              {detail}
+                            </Text>
+                            <Text style={styles.recordMeta}>{scan.timeLabel}</Text>
+                          </Col>
+                        </Pressable>
+
+                        {onDeleteScan ? (
+                          <BtnSubtle
+                            label={t.delete}
+                            accessibilityLabel={`${t.delete} ${title}`}
+                            textColor={COLORS.error}
+                            onPress={() => setPendingDeleteScan(scan)}
+                            style={styles.deleteBtn}
+                          />
+                        ) : null}
+                      </Row>
+                    </FrostedCard>
+                  );
+                })}
+              </Col>
+            );
+          })}
+        </Col>
+      ) : null}
+    </ScrollView>
+  );
+
+  const overlays = (
+    <>
+      <Dialog
+        visible={pendingDeleteScan !== null}
+        title={t.softDeleteConfirmTitle}
+        body={t.softDeleteConfirmBody}
+        confirmLabel={t.delete}
+        cancelLabel={t.cancel}
+        destructive
+        onConfirm={handleConfirmSoftDelete}
+        onCancel={() => setPendingDeleteScan(null)}
+        testID="history-delete-dialog"
+      />
+      <Snackbar
+        visible={lastDeletedScan !== null}
+        message={t.movedToTrashNotice}
+        actionLabel={onUndoDeleteScan ? t.undoAction : undefined}
+        onAction={onUndoDeleteScan ? handleUndoSoftDelete : undefined}
+        onDismiss={() => setLastDeletedScan(null)}
+        testID="history-undo-snackbar"
+      />
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <View style={styles.embeddedRoot} testID="history-screen">
+        {body}
+        {overlays}
+      </View>
+    );
+  }
+
+  return (
+    <Screen testID="history-screen">
+      {body}
+      {overlays}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 12,
+  embeddedRoot: {
+    flex: 1,
+    backgroundColor: COLORS.background,
   },
-  searchSection: {
-    paddingHorizontal: 2,
+  scroll: {
+    flex: 1,
+  },
+  container: {
+    flexGrow: 1,
+    padding: 14,
+    gap: 12,
+    paddingBottom: SPACING.xl,
+  },
+  topBackBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderRadius: 999,
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 12,
+  },
+  offlineBanner: {
+    backgroundColor: COLORS.primarySurface,
+  },
+  flexText: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    minHeight: 48,
+    paddingLeft: SPACING.md,
+    paddingRight: SPACING.xs,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(21, 77, 46, 0.2)',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    minHeight: 48,
+    backgroundColor: '#ffffff',
+    gap: SPACING.sm,
   },
-  searchIcon: {
-    fontSize: 16,
-    marginRight: 8,
-    color: '#6b7280',
+  searchContainerFocused: {
+    borderColor: COLORS.focus,
+    borderWidth: 2,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
-    color: '#1f2937',
-    paddingVertical: 10,
+    minHeight: 48,
+    fontSize: 15,
     fontFamily: FONTS.regular,
+    color: COLORS.text,
   },
-  filtersSection: {
-    paddingVertical: 2,
-  },
-  filterScroll: {
+  filterRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     alignItems: 'center',
   },
   filterChip: {
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    minHeight: 34,
+    minHeight: 48,
+    minWidth: 48,
     justifyContent: 'center',
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  filterPillInner: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
   filterChipDefault: {
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    borderColor: 'rgba(21, 77, 46, 0.18)',
   },
   filterChipSelected: {
     backgroundColor: '#154d2e',
+    borderColor: '#154d2e',
+  },
+  filterChipPressed: {
+    opacity: 0.8,
+  },
+  filterChipFocused: {
+    borderColor: COLORS.focus,
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     fontFamily: FONTS.bold,
   },
@@ -405,110 +571,77 @@ const styles = StyleSheet.create({
   filterChipTextSelected: {
     color: '#ffffff',
   },
-  errorBox: {
-    backgroundColor: COLORS.surface,
-    padding: SPACING.md,
-    borderRadius: RADIUS.md,
-  },
-  groupSection: {
-    gap: 8,
-    marginTop: 4,
-  },
-  groupHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    paddingHorizontal: 4,
-  },
-  groupLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#6b7280',
-    letterSpacing: 0.5,
-  },
-  groupCount: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: '#9ca3af',
-  },
-  recordsList: {
-    gap: 8,
-  },
-  recordCard: {
-    padding: 12,
-  },
-  cardContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 48,
-  },
-  avatarImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#eaf4ed',
-    flexShrink: 0,
-  },
-  avatarCrop: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+  emptyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: '#eaf4ed',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  emptyTextCol: {
+    alignSelf: 'stretch',
+  },
+  rowCard: {
+    padding: 12,
+  },
+  rowPressable: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 56,
+    padding: 4,
+    borderRadius: RADIUS.md,
+  },
+  rowPressed: {
+    backgroundColor: COLORS.primarySurface,
+  },
+  rowFocused: {
+    borderWidth: 2,
+    borderColor: COLORS.focus,
+  },
+  thumbImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#eaf4ed',
     flexShrink: 0,
   },
-  errorAvatar: {
+  errorThumbBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     backgroundColor: COLORS.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 2,
+    flexShrink: 0,
   },
-  avatarCropEmoji: {
-    fontSize: 22,
-    textAlign: 'center',
-  },
-  cardDetails: {
+  rowBody: {
     flex: 1,
     minWidth: 0,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
   },
   cropTitle: {
     fontSize: 14,
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
     color: '#154d2e',
-    flex: 1,
-    marginRight: 6,
-  },
-  cardFindingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
+    flexShrink: 1,
   },
   findingText: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#1f2937',
-    flexShrink: 1,
+    fontSize: 13,
+    fontFamily: FONTS.regular,
+    color: COLORS.textSecondary,
   },
   recordMeta: {
     fontSize: 11,
     fontFamily: FONTS.regular,
-    color: '#6b7280',
-    marginTop: 2,
+    color: COLORS.textLight,
   },
-  totalLabel: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: '#6b7280',
-    textAlign: 'center',
-    paddingVertical: 12,
+  deleteBtn: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 10,
   },
 });

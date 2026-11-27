@@ -1,4 +1,13 @@
-import type { Manifest, ModelEntry, ModelRoleId, SupportedFruit, VerifiedModels } from './manifest';
+import {
+  THESIS_PIPELINE_STAGES,
+  type Manifest,
+  type ModelEntry,
+  type ModelRoleId,
+  type SupportedFruit,
+  type ThesisPipelineStage,
+  type ThesisPipelineStageId,
+  type VerifiedModels,
+} from './manifest';
 
 export type ModelState = 'ready' | 'missing' | 'checksum_mismatch';
 
@@ -175,4 +184,24 @@ export function resolveModelRegistry(
 /** Compatibility value for chat and existing views: file validation is not an executable stage. */
 export function pipelineDepth(_statuses: ModelStatus[]): 0 {
   return 0;
+}
+
+/**
+ * Thesis 2 pipeline stage descriptors (C2, C10) — two-model chain
+ * (`fruit_verifier` -> `disease_detector`), `grad_cam`, and `severity_rules`,
+ * with variety classification omitted.
+ *
+ * Legacy `resolveModelRegistry` above remains intact for the build-validation
+ * contract in `scripts/model-contract.mjs` and existing status tests.
+ */
+export const THESIS_MODEL_STAGE_IDS: readonly ThesisPipelineStageId[] = [
+  'fruit_verifier',
+  'disease_detector',
+];
+
+export { THESIS_PIPELINE_STAGES };
+export type { ThesisPipelineStage, ThesisPipelineStageId };
+
+export function getThesisPipelineStages(): readonly ThesisPipelineStage[] {
+  return THESIS_PIPELINE_STAGES;
 }

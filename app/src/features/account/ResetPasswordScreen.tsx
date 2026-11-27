@@ -1,7 +1,19 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  AppText, BtnForestFull, BtnOutline, BtnSubtle, COLORS, FrostedCard, GreenTopCell, RADIUS, SPACING, useT,
+  AppText,
+  BtnForestFull,
+  BtnOutline,
+  BtnSubtle,
+  COLORS,
+  ErrorSummary,
+  FormField,
+  FrostedCard,
+  GreenTopCell,
+  Icon,
+  Screen,
+  SPACING,
+  useT,
 } from '../../ui';
 
 export interface ResetPasswordScreenProps {
@@ -48,110 +60,103 @@ export function ResetPasswordScreen(props: ResetPasswordScreenProps) {
 
   if (succeeded) {
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-        <GreenTopCell
-          centered
-          headerIcon={<Text style={{ fontSize: 36 }}>✅</Text>}
-          title={t.passwordResetSuccessTitle}
-        />
+      <Screen testID="reset-password-screen">
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+        >
+          <GreenTopCell
+            centered
+            title={t.passwordResetSuccessTitle}
+          />
 
-        <FrostedCard style={[styles.formCard, { alignItems: 'center' }]}>
-          <AppText
-            variant="sm"
-            color={COLORS.textSecondary}
-            center
-            accessibilityLiveRegion="polite"
-          >
-            {t.passwordResetSuccessDetail}
-          </AppText>
-        </FrostedCard>
+          <FrostedCard style={styles.card}>
+            <AppText
+              variant="body"
+              color={COLORS.textSecondary}
+              style={styles.justified}
+              accessibilityLiveRegion="polite"
+            >
+              {t.passwordResetSuccessDetail}
+            </AppText>
+          </FrostedCard>
 
-        <BtnForestFull
-          label={t.done}
-          onPress={() => {
-            if (props.onDone) props.onDone();
-          }}
-        />
-      </ScrollView>
+          <BtnForestFull
+            label={t.done}
+            accessibilityLabel={t.done}
+            onPress={() => {
+              if (props.onDone) props.onDone();
+            }}
+          />
+        </ScrollView>
+      </Screen>
     );
   }
 
   const isBusy = props.busy || submitting;
   const displayError = localError || props.error;
+  const submitLabel = isBusy ? t.updatingPassword : t.setNewPassword;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* Green Top Cell */}
-      <GreenTopCell
-        title={t.titleResetPassword}
-        subtitle={t.forgotPasswordSubtitle}
-        rightAction={props.onCancel ? (
-          <BtnSubtle
-            label={`✕ ${t.cancel}`}
-            textColor="#ffffff"
-            onPress={props.onCancel}
-            accessibilityLabel={t.cancel}
-            style={styles.cancelBtn}
+    <Screen testID="reset-password-screen">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <GreenTopCell
+          testID="reset-password-top-cell"
+          title={t.titleResetPassword}
+          subtitle={t.forgotPasswordSubtitle}
+          rightAction={
+            props.onCancel ? (
+              <BtnSubtle
+                onDark
+                label={t.cancel}
+                accessibilityLabel={t.cancel}
+                onPress={props.onCancel}
+              />
+            ) : undefined
+          }
+        />
+
+        <FrostedCard style={styles.card}>
+          <FormField
+            label={t.newPasswordLabel}
+            value={password}
+            onChangeText={text => {
+              setPassword(text);
+              if (localError) setLocalError(null);
+            }}
+            secureTextEntry
+            accessibilityLabel={t.newPasswordLabel}
+            returnKeyType="next"
+            editable={!isBusy}
+            testID="reset-password-new-input"
           />
-        ) : undefined}
-      />
 
-      <FrostedCard style={styles.formCard}>
-        <View style={styles.formContent}>
-          {/* New Password */}
-          <View style={styles.fieldGroup}>
-            <AppText variant="smSemi" color={COLORS.textSecondary}>{t.newPasswordLabel}</AppText>
-            <TextInput
-              style={styles.input}
-              value={password}
-              onChangeText={text => {
-                setPassword(text);
-                if (localError) setLocalError(null);
-              }}
-              secureTextEntry
-              accessibilityLabel={t.newPasswordLabel}
-              returnKeyType="next"
-              editable={!isBusy}
-            />
-          </View>
+          <FormField
+            label={t.confirmPasswordLabel}
+            value={confirmPassword}
+            onChangeText={text => {
+              setConfirmPassword(text);
+              if (localError) setLocalError(null);
+            }}
+            secureTextEntry
+            accessibilityLabel={t.confirmPasswordLabel}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+            editable={!isBusy}
+            testID="reset-password-confirm-input"
+          />
 
-          {/* Confirm Password */}
-          <View style={styles.fieldGroup}>
-            <AppText variant="smSemi" color={COLORS.textSecondary}>{t.confirmPasswordLabel}</AppText>
-            <TextInput
-              style={styles.input}
-              value={confirmPassword}
-              onChangeText={text => {
-                setConfirmPassword(text);
-                if (localError) setLocalError(null);
-              }}
-              secureTextEntry
-              accessibilityLabel={t.confirmPasswordLabel}
-              returnKeyType="done"
-              onSubmitEditing={handleSubmit}
-              editable={!isBusy}
-            />
-          </View>
+          {displayError ? <ErrorSummary errors={[displayError]} /> : null}
 
-          {/* Error Message */}
-          {displayError ? (
-            <AppText
-              variant="sm"
-              color={COLORS.error}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-            >
-              {displayError}
-            </AppText>
-          ) : null}
-
-          {/* Submit Button */}
           <BtnForestFull
-            label={isBusy ? t.updatingPassword : t.setNewPassword}
+            label={submitLabel}
+            accessibilityLabel={submitLabel}
             onPress={handleSubmit}
             disabled={isBusy}
           />
@@ -159,51 +164,47 @@ export function ResetPasswordScreen(props: ResetPasswordScreenProps) {
           {props.onCancel ? (
             <BtnOutline
               label={t.cancel}
+              accessibilityLabel={t.cancel}
               onPress={props.onCancel}
               disabled={isBusy}
             />
           ) : null}
-        </View>
-      </FrostedCard>
-    </ScrollView>
+        </FrostedCard>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f2f6f3',
+    backgroundColor: '#f1f5f3',
   },
   container: {
     flexGrow: 1,
-    backgroundColor: '#f2f6f3',
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
+    padding: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
   },
   cancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
     minHeight: 48,
     justifyContent: 'center',
-    paddingHorizontal: 8,
   },
-  formCard: {
-    padding: 16,
+  topIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  formContent: {
-    gap: SPACING.md,
+  card: {
+    gap: 12,
   },
-  fieldGroup: {
-    gap: SPACING.xs,
-  },
-  input: {
-    minHeight: 48,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: SPACING.sm,
-    color: COLORS.text,
+  justified: {
+    textAlign: 'justify',
   },
 });

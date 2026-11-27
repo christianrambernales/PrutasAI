@@ -4,7 +4,7 @@ import type { strings } from '../../ui/i18n/strings';
 
 type Strings = ReturnType<typeof strings>;
 
-const DISEASED = ['early', 'moderate', 'severe'];
+const DISEASED = ['mild', 'early', 'moderate', 'severe'];
 
 /**
  * History filters are keyed independently of their labels, so a translated
@@ -13,10 +13,20 @@ const DISEASED = ['early', 'moderate', 'severe'];
 export const FILTER_KEYS = ['All', 'Banana', 'Mango', 'Papaya', 'Diseased'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
+const CROP_TITLE_ALIASES: Record<string, readonly string[]> = {
+  banana: ['banana', 'saging'],
+  mango: ['mango', 'mangga'],
+  papaya: ['papaya'],
+};
+
 export function matchesFilter(scan: ScanSummary, key: string): boolean {
-  if (key === 'All') return true;
-  if (key === 'Diseased') return DISEASED.includes(scan.status);
-  return scan.title.toLowerCase().startsWith(key.toLowerCase());
+  const normalized = key.toLowerCase();
+  if (normalized === 'all') return true;
+  if (normalized === 'diseased') return DISEASED.includes(scan.status);
+  if (scan.fruitKey) return scan.fruitKey.toLowerCase() === normalized;
+  const prefixes = CROP_TITLE_ALIASES[normalized] ?? [normalized];
+  const lowerTitle = scan.title.toLowerCase();
+  return prefixes.some(prefix => lowerTitle.startsWith(prefix));
 }
 
 export function matchesQuery(scan: ScanSummary, query: string): boolean {
@@ -48,9 +58,9 @@ export function useHistoryFilters(input: HistoryFiltersInput): HistoryFilters {
   const filters = useMemo(() => {
     const label: Record<FilterKey, string> = {
       All: t.filterAll,
-      Banana: 'Banana',
-      Mango: 'Mango',
-      Papaya: 'Papaya',
+      Banana: t.filterBanana,
+      Mango: t.filterMango,
+      Papaya: t.filterPapaya,
       Diseased: t.filterDiseased,
     };
     return FILTER_KEYS.map(key => ({

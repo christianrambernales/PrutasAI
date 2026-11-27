@@ -1,10 +1,12 @@
 import React from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { CropVectorArt, normalizeCropKey } from '../CropVectorArt';
 
 export type CropType = 'mango' | 'banana' | 'papaya' | 'unknown' | string;
 
 export interface CropCircleAvatarProps {
   crop?: CropType;
+  /** Retained for caller compatibility; zero emojis are ever rendered. */
   emoji?: string;
   size?: number;
   backgroundColor?: string;
@@ -13,23 +15,16 @@ export interface CropCircleAvatarProps {
   accessibilityLabel?: string;
 }
 
-const CROP_EMOJIS: Record<string, string> = {
-  mango: '🥭',
-  banana: '🍌',
-  papaya: '🍈',
-};
-
 export function CropCircleAvatar({
   crop,
-  emoji,
+  emoji: _emoji,
   size = 40,
   backgroundColor = '#eaf4ed',
   style,
   testID,
   accessibilityLabel,
 }: CropCircleAvatarProps) {
-  const displayEmoji = emoji ?? (crop ? CROP_EMOJIS[crop.toLowerCase()] ?? '🌱' : '🌱');
-  const fontSize = Math.round(size * 0.48);
+  const normalizedCrop = normalizeCropKey(crop);
 
   return (
     <View
@@ -48,9 +43,7 @@ export function CropCircleAvatar({
         style,
       ]}
     >
-      <Text style={{ fontSize, textAlign: 'center', includeFontPadding: false }}>
-        {displayEmoji}
-      </Text>
+      <CropVectorArt crop={normalizedCrop} size={size} testID={`crop-vector-${normalizedCrop}`} />
     </View>
   );
 }

@@ -1,22 +1,24 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { handleAssistant } from '../_lib/handlers/assistant.js';
-import { createGeminiAsk } from '../_lib/gemini.js';
-import { clientIp, deviceIdOf, send } from '../_lib/http.js';
+import {
+  createGeminiAsk,
+  DEFAULT_TEXT_MODELS,
+  DEFAULT_VISION_MODELS,
+} from '../_lib/gemini.js';
+import { bearerToken, clientIp, deviceIdOf, handlePreflight, send } from '../_lib/http.js';
 import { createRateStore } from '../_lib/rateStore.js';
 import { createSupabaseRateClient, serviceClient } from '../_lib/supabase.js';
 
-// Ordered by free-tier daily ceiling, richest first. A 429 on one model
-// advances to the next rather than failing the request, because each model
-// carries its own ceiling within the project's shared quota.
-const DEFAULT_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
-  'gemini-3.6-flash',
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-];
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function parseModels(raw: string | undefined): string[] | null {
+  if (!raw) return null;
+  const parsed = raw.split(',').map(m => m.trim()).filter(Boolean);
+  return parsed.length > 0 ? parsed : null;
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (handlePreflight(req, res)) return;
   if (req.method !== 'POST') return send(res, { status: 405, body: { error: 'method not allowed' } });
 
   const geminiKey = process.env.GEMINI_API_KEY;
@@ -27,18 +29,51 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return send(res, { status: 503, body: { error: 'server not configured' } });
   }
 
-  const models = process.env.GEMINI_MODELS
-    ? process.env.GEMINI_MODELS.split(',').map(m => m.trim()).filter(Boolean)
-    : DEFAULT_MODELS;
+  const models =
+    parseModels(process.env.GEMINI_TEXT_MODELS) ??
+    parseModels(process.env.GEMINI_MODELS) ??
+    DEFAULT_TEXT_MODELS;
+  const visionModels = parseModels(process.env.GEMINI_VISION_MODELS) ?? DEFAULT_VISION_MODELS;
   const supabase = serviceClient({ SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: serviceKey });
 
   const result = await handleAssistant(
     {
       limiter: createRateStore(createSupabaseRateClient(supabase)),
-      ask: createGeminiAsk({ apiKey: geminiKey, models }),
+      ask: createGeminiAsk({ apiKey: geminiKey, models, visionModels }),
+      async verifyToken(token) {
+        const { data, error } = await supabase.auth.getUser(token);
+        if (error || !data.user) return null;
+        return data.user.id;
+      },
+      async checkPhotoQuota(userId) {
+        const since = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
+        const { data, error } = await supabase
+          .from('chat_photo_upload')
+          .select('created_at')
+          .eq('user_id', userId)
+          .gte('created_at', since)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!data) return { allowed: true };
+        const createdMs = Date.parse(data.created_at);
+        const resetAt = new Date((Number.isFinite(createdMs) ? createdMs : Date.now()) + SEVEN_DAYS_MS).toISOString();
+        return { allowed: false, resetAt };
+      },
+      async recordPhotoUpload(userId) {
+        const { error } = await supabase
+          .from('chat_photo_upload')
+          .insert({ user_id: userId });
+        if (error) throw new Error(error.message);
+      },
     },
     req.body,
-    { deviceId: deviceIdOf(req.headers), ip: clientIp(req.headers) },
+    {
+      deviceId: deviceIdOf(req.headers),
+      ip: clientIp(req.headers),
+      accessToken: bearerToken(req.headers),
+    },
   );
 
   send(res, result);

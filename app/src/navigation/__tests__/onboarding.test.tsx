@@ -24,8 +24,9 @@ test('first-run install renders single WelcomeScreen gate with language, offline
     );
   });
   const text = textOf(tree.root);
-  expect(text).toContain('Maligayang Pagdating sa PrutasAI');
-  expect(text).toContain('Select Language');
+  expect(text).toContain('Welcome to PrutasAI');
+  expect(text).toContain('EN');
+  expect(text).toContain('FIL');
   expect(text).toContain('Continue Fully Offline (Recommended)');
   expect(text).toContain('Create Account (Optional Sync)');
   expect(text).toContain('Already have an account? Log In');

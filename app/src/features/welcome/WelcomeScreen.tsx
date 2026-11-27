@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
   AppText,
+  BtnOrangeFull,
+  BtnOutline,
   BtnSubtle,
-  Button,
   Col,
   COLORS,
   FONTS,
   FrostedCard,
-  GreenTopCell,
+  Icon,
+  LoadingState,
+  Row,
+  Screen,
   SPACING,
+  StatusBadge,
   useLanguage,
   useT,
 } from '../../ui';
@@ -49,6 +55,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [lastPath, setLastPath] = useState<'account' | 'offline' | null>(null);
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
 
   const handleOffline = onContinueOffline ?? onChooseLocal ?? onChooseOffline;
   const handleAccount = onCreateAccount ?? onChooseAccount;
@@ -79,303 +86,367 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
     }
   };
 
-  const headerIcon = (
-    <View style={styles.iconCircle}>
-      <Text style={styles.iconEmoji}>🍊</Text>
-    </View>
-  );
+  const offlineLabel = t.welcomePathOfflineTitle;
+  const accountLabel = t.welcomePathAccountTitle;
+
+  const featurePills = isFil
+    ? ['Gumagana Offline', '10-Araw na Subaybay', 'Lokal ang Litrato']
+    : ['Offline Analysis', 'Day 1 · 5 · 10 Tracking', 'Photos Stay Local'];
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* 1:1 Prototype Green Top Cell Header */}
-      <GreenTopCell
-        centered
-        headerIcon={headerIcon}
-        title="Maligayang Pagdating sa PrutasAI"
-        subtitle={
-          isFil
-            ? 'Pangsuporta sa desisyon sa pananim na Mangga, Saging, at Papaya'
-            : 'Decision-support tool for Mango, Banana, and Papaya growers'
-        }
-      />
-
-      {/* 1:1 Prototype Language Selector Card */}
-      <FrostedCard style={styles.langCard}>
-        <View style={styles.langInfo}>
-          <Text style={styles.langTitle}>
-            {isFil ? 'Piliin ang Wika' : 'Select Language'}
-          </Text>
-          <Text style={styles.langSub}>
-            {isFil ? 'Filipino (Tagalog)' : 'English'}
-          </Text>
-        </View>
-        <View style={styles.langBtnRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Filipino language"
-            onPress={() => onSelectLanguage?.('FIL')}
-            style={[
-              styles.langBtn,
-              isFil ? styles.langBtnActive : styles.langBtnInactive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.langBtnText,
-                isFil ? styles.langBtnTextActive : styles.langBtnTextInactive,
-              ]}
-            >
-              🇵🇭 FIL
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="English language"
-            onPress={() => onSelectLanguage?.('EN')}
-            style={[
-              styles.langBtn,
-              !isFil ? styles.langBtnActive : styles.langBtnInactive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.langBtnText,
-                !isFil ? styles.langBtnTextActive : styles.langBtnTextInactive,
-              ]}
-            >
-              🇺🇸 EN
-            </Text>
-          </Pressable>
-        </View>
-      </FrostedCard>
-
-      {/* 1:1 Prototype Path 1: Recommended Offline Guest */}
-      <FrostedCard
-        onPress={() => handlePathPress('offline')}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isFil
-            ? 'Magpatuloy nang Ganap na Offline (Rekomendado)'
-            : 'Continue Fully Offline (Recommended)'
-        }
-        accessibilityState={{ selected: lastPath === 'offline', disabled: busy }}
-        style={[
-          styles.pathCard,
-          styles.path1Card,
-          lastPath === 'offline' && styles.pathCardSelected,
-        ]}
+    <Screen testID="welcome-screen" style={styles.screenBg}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.pathRow}>
-          <Text style={styles.pathEmoji}>🔒</Text>
-          <View style={styles.pathContent}>
-            <Text style={[styles.pathTitle, styles.path1Title]}>
-              {isFil
-                ? 'Magpatuloy nang Ganap na Offline (Rekomendado)'
-                : 'Continue Fully Offline (Recommended)'}
-            </Text>
-            <Text style={styles.pathBlurb}>
-              {isFil
-                ? 'Walang account o internet na kailangan. Lahat ng litrato at tala ay mananatili lamang sa telepono.'
-                : 'No registration needed. Photographs and records remain completely on-device.'}
-            </Text>
-          </View>
-        </View>
-      </FrostedCard>
+        {/* Botanical Gradient Hero Banner (matches ui-restoration-preview.html) */}
+        <LinearGradient
+          testID="welcome-top-cell"
+          colors={['#154d2e', '#0b2b19', '#071e11']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroBanner}
+        >
+          <View pointerEvents="none" style={styles.heroGlowTopRight} />
+          <View pointerEvents="none" style={styles.heroGlowBottomLeft} />
+          <View style={styles.heroTopRow}>
+            <View style={styles.brandChip}>
+              <Text style={styles.brandChipText}>PrutasAI PH</Text>
+            </View>
 
-      {/* 1:1 Prototype Path 2: Optional Account Registration */}
-      <FrostedCard
-        onPress={() => handlePathPress('account')}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isFil
-            ? 'Gumawa ng Account (Opsyonal na Cloud Sync)'
-            : 'Create Account (Optional Sync)'
-        }
-        accessibilityState={{ selected: lastPath === 'account', disabled: busy }}
-        style={[
-          styles.pathCard,
-          lastPath === 'account' && styles.pathCardSelected,
-        ]}
-      >
-        <View style={styles.pathRow}>
-          <Text style={styles.pathEmoji}>☁️</Text>
-          <View style={styles.pathContent}>
-            <Text style={[styles.pathTitle, styles.path2Title]}>
-              {isFil
-                ? 'Gumawa ng Account (Opsyonal na Cloud Sync)'
-                : 'Create Account (Optional Sync)'}
-            </Text>
-            <Text style={styles.pathBlurb}>
-              {isFil
-                ? 'I-sync ang monitoring notes sa pagitan ng mga telepono gamit ang iyong email.'
-                : 'Sync monitoring checkpoints across devices using your email.'}
-            </Text>
-          </View>
-        </View>
-      </FrostedCard>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t.welcomeSelectLanguage}
+              style={styles.langSwitchTrack}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="English language"
+                accessibilityState={{ selected: !isFil }}
+                onPress={() => void onSelectLanguage?.('EN')}
+                onFocus={() => setFocusedKey('lang-en')}
+                onBlur={() => setFocusedKey(cur => (cur === 'lang-en' ? null : cur))}
+                style={({ pressed }) => [
+                  styles.langPill,
+                  !isFil && styles.langPillActive,
+                  pressed && styles.pressed,
+                  focusedKey === 'lang-en' && styles.focused,
+                ]}
+              >
+                <Text style={[styles.langPillText, !isFil && styles.langPillTextActive]}>EN</Text>
+              </Pressable>
 
-      {/* Error Notice */}
-      {error && (
-        <Col gap={SPACING.sm}>
-          <AppText
-            variant="smSemi"
-            color={COLORS.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
-          >
-            {t.onboardingSaveFailed}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Filipino language"
+                accessibilityState={{ selected: isFil }}
+                onPress={() => void onSelectLanguage?.('FIL')}
+                onFocus={() => setFocusedKey('lang-fil')}
+                onBlur={() => setFocusedKey(cur => (cur === 'lang-fil' ? null : cur))}
+                style={({ pressed }) => [
+                  styles.langPill,
+                  isFil && styles.langPillActive,
+                  pressed && styles.pressed,
+                  focusedKey === 'lang-fil' && styles.focused,
+                ]}
+              >
+                <Text style={[styles.langPillText, isFil && styles.langPillTextActive]}>FIL</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <Text accessibilityRole="header" style={styles.heroTitle}>
+            {t.welcomeHeaderTitle}
+          </Text>
+          <Text style={styles.heroSubtitle}>
+            {t.welcomeSubtitle}
+          </Text>
+
+          <View style={styles.featureChipsRow}>
+            {featurePills.map(label => (
+              <View key={label} style={styles.featureMiniPill}>
+                <Text style={styles.featureMiniPillText}>{label}</Text>
+              </View>
+            ))}
+          </View>
+        </LinearGradient>
+
+        {/* Primary Recommended Offline Path Card */}
+        <FrostedCard
+          surfaceColor={lastPath === 'offline' ? '#fff4eb' : '#fffaf6'}
+          style={styles.offlineCard}
+        >
+          <View style={styles.offlineHeaderRow}>
+            <Text style={styles.offlineTitle}>{offlineLabel}</Text>
+            <StatusBadge
+              variant="healthy"
+              label={isFil ? 'Rekomendado' : 'Recommended'}
+            />
+          </View>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.offlineBody}>
+            {t.welcomePathOfflineDetail}
           </AppText>
-          <Button
-            label={t.retry}
-            onPress={() => {
-              if (lastPath) void handlePathPress(lastPath);
-            }}
-            variant="secondary"
+          <BtnOrangeFull
+            testID="welcome-offline-cta"
+            label={isFil ? 'Magsimula nang Offline' : 'Get Started Offline'}
+            accessibilityLabel={offlineLabel}
+            disabled={busy}
+            onPress={() => void handlePathPress('offline')}
           />
-        </Col>
-      )}
+        </FrostedCard>
 
-      {busy ? (
-        <AppText variant="sm" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
-          {t.onboardingSaving}
-        </AppText>
-      ) : null}
+        {/* Optional Cloud Sync Account Card (plain text, zero emojis) */}
+        <FrostedCard
+          surfaceColor={lastPath === 'account' ? '#f0f9ff' : '#ffffff'}
+          onPress={() => void handlePathPress('account')}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={accountLabel}
+          accessibilityState={{ selected: lastPath === 'account', disabled: busy }}
+          style={styles.accountCard}
+        >
+          <Row justify="space-between" align="center" gap={SPACING.sm}>
+            <Col style={styles.flexText} gap={2}>
+              <Text style={styles.accountTitle}>{accountLabel}</Text>
+              <AppText variant="secondary" color={COLORS.textSecondary}>
+                {t.welcomePathAccountDetail}
+              </AppText>
+            </Col>
+            <Icon name="chevronRight" size={18} color="#154d2e" />
+          </Row>
+        </FrostedCard>
 
-      {/* 1:1 Prototype Footer Link: Already have an account? Log In */}
-      <View style={styles.footerRow}>
+        {error ? (
+          <Col gap={SPACING.sm}>
+            <AppText
+              variant="secondarySemi"
+              color={COLORS.error}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+              style={styles.justified}
+            >
+              {t.onboardingSaveFailed}
+            </AppText>
+            <BtnOutline
+              label={t.retry}
+              onPress={() => {
+                if (lastPath) void handlePathPress(lastPath);
+              }}
+            />
+          </Col>
+        ) : null}
+
+        {busy ? <LoadingState label={t.signingIn} /> : null}
+
         <BtnSubtle
-          label={isFil ? 'Mayroon nang account? Mag-log in' : 'Already have an account? Log In'}
-          textColor="#154d2e"
-          onPress={handleSignIn}
+          label={`${t.welcomeAlreadyHaveAccount} →`}
           accessibilityLabel={t.welcomeAlreadyHaveAccount}
+          textColor="#154d2e"
+          disabled={busy}
+          onPress={() => void handleSignIn()}
           style={styles.signInBtn}
+          textStyle={styles.signInBtnText}
         />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  screenBg: {
+    backgroundColor: '#eaf4ed',
+  },
+  scroll: {
+    flex: 1,
+    backgroundColor: '#f2f6f3',
+  },
   container: {
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
+    flexGrow: 1,
+    padding: 14,
+    paddingBottom: SPACING.xl,
+    gap: 12,
   },
-  iconCircle: {
-    width: 52,
-    height: 52,
+  heroBanner: {
     borderRadius: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
+    overflow: 'hidden',
+    position: 'relative',
+    paddingTop: 16,
+    paddingHorizontal: 18,
+    paddingBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    shadowColor: '#0b2b19',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 8,
   },
-  iconEmoji: {
-    fontSize: 26,
+  heroGlowTopRight: {
+    position: 'absolute',
+    top: -42,
+    right: -36,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: 'rgba(234, 88, 12, 0.22)',
   },
-  langCard: {
+  heroGlowBottomLeft: {
+    position: 'absolute',
+    bottom: -48,
+    left: -30,
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: 'rgba(74, 222, 128, 0.18)',
+  },
+  heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    marginBottom: 14,
   },
-  langInfo: {
-    flex: 1,
+  brandChip: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 999,
   },
-  langTitle: {
-    fontSize: 13,
+  brandChipText: {
+    fontSize: 11,
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
-    color: '#1e293b',
+    letterSpacing: 0.3,
+    color: '#dcfce7',
   },
-  langSub: {
-    fontSize: 11,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginTop: 2,
-  },
-  langBtnRow: {
+  langSwitchTrack: {
     flexDirection: 'row',
-    gap: 6,
-  },
-  langBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minHeight: 48,
-    borderRadius: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
     borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 999,
+    padding: 2,
+    gap: 2,
+  },
+  langPill: {
+    minWidth: 40,
+    minHeight: 32,
+    paddingHorizontal: 10,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  langBtnActive: {
-    backgroundColor: '#fef3c7',
-    borderColor: '#fde68a',
-  },
-  langBtnInactive: {
+  langPillActive: {
     backgroundColor: '#ffffff',
-    borderColor: 'rgba(21, 77, 46, 0.14)',
   },
-  langBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    fontFamily: FONTS.bold,
-  },
-  langBtnTextActive: {
-    color: '#92400e',
-  },
-  langBtnTextInactive: {
-    color: '#64748b',
-  },
-  pathCard: {
-    padding: 16,
-  },
-  path1Card: {
-    borderWidth: 2,
-    borderColor: '#154d2e',
-  },
-  pathCardSelected: {
-    backgroundColor: '#f0fdf4',
-  },
-  pathRow: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'center',
-  },
-  pathEmoji: {
-    fontSize: 24,
-  },
-  pathContent: {
-    flex: 1,
-  },
-  pathTitle: {
-    fontSize: 14,
+  langPillText: {
+    fontSize: 11,
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
+    color: '#cbd5e1',
   },
-  path1Title: {
+  langPillTextActive: {
+    color: '#0b2b19',
+  },
+  heroTitle: {
+    fontSize: 21,
+    lineHeight: 26,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#ffffff',
+    textAlign: 'center',
+    letterSpacing: -0.4,
+    marginTop: 4,
+  },
+  heroSubtitle: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontFamily: FONTS.regular,
+    color: '#d1fae5',
+    textAlign: 'justify',
+    marginTop: 8,
+  },
+  featureChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 12,
+  },
+  featureMiniPill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.11)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+    borderRadius: 999,
+  },
+  featureMiniPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    fontFamily: FONTS.bold,
+    color: '#ecfdf5',
+  },
+  offlineCard: {
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(194, 65, 12, 0.28)',
+    gap: 8,
+  },
+  offlineHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  offlineTitle: {
+    flex: 1,
+    fontSize: 14.5,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
+  },
+  offlineBody: {
+    marginBottom: 4,
+  },
+  accountCard: {
+    paddingVertical: 14,
+    paddingHorizontal: 15,
+  },
+  accountTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
+  },
+  chevronText: {
+    fontSize: 20,
+    fontWeight: '700',
     color: '#154d2e',
   },
-  path2Title: {
-    color: '#1e293b',
+  flexText: {
+    flex: 1,
   },
-  pathBlurb: {
-    fontSize: 11,
-    lineHeight: 16,
-    fontFamily: FONTS.regular,
-    color: '#64748b',
-    marginTop: 3,
-  },
-  footerRow: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
+  justified: {
+    textAlign: 'justify',
   },
   signInBtn: {
+    alignSelf: 'center',
     minHeight: 48,
-    justifyContent: 'center',
+    marginTop: 2,
+  },
+  signInBtnText: {
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  focused: {
+    borderWidth: 2,
+    borderColor: '#0284c7',
   },
 });

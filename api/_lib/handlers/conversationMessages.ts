@@ -36,6 +36,8 @@ export interface InsertableMessage {
    * one place that seam can be closed without a schema change.
    */
   verdict_json: unknown;
+  image_path?: string | null;
+  scan_summary?: string | null;
   created_at: string;
 }
 
@@ -59,8 +61,21 @@ export interface ConversationMessageContext extends RequestContext {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED = new Set(['uuid', 'conversation_id', 'role', 'kind', 'text', 'verdict_json', 'created_at']);
+const IMAGE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpg|jpeg|png|webp)$/i;
+const ALLOWED = new Set([
+  'uuid',
+  'conversation_id',
+  'role',
+  'kind',
+  'text',
+  'verdict_json',
+  'image_path',
+  'scan_summary',
+  'created_at',
+]);
 const MAX_TEXT = 20000;
+const MAX_IMAGE_PATH = 256;
+const MAX_SCAN_SUMMARY = 500;
 
 function json(status: number, body: unknown, headers?: Record<string, string>): ApiResult {
   return { status, body, headers };
@@ -68,7 +83,8 @@ function json(status: number, body: unknown, headers?: Record<string, string>): 
 
 interface Validated {
   uuid: string; conversation_id: string; role: 'user' | 'assistant';
-  kind: string | null; text: string; verdict_json: string | null; created_at: string;
+  kind: string | null; text: string; verdict_json: string | null;
+  image_path: string | null; scan_summary: string | null; created_at: string;
 }
 
 function validate(input: unknown): { ok: true; value: Validated } | { ok: false; error: string } {
@@ -100,6 +116,20 @@ function validate(input: unknown): { ok: true; value: Validated } | { ok: false;
       return { ok: false, error: 'verdict_json must be valid JSON' };
     }
   }
+  if (body.image_path !== undefined && body.image_path !== null) {
+    if (
+      typeof body.image_path !== 'string' ||
+      body.image_path.length > MAX_IMAGE_PATH ||
+      !IMAGE_PATH.test(body.image_path)
+    ) {
+      return { ok: false, error: 'image_path must be a valid chat photo path' };
+    }
+  }
+  if (body.scan_summary !== undefined && body.scan_summary !== null) {
+    if (typeof body.scan_summary !== 'string' || body.scan_summary.length > MAX_SCAN_SUMMARY) {
+      return { ok: false, error: 'scan_summary must be a string of at most 500 characters' };
+    }
+  }
 
   return {
     ok: true,
@@ -107,6 +137,8 @@ function validate(input: unknown): { ok: true; value: Validated } | { ok: false;
       uuid: body.uuid, conversation_id: body.conversation_id, role: body.role,
       kind: (body.kind as string | null | undefined) ?? null,
       text: body.text, verdict_json: (body.verdict_json as string | null | undefined) ?? null,
+      image_path: (body.image_path as string | null | undefined) ?? null,
+      scan_summary: (body.scan_summary as string | null | undefined) ?? null,
       created_at: body.created_at,
     },
   };
@@ -137,6 +169,10 @@ export async function handleConversationMessages(
   if (!check.ok) return json(400, { error: check.error });
   const row = check.value;
 
+  if (row.image_path !== null && row.image_path.split('/', 1)[0] !== userId) {
+    return json(403, { error: 'not your image path' });
+  }
+
   let conversationOwner: string | null;
   let messageOwner: string | null;
   try {
@@ -162,6 +198,8 @@ export async function handleConversationMessages(
       kind: row.kind,
       text: row.text,
       verdict_json: row.verdict_json === null ? null : JSON.parse(row.verdict_json),
+      image_path: row.image_path,
+      scan_summary: row.scan_summary,
       created_at: row.created_at,
     });
   } catch (cause) {

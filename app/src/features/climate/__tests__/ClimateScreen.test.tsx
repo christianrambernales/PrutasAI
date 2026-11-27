@@ -35,31 +35,32 @@ function renderClimate(language: 'EN' | 'FIL', suitability: Suitability): ReactT
   return tree;
 }
 
-it('renders ClimateScreen with 3-metric grid and 12-month histogram', async () => {
+it('renders ClimateScreen with 3-metric grid, Open-Meteo attribution, and 12-month chart', async () => {
   await render(
     <ClimateScreen
       locationName="Davao City, Region XI"
-      suitabilityHeadline="Mango: Highly Suitable"
-      seasonLabel="Induction Season"
+      suitabilityHeadline="Mango: Potentially suitable"
+      seasonLabel="Sample"
       rationale="Temperature supports floral bud development"
       humidity="78%"
       rainfall="1.4 mm"
       elevation="32 m"
+      normals={preview.NORMALS}
       onChangeLocation={jest.fn()}
       onBackHome={jest.fn()}
     />
   );
-  expect(screen.getByText(/Climate & Suitability/i)).toBeTruthy();
-  expect(screen.getByText(/Mango: Highly Suitable/i)).toBeTruthy();
-  expect(screen.getByText(/12-Month Rainfall Normals/i)).toBeTruthy();
+  expect(screen.getAllByText(/Climate & Suitability/i).length).toBeGreaterThanOrEqual(1);
+  expect(screen.getByText(/Mango: Potentially suitable/i)).toBeTruthy();
+  expect(screen.getByText(/Monthly rainfall mean/i)).toBeTruthy();
+  expect(screen.getAllByText(/Data: Open-Meteo/i).length).toBeGreaterThanOrEqual(1);
   expect(screen.getByText('78%')).toBeTruthy();
   expect(screen.getByText('1.4 mm')).toBeTruthy();
   expect(screen.getByText('32 m')).toBeTruthy();
   expect(screen.getByText('Humidity')).toBeTruthy();
   expect(screen.getByText('Rainfall')).toBeTruthy();
   expect(screen.getByText('Elevation')).toBeTruthy();
-  expect(screen.getByText('Ene')).toBeTruthy();
-  expect(screen.getByText('Dis')).toBeTruthy();
+  expect(screen.getByText('View as table')).toBeTruthy();
 });
 
 it('triggers onChangeLocation and onBackHome callbacks', async () => {
@@ -68,20 +69,20 @@ it('triggers onChangeLocation and onBackHome callbacks', async () => {
   await render(
     <ClimateScreen
       locationName="Davao City, Region XI"
-      suitabilityHeadline="Mango: Highly Suitable"
+      suitabilityHeadline="Mango: Potentially suitable"
       onChangeLocation={onChangeLocation}
       onBackHome={onBackHome}
     />
   );
-  await fireEvent.press(screen.getByRole('button', { name: /Change/i }));
+  await fireEvent.press(screen.getByRole('button', { name: /Change location/i }));
   expect(onChangeLocation).toHaveBeenCalledTimes(1);
 
-  await fireEvent.press(screen.getByRole('button', { name: /Back to Home/i }));
+  await fireEvent.press(screen.getAllByRole('button', { name: /Go back/i })[0]);
   expect(onBackHome).toHaveBeenCalledTimes(1);
 });
 
 test.each(['EN', 'FIL'] as const)(
-  'Climate renders strictly the 5 prototype v2 elements in %s without legacy provenance rows',
+  'Climate renders truthful attribution, provisional disclosure, and cached freshness in %s',
   language => {
     const suitability: Suitability = {
       ...preview.SUITABILITY,
@@ -97,42 +98,35 @@ test.each(['EN', 'FIL'] as const)(
     const text = textOf(tree.root);
 
     expect(text).toContain(language === 'FIL' ? 'Panahon & Kaangkupan' : 'Climate & Suitability');
+    expect(text).toContain('Open-Meteo');
+    expect(text).toContain(language === 'FIL' ? 'Halimbawa' : 'Sample');
     expect(text).toContain(
-      language === 'FIL' ? 'Mangga: Angkop sa Kasalukuyan' : 'Mango: Highly Suitable',
+      language === 'FIL'
+        ? 'Karaniwang ulan bawat buwan'
+        : 'Monthly rainfall mean',
     );
     expect(text).toContain(
       language === 'FIL'
-        ? '12-Buwang Karaniwang Ulan (Open-Meteo Normals)'
-        : '12-Month Rainfall Normals',
+        ? 'Pansamantala lamang ang pagiging angkop'
+        : 'Provisional suitability only',
     );
-    expect(text).toContain('1991–2020 Baseline');
-    expect(text).toContain(language === 'FIL' ? 'Bumalik sa Home' : 'Back to Home');
-    expect(text).not.toContain('Provisional suitability only');
-    expect(text).not.toContain('Pansamantala lamang ang pagiging angkop');
-    expect(text).not.toContain(preview.CLIMATE.coordsLabel);
-    expect(text).not.toContain('Annual total');
-    expect(text).not.toContain('Open-Meteo Best Match');
+    expect(text).toContain('Cached');
   },
 );
 
-it('renders prototype v2 default climate view even when hasLocation is false', async () => {
+it('renders No location set empty state honestly when hasLocation is false', async () => {
+  const onChangeLocation = jest.fn();
   await render(
     <ClimateScreen
       climate={null}
       normals={null}
       suitability={null}
       hasLocation={false}
-      onChangeLocation={jest.fn()}
+      onChangeLocation={onChangeLocation}
       onBackHome={jest.fn()}
     />,
   );
-  expect(screen.getByText(/Climate & Suitability/i)).toBeTruthy();
-  expect(screen.getByText(/Davao City, Region XI/i)).toBeTruthy();
-  expect(screen.getByText(/Mango: Highly Suitable/i)).toBeTruthy();
-  expect(screen.getByText('78%')).toBeTruthy();
-  expect(screen.getByText('1.4 mm')).toBeTruthy();
-  expect(screen.getByText('32 m')).toBeTruthy();
-  expect(screen.getByText(/12-Month Rainfall Normals/i)).toBeTruthy();
-  expect(screen.getByText(/Back to Home/i)).toBeTruthy();
-  expect(screen.queryByText('No location set')).toBeNull();
+  expect(screen.getByText('No location set')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Choose a location' }));
+  expect(onChangeLocation).toHaveBeenCalledTimes(1);
 });

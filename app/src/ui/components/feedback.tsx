@@ -1,36 +1,54 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../tokens';
+import { useT } from '../i18n/LanguageContext';
+import { COLORS, FONTS, RADIUS, SEVERITY_TOKENS, SPACING } from '../tokens';
+import { Icon, IconName } from './Icon';
 import { AppText, Col, Row } from './primitives';
 
 /** A single-value progress bar, used for model confidence. */
-export function Meter({ value, color, height = 6 }: { value: number; color: string; height?: number }) {
+export function Meter({
+  value,
+  color,
+  height = 6,
+  accessibilityLabel,
+}: {
+  value: number;
+  color: string;
+  height?: number;
+  accessibilityLabel?: string;
+}) {
   const pct = Math.max(0, Math.min(100, value));
   return (
-    <View style={[styles.meter, { height, borderRadius: height / 2 }]}>
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
+      style={[styles.meter, { height, borderRadius: height / 2 }]}
+    >
       <View style={{ width: `${pct}%`, height: '100%', backgroundColor: color, borderRadius: height / 2 }} />
     </View>
   );
 }
 
 /**
- * The Early / Moderate / Severe bands with a marker at the measured value.
+ * The Mild / Moderate / Severe bands with a marker at the measured value.
  * Band widths mirror the thresholds in core/severity.
  */
 export function SeverityScale({ percent }: { percent: number }) {
+  const t = useT();
   const at = Math.max(0, Math.min(100, percent));
   return (
     <Col gap={SPACING.xs + 2}>
       <View style={styles.track}>
-        <View style={[styles.band, { left: '0%', width: '15%', backgroundColor: COLORS.severityEarly }]} />
-        <View style={[styles.band, { left: '15%', width: '25%', backgroundColor: COLORS.severityModerate }]} />
-        <View style={[styles.band, { left: '40%', width: '60%', backgroundColor: COLORS.severitySevere }]} />
+        <View style={[styles.band, { left: '0%', width: '15%', backgroundColor: SEVERITY_TOKENS.mild.fg }]} />
+        <View style={[styles.band, { left: '15%', width: '25%', backgroundColor: SEVERITY_TOKENS.moderate.fg }]} />
+        <View style={[styles.band, { left: '40%', width: '60%', backgroundColor: SEVERITY_TOKENS.severe.fg }]} />
         <View style={[styles.marker, { left: `${at}%` }]} />
       </View>
-      <Row justify="space-between">
-        <AppText variant="xs" color={COLORS.textLight}>Early &lt;15%</AppText>
-        <AppText variant="xs" color={COLORS.textLight}>Moderate 15–40%</AppText>
-        <AppText variant="xs" color={COLORS.textLight}>Severe &gt;40%</AppText>
+      <Row justify="space-between" gap={SPACING.sm} wrap>
+        <AppText variant="badge" color={COLORS.textSecondary}>{t.severityMildRange}</AppText>
+        <AppText variant="badge" color={COLORS.textSecondary}>{t.severityModerateRange}</AppText>
+        <AppText variant="badge" color={COLORS.textSecondary}>{t.severitySevereRange}</AppText>
       </Row>
     </Col>
   );
@@ -59,7 +77,7 @@ export function MonthlyBars({ values, highlightFrom }: { values: number[]; highl
       </Row>
       <Row gap={4}>
         {months.map((m, i) => (
-          <AppText key={i} variant="xs" color={COLORS.textLight} center style={{ flex: 1, fontSize: 9 }}>
+          <AppText key={i} variant="badge" color={COLORS.textSecondary} center style={{ flex: 1, fontSize: FONTS.sizes.badge }}>
             {m}
           </AppText>
         ))}
@@ -70,21 +88,22 @@ export function MonthlyBars({ values, highlightFrom }: { values: number[]; highl
 
 export type EvidenceStatus = 'optimal' | 'tolerated' | 'outside' | 'unknown';
 
-const EVIDENCE_TONE: Record<EvidenceStatus, { bg: string; fg: string }> = {
-  optimal: { bg: COLORS.healthySurface, fg: COLORS.healthy },
-  tolerated: { bg: COLORS.warningSurface, fg: COLORS.warningText },
-  outside: { bg: COLORS.errorSurface, fg: COLORS.error },
-  unknown: { bg: COLORS.surfaceAlt, fg: COLORS.textSecondary },
+const EVIDENCE_TONE: Record<EvidenceStatus, { bg: string; fg: string; border: string; icon: IconName }> = {
+  optimal: { bg: COLORS.healthySurface, fg: COLORS.healthy, border: COLORS.healthy, icon: 'check' },
+  tolerated: { bg: COLORS.warningSurface, fg: COLORS.warningText, border: COLORS.warningText, icon: 'info' },
+  outside: { bg: COLORS.errorSurface, fg: COLORS.error, border: COLORS.error, icon: 'warning' },
+  unknown: { bg: COLORS.surfaceAlt, fg: COLORS.textSecondary, border: COLORS.borderStrong, icon: 'search' },
 };
 
 export function EvidencePill({ status }: { status: EvidenceStatus }) {
   const tone = EVIDENCE_TONE[status];
   return (
-    <View style={[styles.pill, { backgroundColor: tone.bg }]}>
-      <AppText variant="xsSemi" color={tone.fg}>
+    <Row gap={SPACING.xs} style={[styles.pill, { backgroundColor: tone.bg, borderColor: tone.border }]}>
+      <Icon name={tone.icon} size={12} color={tone.fg} />
+      <AppText variant="badge" color={tone.fg}>
         {status}
       </AppText>
-    </View>
+    </Row>
   );
 }
 
@@ -106,5 +125,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.text,
   },
   chart: { height: 74 },
-  pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: RADIUS.full, alignSelf: 'flex-start' },
+  pill: {
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+  },
 });

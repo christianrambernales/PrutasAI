@@ -10,6 +10,8 @@ import { restoreScans } from '../../core/auth/restore';
 import { restoreConversations } from '../../core/auth/restoreConversations';
 import { drainScans } from '../../core/sync/drain';
 import { drainConversations } from '../../core/sync/drainConversations';
+import { syncMonitoringForAccount } from '../../core/sync/syncMonitoring';
+import { syncPreferencesForAccount } from '../../core/sync/syncPreferences';
 import { apiBaseUrl } from '../../core/chat/apiBaseUrl';
 import { deviceId } from '../../core/chat/deviceId';
 import { getSyncMode, setSyncMode } from '../../core/db/syncMode';
@@ -27,11 +29,18 @@ import type { strings } from '../../ui/i18n/strings';
 type Strings = ReturnType<typeof strings>;
 type SyncMode = 'offline' | 'account';
 
+export interface SyncFeedback {
+  kind: 'success' | 'error';
+  message: string;
+}
+
 export interface AccountState {
   userId: string | null;
   email: string | null;
   accessToken: string;
   busy: boolean;
+  syncBusy: boolean;
+  syncFeedback: SyncFeedback | null;
   modeChangeBusy: boolean;
   modeChangeError: boolean;
   error: string | null;
@@ -89,6 +98,8 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
     email: null,
     accessToken: '',
     busy: false,
+    syncBusy: false,
+    syncFeedback: null,
     modeChangeBusy: false,
     modeChangeError: false,
     error: null,
@@ -296,7 +307,7 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
   }, [consented, push, onAccountRequested]);
 
   const uploadAndRestoreForAccount = useCallback(
-    async (email: string, outcome: { userId?: string; accessToken: string }) => {
+    async (email: string, outcome: { userId?: string; accessToken: string }, options?: { manual?: boolean }) => {
       setSyncMode(db, 'account');
       onSyncModeChange('account');
 
@@ -307,13 +318,34 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
         db, baseUrl: apiBaseUrl(), deviceId: deviceId(db), accessToken: outcome.accessToken, userId: outcome.userId,
       });
       const report = await restoreScans({ db, userId: outcome.userId });
-      await restoreConversations({ db, userId: outcome.userId });
+      const convReport = await restoreConversations({ db, userId: outcome.userId });
+      const monReport = await syncMonitoringForAccount({ db, userId: outcome.userId });
+      await syncPreferencesForAccount({ db, userId: outcome.userId });
 
-      setAccount({
+      const sessionExpired = uploadedScans.sessionExpired || uploadedConversations.sessionExpired;
+      const restoreFailed = report.restoreFailed || Boolean(convReport?.restoreFailed) || Boolean(monReport?.failed);
+      const incomplete = uploadedScans.failed > 0
+        || uploadedConversations.failed > 0
+        || pendingScans(db, 1).length > 0
+        || pendingConversations(db, 1).length > 0
+        || pendingMessages(db, 1).length > 0;
+
+      let feedback: SyncFeedback | null = null;
+      if (sessionExpired) feedback = { kind: 'error', message: t.sessionExpired };
+      else if (restoreFailed) feedback = { kind: 'error', message: t.historyRestoreFailed };
+      else if (incomplete) feedback = { kind: 'error', message: t.historyUploadIncomplete };
+      else if (report.restored > 0) feedback = { kind: 'success', message: t.historyRestored(report.restored) };
+      else if (options?.manual) feedback = { kind: 'success', message: t.syncUpToDate };
+
+      const syncSucceeded = !sessionExpired && !restoreFailed && uploadedScans.failed === 0 && uploadedConversations.failed === 0;
+
+      setAccount(prev => ({
         userId: outcome.userId ?? null,
         email,
         accessToken: outcome.accessToken,
         busy: false,
+        syncBusy: false,
+        syncFeedback: options?.manual ? feedback : (feedback?.kind === 'error' ? feedback : null),
         modeChangeBusy: false,
         modeChangeError: false,
         error: null,
@@ -323,22 +355,14 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
         cloudSyncEnabled: true,
         unownedClaimPending: null,
         syncCounts: { pending: 0, needsAttention: 0, conflicts: 0 },
-        lastSuccessfulSyncAt: uploadedScans.failed === 0 && uploadedConversations.failed === 0 && !report.restoreFailed
+        lastSuccessfulSyncAt: syncSucceeded
           ? new Date().toISOString()
-          : null,
+          : prev.lastSuccessfulSyncAt,
         syncMode: 'account',
-      });
+      }));
       bumpData();
 
-      const incomplete = uploadedScans.failed > 0
-        || uploadedConversations.failed > 0
-        || pendingScans(db, 1).length > 0
-        || pendingConversations(db, 1).length > 0
-        || pendingMessages(db, 1).length > 0;
-
-      if (report.restoreFailed) notify(t.historyRestoreFailed);
-      else if (incomplete) notify(t.historyUploadIncomplete);
-      else if (report.restored > 0) notify(t.historyRestored(report.restored));
+      if (feedback && !options?.manual) notify(feedback.message);
     },
     [db, t, notify, bumpData, onSyncModeChange],
   );
@@ -376,16 +400,19 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
           syncMode: 'account',
           unownedClaimPending: { scans: unownedScans, conversations: unownedConversations },
         }));
+        back();
         return;
       }
       await uploadAndRestoreForAccount(email, outcome);
+      back();
       return;
     }
     if ((outcome as any).ok === true) {
       await uploadAndRestoreForAccount(email, outcome as unknown as { userId?: string; accessToken: string });
+      back();
       return;
     }
-  }, [uploadAndRestoreForAccount, t, db, onSyncModeChange]);
+  }, [uploadAndRestoreForAccount, back, t, db, onSyncModeChange]);
 
   const signUp = useCallback(async (email: string, password: string) => {
     setAccount(a => ({ ...a, busy: true, error: null, errorKey: null }));
@@ -425,6 +452,7 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
     if ((outcome as any).ok === true) {
       await uploadAndRestoreForAccount(email, outcome as unknown as { userId?: string; accessToken: string });
       back();
+      back();
       return;
     }
   }, [uploadAndRestoreForAccount, back, t]);
@@ -449,6 +477,8 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
     setAccount(a => ({
       ...a,
       busy: false,
+      syncBusy: false,
+      syncFeedback: null,
       modeChangeBusy: false,
       modeChangeError: false,
       error: null,
@@ -526,6 +556,8 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
       email: null,
       accessToken: '',
       busy: false,
+      syncBusy: false,
+      syncFeedback: null,
       modeChangeBusy: false,
       modeChangeError: false,
       error: null,
@@ -563,17 +595,29 @@ export function useAccountSync(input: AccountSyncInput): AccountSync {
   }, [account.accessToken, account.cloudSyncEnabled, account.email, account.userId, uploadAndRestoreForAccount]);
 
   const syncNow = useCallback(async () => {
-    if (!account.userId || !account.cloudSyncEnabled || account.unownedClaimPending) return;
-    // Manual retry changes only timing. It neither claims rows nor resets
-    // errors/attempt counts, so the diagnostic state remains truthful.
-    db.all("UPDATE scan SET next_retry_at = NULL WHERE account_id = ? AND sync_status = 'pending'", [account.userId]);
-    db.all("UPDATE conversation SET next_retry_at = NULL WHERE account_id = ? AND sync_status = 'pending'", [account.userId]);
-    db.all("UPDATE conversation_message SET next_retry_at = NULL WHERE account_id = ? AND sync_status = 'pending'", [account.userId]);
-    await uploadAndRestoreForAccount(account.email ?? '', {
-      userId: account.userId,
-      accessToken: account.accessToken,
-    });
-  }, [account.accessToken, account.cloudSyncEnabled, account.email, account.unownedClaimPending, account.userId, db, uploadAndRestoreForAccount]);
+    if (account.syncBusy || !account.userId || !account.cloudSyncEnabled || account.unownedClaimPending) return;
+    setAccount(a => ({ ...a, busy: true, syncBusy: true, syncFeedback: null }));
+    try {
+      // Manual retry changes only timing. It neither claims rows nor resets
+      // errors/attempt counts, so the diagnostic state remains truthful.
+      db.all("UPDATE scan SET next_retry_at = NULL WHERE account_id = ? AND sync_status = 'pending' RETURNING 1", [account.userId]);
+      db.all("UPDATE conversation SET next_retry_at = NULL WHERE account_id = ? AND sync_status = 'pending' RETURNING 1", [account.userId]);
+      db.all("UPDATE conversation_message SET next_retry_at = NULL WHERE account_id = ? AND sync_status = 'pending' RETURNING 1", [account.userId]);
+      await uploadAndRestoreForAccount(
+        account.email ?? '',
+        { userId: account.userId, accessToken: account.accessToken },
+        { manual: true },
+      );
+    } catch {
+      const message = t.syncFailed;
+      setAccount(a => ({
+        ...a,
+        syncFeedback: { kind: 'error', message },
+      }));
+    } finally {
+      setAccount(a => (a.busy || a.syncBusy ? { ...a, busy: false, syncBusy: false } : a));
+    }
+  }, [account.accessToken, account.cloudSyncEnabled, account.email, account.syncBusy, account.unownedClaimPending, account.userId, db, t.syncFailed, uploadAndRestoreForAccount]);
 
   const removeLocalDeviceCopy = useCallback(async () => {
     if (!account.userId) return;

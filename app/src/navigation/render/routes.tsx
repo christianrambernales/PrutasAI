@@ -1,8 +1,10 @@
 import React from 'react';
 import { CONTENT_VERSION } from '../../core/db/appDatabase';
-import { findScan } from '../../core/db/repositories/scans';
+import { findScan, restoreScan } from '../../core/db/repositories/scans';
+import { localizeStoredScan } from '../../features/history/localizeScan';
+import { deleteMonitoringSession } from '../../core/db/repositories/monitoring';
 import { restoreConversation } from '../../core/db/repositories/conversations';
-import { deleteConversationEverywhere } from '../../core/sync/purgeTrash';
+import { deleteConversationEverywhere, deleteScanEverywhere } from '../../core/sync/purgeTrash';
 import { AccountScreen } from '../../features/account/AccountScreen';
 import { EmailConfirmationScreen } from '../../features/account/EmailConfirmationScreen';
 import { ForgotPasswordScreen } from '../../features/account/ForgotPasswordScreen';
@@ -16,6 +18,7 @@ import { MonitoringScreen } from '../../features/monitoring/MonitoringScreen';
 import type { MonitoringController } from '../../features/monitoring/useMonitoring';
 import { CaptureResultScreen } from '../../features/result/CaptureResultScreen';
 import { ResultScreen } from '../../features/result/ResultScreen';
+import { PrivacyScreen } from '../../features/settings/PrivacyScreen';
 import { SettingsScreen } from '../../features/settings/SettingsScreen';
 import { TrashScreen } from '../../features/trash/TrashScreen';
 import { VarietyInfoScreen } from '../../features/varietyInfo/VarietyInfoScreen';
@@ -52,8 +55,10 @@ export function routeTitle(route: Route, t: Strings, fruits: FruitSummary[], lan
       return t.titleMonitoring;
     case 'settings':
       return t.titleSettings;
+    case 'privacy':
+      return t.privacyScreenTitle;
     case 'modelStatus':
-      return t.titleModelStatus;
+      return t.aboutTitle;
     case 'locationPicker':
       return t.titleLocationPicker;
     case 'account':
@@ -71,6 +76,39 @@ export function RouteBar(_props: { shell: Shell; route: Route }) {
   return null;
 }
 
+export function handleAskAssistantAboutResult(
+  shell: Shell,
+  params: { photoUri?: string | null; summaryLabel: string },
+): void {
+  const { t, chat } = shell;
+  const { selectTab, notify } = shell.nav;
+  const cleanUri = typeof params.photoUri === 'string' && params.photoUri.trim().length > 0
+    ? params.photoUri.trim()
+    : null;
+  const cleanSummary = params.summaryLabel.trim() || t.titleScan;
+
+  selectTab('chat');
+  if (chat?.photoGateStatus === 'ready' && cleanUri) {
+    chat.stagePhoto?.({
+      uri: cleanUri,
+      label: cleanSummary,
+      scanContext: cleanSummary,
+    });
+    return;
+  }
+
+  chat?.stageScanSummary?.(cleanSummary);
+  if (chat?.photoGateStatus === 'offline') {
+    notify(t.chatPhotoOfflineHint);
+  } else if (chat?.photoGateStatus === 'signed_out') {
+    notify(t.chatPhotoSignInHint);
+  } else if (chat?.photoGateStatus === 'quota_used') {
+    notify(t.chatPhotoQuotaHint);
+  } else if (!cleanUri) {
+    notify(t.chatResultNoPhotoNotice);
+  }
+}
+
 export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route: Route; monitoring?: MonitoringController }) {
   const { t, app, dispatchApp, climate, account } = shell;
   const {
@@ -79,7 +117,7 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
   } = shell.nav;
   const {
     db, fruits, varietiesByFruit, strainsByFruit, sourcesByFruit, diseasesByFruit, allScans,
-    trashedConversations, statuses, capability, depth, readyCount, aiAvailable, bumpData, accountScope,
+    trashedConversations, trashedScans, statuses, capability, depth, readyCount, aiAvailable, bumpData, accountScope,
   } = shell.data;
 
   switch (r.name) {
@@ -87,34 +125,45 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       return <HistoryBody shell={shell} />;
     case 'climate':
       return <ClimateBody shell={shell} />;
-    case 'captureResult':
+    case 'captureResult': {
+      const record = findScan(db, r.scanId, accountScope);
+      const summaryLabel = record ? localizeStoredScan(record, app.language, t).title : t.resultNoModelHeadline;
       return (
         <CaptureResultScreen
           photoUri={r.photoUri}
           view={r.view}
           onRetake={() => replace({ name: 'capture' })}
-          onBrowseKnowledge={() => push({ name: 'varietyInfo', fruitKey: 'mango' })}
+          onBrowseKnowledge={() => push({ name: 'varietyInfo', fruitKey: record?.fruitKey ?? 'mango' })}
           onBrowseGuidance={() => selectTab('home')}
-          onStartMonitoring={() => selectTab('monitoring')}
+          onStartMonitoring={() => replace({ name: 'monitoring', sessionId: r.scanId })}
+          onAskAssistant={() => handleAskAssistantAboutResult(shell, {
+            photoUri: r.photoUri,
+            summaryLabel,
+          })}
           onOpenDemoResult={() => push({ name: 'result', scanId: 'demo-sample' })}
           onReviewPhoto={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: r.photoUri, view: 'photo' })}
           onBackToSummary={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: r.photoUri, view: 'summary' })}
         />
       );
+    }
     case 'result': {
       const record = r.scanId === 'demo-sample' ? null : findScan(db, r.scanId, accountScope);
       if (r.scanId === 'demo-sample' || !record) {
         return (
           <ResultScreen
             onStartMonitoring={() => selectTab('monitoring')}
-            onAskAssistant={() => selectTab('chat')}
+            onAskAssistant={() => handleAskAssistantAboutResult(shell, {
+              photoUri: null,
+              summaryLabel: t.resultNoModelHeadline,
+            })}
           />
         );
       }
+      const localized = localizeStoredScan(record, app.language, t);
       return (
         <CaptureResultScreen
-          photoUri={record.imageUri ?? ''}
-          record={{ title: record.title, detail: record.detail, timeLabel: record.timeLabel }}
+          photoUri={localized.imageUri ?? ''}
+          record={{ title: localized.title, detail: localized.detail, timeLabel: localized.timeLabel }}
           onRetake={() => replace({ name: 'capture' })}
           onBrowseKnowledge={() =>
             push({ name: 'varietyInfo', fruitKey: record.fruitKey ?? 'mango' })
@@ -126,7 +175,11 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
               selectTab('home');
             }
           }}
-          onStartMonitoring={() => selectTab('monitoring')}
+          onStartMonitoring={() => replace({ name: 'monitoring', sessionId: r.scanId })}
+          onAskAssistant={() => handleAskAssistantAboutResult(shell, {
+            photoUri: localized.imageUri ?? null,
+            summaryLabel: localized.title,
+          })}
           onOpenDemoResult={() => push({ name: 'result', scanId: 'demo-sample' })}
           onReviewPhoto={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: record.imageUri ?? '', view: 'photo' })}
           onBackToSummary={() => back()}
@@ -142,12 +195,6 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           modelVarieties={r.fruitKey ? varietiesByFruit[r.fruitKey] ?? [] : []}
           informationOnly={r.fruitKey ? strainsByFruit[r.fruitKey] ?? [] : []}
           diseases={r.fruitKey ? diseasesByFruit[r.fruitKey] ?? [] : []}
-          requirementsVerified={false}
-          requirements={[
-            { label: 'Temperature', value: '24\u201330 \u00B0C', icon: 'thermometer' },
-            { label: 'Annual rainfall', value: '1,000\u20132,000 mm', icon: 'cloudRain' },
-            { label: 'Elevation', value: 'below 600 m', icon: 'mountain' },
-          ]}
           sources={r.fruitKey ? sourcesByFruit[r.fruitKey] ?? [] : []}
           expandedVarietyKey={openVariety}
           onOpenVariety={key => setOpenVariety(current => (current === key ? null : key))}
@@ -165,6 +212,15 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           expandedCheckpointDay={openCheckpoint}
           onCapturePhoto={day => push({ name: 'capture', target: { type: 'checkpoint', sessionId: r.sessionId, dayNumber: day } })}
           onOpenCheckpoint={day => setOpenCheckpoint(current => (current === day ? null : day))}
+          onStartNewCycle={() => replace({ name: 'capture' })}
+          onDeleteSession={sessionId => {
+            void deleteMonitoringSession(db, sessionId, accountScope).then(ok => {
+              if (ok) {
+                bumpData();
+                back();
+              }
+            });
+          }}
           onBack={back}
         />
       );
@@ -200,15 +256,15 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onChangeLocation={() => push({ name: 'locationPicker' })}
           onForgetLocation={() => {
             dispatchApp({ type: 'forgetLocation' });
-            notify('Saved location and cached climate rows cleared.');
+            notify(t.locationClearedNotice);
           }}
           onRefreshNormals={() => {
             if (!app.savedLocation) {
-              notify('Choose a location first — normals are fetched for a place.');
+              notify(t.locationRequiredForNormals);
               return;
             }
             climate.climate.refresh();
-            notify('Refetching current conditions and the five-year historical mean…');
+            notify(t.refreshingWeatherNotice);
           }}
           onToggleAiAssistant={() => {
             dispatchApp({ type: 'toggleAiAssistant' });
@@ -228,6 +284,8 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       );
     case 'modelStatus':
       return <ModelStatusScreen language={app.language} onBack={back} />;
+    case 'privacy':
+      return <PrivacyScreen onBack={back} />;
     case 'locationPicker':
       return (
         <LocationPickerScreen
@@ -297,6 +355,8 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onSetSyncMode={account.handleChooseMode}
           syncCounts={account.account.syncCounts}
           lastSuccessfulSyncAt={account.account.lastSuccessfulSyncAt}
+          syncBusy={account.account.syncBusy}
+          syncFeedback={account.account.syncFeedback}
           onSyncNow={() => void account.syncNow()}
           onRemoveLocalDeviceCopy={() => void account.removeLocalDeviceCopy()}
           language={app.language}
@@ -308,16 +368,24 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onChangeLocation={() => push({ name: 'locationPicker' })}
           onForgetLocation={() => {
             dispatchApp({ type: 'forgetLocation' });
-            notify('Saved location and cached climate rows cleared.');
+            notify(t.locationClearedNotice);
           }}
           onRefreshNormals={() => {
             if (!app.savedLocation) {
-              notify('Choose a location first — normals are fetched for a place.');
+              notify(t.locationRequiredForNormals);
               return;
             }
             climate.climate.refresh();
-            notify('Refetching current conditions and the five-year historical mean…');
+            notify(t.refreshingWeatherNotice);
           }}
+          aiAssistant={app.aiAssistant}
+          aiAssistantDetail={
+            !aiAvailable
+              ? t.aiAssistantUnset
+              : app.aiAssistant
+                ? t.aiAssistantOn
+                : t.aiAssistantOff
+          }
           onToggleAiAssistant={() => {
             dispatchApp({ type: 'toggleAiAssistant' });
             if (!app.aiAssistant && !aiAvailable) {
@@ -325,13 +393,14 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
             }
           }}
           onOpenModels={() => push({ name: 'modelStatus' })}
+          onOpenPrivacy={() => push({ name: 'privacy' })}
           onOpenHistory={() => push({ name: 'history' })}
           onOpenAccount={account.openAccount}
           onOpenTrash={() => push({ name: 'trash' })}
           modelsLabel={`${t.modelsInstalled(readyCount, statuses.length)} · ${t.modelInferenceUnverified}`}
           historyLabel={`${allScans.length} scans stored on this device`}
           accountLabel={account.account.email ?? t.accountSignedOut}
-          trashedCount={trashedConversations.length}
+          trashedCount={trashedConversations.length + trashedScans.length}
           contentVersion={CONTENT_VERSION}
         />
       );
@@ -368,7 +437,24 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
       return (
         <TrashScreen
           conversations={trashedConversations}
+          scans={trashedScans}
           onBack={back}
+          onRestoreScan={uuids => {
+            const restoredAt = new Date().toISOString();
+            db.transaction(() => {
+              uuids.forEach(uuid => {
+                restoreScan(db, uuid, restoredAt, accountScope);
+              });
+            });
+            bumpData();
+          }}
+          onDeleteScanForever={async uuids => {
+            for (const uuid of uuids) {
+              const deleted = await deleteScanEverywhere(db, uuid, { scope: accountScope });
+              if (!deleted) throw new Error('Permanent deletion unavailable');
+              bumpData();
+            }
+          }}
           onRestore={uuids => {
             const restoredAt = new Date().toISOString();
             db.transaction(() => {

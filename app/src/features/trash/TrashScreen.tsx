@@ -1,21 +1,27 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ConversationSummary } from '../../core/db/repositories/conversations';
+import { RETENTION_DAYS } from '../../core/sync/purgeTrash';
 import {
   AppText,
-  BtnForestFull,
+  BtnOutline,
   BtnSubtle,
   Col,
   COLORS,
+  Dialog,
   FONTS,
   FrostedCard,
   GreenTopCell,
+  Icon,
+  Row,
+  Screen,
   SPACING,
+  StatusBadge,
   useLanguage,
   useT,
 } from '../../ui';
-import type { ConversationSummary } from '../../core/db/repositories/conversations';
-import { RETENTION_DAYS } from '../../core/sync/purgeTrash';
 import type { Language } from '../../ui/i18n/strings';
+import type { ScanSummary } from '../viewModels';
 
 export interface TrashItem {
   id: string;
@@ -28,12 +34,23 @@ export interface TrashItem {
 
 export interface TrashScreenProps {
   conversations?: ConversationSummary[];
+  scans?: ScanSummary[];
   trashedItems?: TrashItem[];
   onRestore: (uuids: string[]) => Promise<void> | void;
   onDeleteForever?: (uuids: string[]) => Promise<void>;
+  onRestoreScan?: (uuids: string[]) => Promise<void> | void;
+  onDeleteScanForever?: (uuids: string[]) => Promise<void>;
   now?: () => Date;
   onBack?: () => void;
   language?: Language;
+}
+
+interface NormalizedTrashRow {
+  kind: 'scan' | 'chat';
+  id: string;
+  title: string;
+  retentionLabel: string;
+  fruitKey?: string | null;
 }
 
 function daysLeft(deletedAt: string, now: Date): number {
@@ -42,10 +59,20 @@ function daysLeft(deletedAt: string, now: Date): number {
   return Math.max(0, remaining);
 }
 
+function localizedScanTitle(scan: ScanSummary, isFil: boolean, fallback: string): string {
+  if (isFil && scan.fruitNameFil) return scan.fruitNameFil;
+  if (!isFil && scan.fruitNameEn) return scan.fruitNameEn;
+  return scan.title || fallback;
+}
+
 export function TrashScreen({
   conversations = [],
+  scans = [],
   trashedItems,
   onRestore,
+  onDeleteForever,
+  onRestoreScan,
+  onDeleteScanForever,
   now = () => new Date(),
   onBack,
   language,
@@ -55,217 +82,316 @@ export function TrashScreen({
   const currentLang = language ?? contextLang;
   const isFil = currentLang === 'FIL';
 
-  const [restoring, setRestoring] = useState(false);
-  const [failedRestoreId, setFailedRestoreId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<NormalizedTrashRow | null>(null);
 
-  // Normalize items from either trashedItems or conversations
-  const items = useMemo(() => {
-    if (trashedItems && trashedItems.length > 0) {
+  const scanRows = useMemo<NormalizedTrashRow[]>(
+    () =>
+      scans.map(scan => {
+        const days = daysLeft(scan.deletedAt ?? scan.createdAtIso ?? now().toISOString(), now());
+        return {
+          kind: 'scan',
+          id: scan.id,
+          title: localizedScanTitle(scan, isFil, t.unknownFruit),
+          retentionLabel: t.daysLeft(days),
+          fruitKey: scan.fruitKey,
+        };
+      }),
+    [scans, isFil, now, t],
+  );
+
+  const chatRows = useMemo<NormalizedTrashRow[]>(() => {
+    if (trashedItems && trashedItems.length > 0 && conversations.length === 0) {
       return trashedItems.map(it => ({
+        kind: 'chat',
         id: it.id,
         title: (isFil && it.title) || it.titleEn || it.title,
-        deletedDate: (isFil ? it.deletedDateFil : it.deletedDateEn) || it.deletedDate || (isFil ? 'Tinanggal kamakailan' : 'Recently deleted'),
+        retentionLabel:
+          (isFil ? it.deletedDateFil : it.deletedDateEn) ||
+          it.deletedDate ||
+          t.daysLeft(RETENTION_DAYS),
       }));
     }
     return conversations.map(c => {
       const days = daysLeft(c.deletedAt ?? c.updatedAt, now());
       return {
+        kind: 'chat',
         id: c.uuid,
         title: c.title,
-        deletedDate: t.daysLeft(days),
+        retentionLabel: t.daysLeft(days),
       };
     });
   }, [trashedItems, conversations, isFil, now, t]);
 
-  const handleSingleRestore = async (id: string) => {
-    if (restoring) return;
-    setRestoring(true);
-    setFailedRestoreId(null);
+  const totalCount = scanRows.length + chatRows.length;
+
+  const handleRestoreRow = async (row: NormalizedTrashRow) => {
+    if (busy) return;
+    setBusy(true);
+    setFailedId(null);
     try {
-      const maybePromise = onRestore([id]);
-      if (maybePromise instanceof Promise) await maybePromise;
+      const action = row.kind === 'scan' ? onRestoreScan : onRestore;
+      if (action) {
+        const res = action([row.id]);
+        if (res instanceof Promise) await res;
+      }
     } catch {
-      setFailedRestoreId(id);
+      setFailedId(row.id);
     } finally {
-      setRestoring(false);
+      setBusy(false);
     }
   };
 
-  const backAction = (
-    <BtnSubtle
-      label={`← ${isFil ? 'Bumalik' : 'Back'}`}
-      textColor="#ffffff"
-      onPress={onBack}
-      accessibilityLabel={t.goBack}
-      style={styles.backBtn}
-    />
-  );
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete || busy) return;
+    const target = pendingDelete;
+    setBusy(true);
+    setFailedId(null);
+    try {
+      const action = target.kind === 'scan' ? onDeleteScanForever : onDeleteForever;
+      if (action) {
+        await action([target.id]);
+      }
+      setPendingDelete(null);
+    } catch {
+      setPendingDelete(null);
+      setFailedId(target.id);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const renderSection = (sectionTitle: string, rows: NormalizedTrashRow[]) => {
+    if (rows.length === 0) return null;
+    return (
+      <Col gap={SPACING.sm}>
+        <AppText variant="secondarySemi" color={COLORS.textSecondary} accessibilityRole="header">
+          {sectionTitle}
+        </AppText>
+        <Col accessibilityRole="list" accessibilityLiveRegion="polite" gap={SPACING.sm}>
+          {rows.map(row => {
+            const hasFailed = failedId === row.id;
+            const canDelete =
+              row.kind === 'scan' ? Boolean(onDeleteScanForever) : Boolean(onDeleteForever);
+
+            return (
+              <FrostedCard key={`${row.kind}-${row.id}`} style={styles.itemCard}>
+                <Col gap={SPACING.sm}>
+                  <Col style={styles.rowInfo} gap={4}>
+                    <Text style={styles.itemTitle} numberOfLines={2}>
+                      {row.title}
+                    </Text>
+                    <StatusBadge variant="sample" label={row.retentionLabel} />
+                  </Col>
+
+                  <Row gap={SPACING.sm} align="center">
+                    <BtnOutline
+                      label={hasFailed ? t.retry : t.restore}
+                      disabled={busy}
+                      accessibilityLabel={hasFailed ? t.retry : `${t.restore} ${row.title}`}
+                      onPress={() => void handleRestoreRow(row)}
+                      style={styles.restoreBtn}
+                    />
+                    {canDelete ? (
+                      <BtnOutline
+                        label={t.deleteForever}
+                        disabled={busy}
+                        accessibilityLabel={`${t.deleteForever} ${row.title}`}
+                        onPress={() => setPendingDelete(row)}
+                        style={styles.deleteBtn}
+                        textStyle={styles.deleteBtnText}
+                      />
+                    ) : null}
+                  </Row>
+                </Col>
+              </FrostedCard>
+            );
+          })}
+        </Col>
+      </Col>
+    );
+  };
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      {/* 1:1 Prototype Green Top Cell */}
-      <GreenTopCell
-        title={isFil ? 'Basurahan (Trash)' : 'Trash Manager'}
-        subtitle={isFil ? '15-Araw na soft-delete bago tuluyang burahin' : '15-Day retention policy before permanent purge'}
-        rightAction={backAction}
-      />
+    <Screen testID="trash-screen">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
+        <GreenTopCell
+          title={t.titleTrash}
+          subtitle={t.trashSubtitle}
+          rightAction={
+            onBack ? (
+              <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+                label={t.goBack}
+                onPress={onBack}
+                accessibilityLabel={t.goBack}
+              />
+            ) : undefined
+          }
+        />
 
-      {/* 1:1 Prototype Notice Card */}
-      <FrostedCard surfaceColor="#fff5f5" style={styles.noticeCard}>
-        <Text style={styles.noticeText}>
-          {isFil
-            ? 'Tandaan: Ang mga usapan lamang ang sakop ng soft-delete sa kasalukuyang sistema. Ang mga litrato ay permanenteng binubura kapag tinanggal sa history.'
-            : 'Notice: Only chat conversations support soft-delete retention. Local photo captures are purged immediately when deleted.'}
-        </Text>
-      </FrostedCard>
-
-      {/* Trashed Items List / Empty State */}
-      {items.length === 0 ? (
-        <FrostedCard style={styles.emptyCard}>
-          <Text
-            style={styles.emptyText}
-            accessibilityRole="text"
-            role="status"
-            accessibilityLiveRegion="polite"
-          >
-            {isFil ? 'Walang laman ang basurahan.' : 'Trash is empty.'}
+        <FrostedCard
+          accentBorder="amber"
+          style={styles.noticeCard}
+        >
+          <Text style={styles.noticeHeading}>
+            {isFil ? '15-Araw na Patakaran sa Pagbura' : 'Shared 15-Day Retention Policy'}
           </Text>
+          <AppText
+            variant="secondary"
+            color="#78350f"
+            style={styles.justified}
+          >
+            {t.trashRetentionNotice}
+          </AppText>
         </FrostedCard>
-      ) : (
-        <Col gap={SPACING.sm}>
-          {failedRestoreId ? (
-            <AppText variant="sm" color={COLORS.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-              {t.localErrorGeneric}
-            </AppText>
-          ) : null}
 
-          <Col accessibilityRole="list" accessibilityLiveRegion="polite" gap={6}>
-            {items.map(item => {
-              const hasFailed = failedRestoreId === item.id;
-              return (
-                <FrostedCard key={item.id} style={styles.itemCard}>
-                  <View style={styles.itemRow}>
-                    <View style={styles.itemInfo}>
-                      <Text style={styles.itemTitle}>
-                        {item.title}
-                      </Text>
-                      <Text style={styles.itemDate}>
-                        {item.deletedDate}
-                      </Text>
-                    </View>
+        {failedId ? (
+          <FrostedCard
+            surfaceColor={COLORS.errorSurface}
+            accentBorder="severe"
+          >
+            <View accessibilityRole="alert" accessibilityLiveRegion="assertive">
+              <AppText
+                variant="secondarySemi"
+                color={COLORS.error}
+                style={styles.justified}
+              >
+                {t.localErrorGeneric}
+              </AppText>
+            </View>
+          </FrostedCard>
+        ) : null}
 
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={hasFailed ? t.retry : `${isFil ? 'Ibalik' : 'Restore'} ${item.title}`}
-                      onPress={() => void handleSingleRestore(item.id)}
-                      disabled={restoring}
-                      style={styles.restoreBtn}
-                    >
-                      <Text style={styles.restoreBtnText}>
-                        {hasFailed ? t.retry : (isFil ? 'Ibalik' : 'Restore')}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </FrostedCard>
-              );
-            })}
+        {totalCount === 0 ? (
+          <FrostedCard testID="empty-state" style={styles.emptyCard}>
+            <Col gap={SPACING.xs} style={styles.emptyTextCol}>
+              <AppText variant="heading" accessibilityRole="header">
+                {t.trashEmpty}
+              </AppText>
+              <AppText
+                variant="body"
+                color={COLORS.textSecondary}
+                style={styles.justified}
+              >
+                {t.trashRetentionNotice}
+              </AppText>
+            </Col>
+          </FrostedCard>
+        ) : (
+          <Col gap={SPACING.lg}>
+            {renderSection(t.trashScansSection, scanRows)}
+            {renderSection(t.trashChatsSection, chatRows)}
           </Col>
-        </Col>
-      )}
+        )}
+      </ScrollView>
 
-      {/* 1:1 Prototype Bottom CTA */}
-      <BtnForestFull
-        label={`← ${isFil ? 'Bumalik sa Account' : 'Back to Account'}`}
-        onPress={onBack}
-        accessibilityLabel={`← ${isFil ? 'Bumalik sa Account' : 'Back to Account'}`}
-        style={styles.bottomCta}
+      <Dialog
+        visible={pendingDelete !== null}
+        title={t.deleteForever}
+        body={
+          pendingDelete
+            ? `${pendingDelete.title}: ${t.trashDeleteConfirmBody}`
+            : t.trashDeleteConfirmBody
+        }
+        confirmLabel={t.deleteForever}
+        cancelLabel={t.cancel}
+        destructive
+        loading={busy}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setPendingDelete(null)}
+        testID="trash-delete-dialog"
       />
-    </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f2f6f3',
   },
   container: {
     flexGrow: 1,
-    backgroundColor: '#f2f6f3',
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
+    padding: 14,
+    paddingBottom: SPACING.xl,
+    gap: 12,
   },
   backBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderRadius: 999,
     minHeight: 48,
-    justifyContent: 'center',
+    minWidth: 48,
     paddingHorizontal: 12,
   },
   noticeCard: {
-    borderColor: '#fecaca',
-    borderWidth: 1,
     padding: 14,
+    gap: 4,
   },
-  noticeText: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontFamily: FONTS.regular,
-    color: '#991b1b',
-  },
-  emptyCard: {
-    padding: SPACING.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyText: {
-    textAlign: 'center',
+  noticeHeading: {
     fontSize: 13,
-    fontFamily: FONTS.medium,
-    color: '#64748b',
-    paddingVertical: 12,
-  },
-  itemCard: {
-    padding: 12,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  itemInfo: {
-    flex: 1,
-    marginRight: 10,
-  },
-  itemTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#1e293b',
-  },
-  itemDate: {
-    fontSize: 11,
-    fontFamily: FONTS.medium,
-    color: '#dc2626',
-    marginTop: 2,
-  },
-  restoreBtn: {
-    backgroundColor: '#eaf4ed',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minHeight: 48,
-    minWidth: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  restoreBtnText: {
-    color: '#154d2e',
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
-    fontSize: 13,
+    color: '#92400e',
   },
-  bottomCta: {
-    marginTop: 8,
+  emptyCard: {
+    padding: SPACING.lg,
+  },
+  emptyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#eaf4ed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTextCol: {
+    alignSelf: 'stretch',
+  },
+  itemCard: {
+    padding: 14,
+  },
+  chatThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#eaf4ed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  rowInfo: {
+    flex: 1,
+  },
+  itemTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
+  },
+  restoreBtn: {
+    flex: 1,
+    width: undefined,
+    minHeight: 48,
+  },
+  deleteBtn: {
+    flex: 1,
+    width: undefined,
+    minHeight: 48,
+    borderColor: '#b91c1c',
+  },
+  deleteBtnText: {
+    color: '#b91c1c',
+  },
+  flexText: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
   },
 });

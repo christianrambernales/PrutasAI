@@ -27,53 +27,45 @@ describe('Redesign Guidance (Stage 8)', () => {
   });
 
   describe('HistoryScreen', () => {
-    it('renders 3 prototype default scan records without offline banner, group headers, secondary finding badge, or total count footer', async () => {
-      const onOpenScan = jest.fn();
-      const onBackHome = jest.fn();
+    it('renders honest empty state when nothing is stored instead of mock Carabao or Lakatan records', async () => {
+      const onScan = jest.fn();
 
       await render(
         <LanguageProvider language="EN">
           <HistoryScreen
-            groups={[{ label: 'TODAY', scans: [] }]}
+            groups={[]}
             allCount={0}
             filters={[
-              { key: 'All', label: 'All (3)' },
-              { key: 'mango', label: '🥭 Mangga' },
-              { key: 'banana', label: '🍌 Saging' },
-              { key: 'papaya', label: '🍈 Papaya' },
+              { key: 'All', label: 'All' },
+              { key: 'mango', label: 'Mango' },
+              { key: 'banana', label: 'Banana' },
+              { key: 'papaya', label: 'Papaya' },
             ]}
             activeFilterKey="All"
-            totalLabel="3 scans stored on device"
+            totalLabel="0 scans"
             query={null}
             offline={true}
             onChangeQuery={jest.fn()}
             onFilter={jest.fn()}
-            onOpenScan={onOpenScan}
-            onBackHome={onBackHome}
+            onOpenScan={jest.fn()}
+            onScan={onScan}
           />
         </LanguageProvider>,
       );
 
-      expect(screen.getByText('Scan History')).toBeTruthy();
-      expect(screen.getByText('Carabao Mango')).toBeTruthy();
-      expect(screen.getByText('Lakatan Banana')).toBeTruthy();
-      expect(screen.getByText('Red Lady Papaya')).toBeTruthy();
-      expect(screen.getByText('SCAN-2026-0042 • Today • 9:15 AM')).toBeTruthy();
-      expect(screen.getByText('SCAN-2026-0039 • Yesterday • 3:40 PM')).toBeTruthy();
-      expect(screen.getByText('SCAN-2026-0031 • Oct 5, 2026 • 10:12 AM')).toBeTruthy();
+      expect(screen.getByText('History')).toBeTruthy();
+      expect(screen.getByText('No scans yet')).toBeTruthy();
+      expect(screen.queryByText(/Carabao Mango/)).toBeNull();
+      expect(screen.queryByText(/Lakatan Banana/)).toBeNull();
+      expect(screen.queryByText(/Red Lady Papaya/)).toBeNull();
 
-      expect(screen.queryByText('TODAY')).toBeNull();
-      expect(screen.queryByText('3 scans stored on device')).toBeNull();
-      expect(screen.queryByText(/Saved on this device while offline/i)).toBeNull();
-      expect(screen.queryByText('Not analyzed')).toBeNull();
-
-      await fireEvent.press(screen.getByRole('button', { name: 'Carabao Mango' }));
-      expect(onOpenScan).toHaveBeenCalledWith('SCAN-2026-0042');
+      await fireEvent.press(screen.getByRole('button', { name: 'Open camera' }));
+      expect(onScan).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('ClimateScreen', () => {
-    it('renders prototype v2 climate screen when no location is set', async () => {
+    it('renders No location set honestly when no location is saved', async () => {
       const onChangeLocation = jest.fn();
       const onBackHome = jest.fn();
 
@@ -97,26 +89,20 @@ describe('Redesign Guidance (Stage 8)', () => {
       );
 
       expect(screen.getByText('Climate & Suitability')).toBeTruthy();
-      expect(screen.getByText('📍 Davao City, Region XI')).toBeTruthy();
-      expect(screen.getByText('Mango: Highly Suitable')).toBeTruthy();
-      expect(screen.getByText('78%')).toBeTruthy();
-      expect(screen.getByText('1.4 mm')).toBeTruthy();
-      expect(screen.getByText('32 m')).toBeTruthy();
-      expect(screen.getByText('12-Month Rainfall Normals')).toBeTruthy();
-      expect(screen.getByText('1991–2020 Baseline')).toBeTruthy();
-      expect(screen.queryByText('No location set')).toBeNull();
+      expect(screen.getByText('No location set')).toBeTruthy();
+      expect(screen.queryByText(/Davao City/)).toBeNull();
 
-      await fireEvent.press(screen.getByRole('button', { name: /Change location/i }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Choose a location' }));
       expect(onChangeLocation).toHaveBeenCalledTimes(1);
 
-      await fireEvent.press(screen.getByRole('button', { name: /Back to Home/i }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
       expect(onBackHome).toHaveBeenCalledTimes(1);
     });
 
-    it('renders 1-to-1 prototype suitability and metrics without legacy evidence or fruit chips', async () => {
+    it('renders suitability, Sample provisional disclosure, Open-Meteo attribution, and rainfall chart', async () => {
       const onChangeLocation = jest.fn();
       const insufficientSuitability: Suitability = {
-        fruitEmoji: '🥭',
+        fruitEmoji: '',
         fruitName: 'Mango',
         verdict: 'insufficient_data',
         headline: 'Not enough data',
@@ -161,26 +147,24 @@ describe('Redesign Guidance (Stage 8)', () => {
       );
 
       expect(screen.getByText('Climate & Suitability')).toBeTruthy();
-      expect(screen.getByText('Mango: Highly Suitable')).toBeTruthy();
-      expect(screen.getByText('Induction Season')).toBeTruthy();
+      expect(screen.getByText('Not enough data')).toBeTruthy();
+      expect(screen.getAllByText('Sample').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('74%')).toBeTruthy();
       expect(screen.getByText('2.5 mm')).toBeTruthy();
       expect(screen.getByText('21 m')).toBeTruthy();
-      expect(screen.getByText('12-Month Rainfall Normals')).toBeTruthy();
-      expect(screen.getByText('1991–2020 Baseline')).toBeTruthy();
-      expect(screen.queryByText('Cached · 2 h ago')).toBeNull();
-      expect(screen.queryByText(preview.CLIMATE.coordsLabel)).toBeNull();
-      expect(screen.queryByText('Mean temperature')).toBeNull();
-      expect(screen.queryByText('Annual total')).toBeNull();
+      expect(screen.getByText('Monthly rainfall mean (5 years)')).toBeTruthy();
+      expect(screen.getByText('View as table')).toBeTruthy();
+      expect(screen.getAllByText(/Open-Meteo/i).length).toBeGreaterThanOrEqual(1);
 
       await fireEvent.press(screen.getByRole('button', { name: /Change location/ }));
       expect(onChangeLocation).toHaveBeenCalledTimes(1);
     });
 
-    it('renders localized Filipino climate cards matching prototype v2', async () => {
+    it('renders localized Filipino climate cards with Open-Meteo attribution and table toggle', async () => {
       const filSuitability: Suitability = {
         ...preview.SUITABILITY,
         verdict: 'potentially_suitable',
+        provisional: true,
         evidence: [
           {
             label: 'Mean temperature',
@@ -212,11 +196,9 @@ describe('Redesign Guidance (Stage 8)', () => {
       );
 
       expect(screen.getByText('Panahon & Kaangkupan')).toBeTruthy();
-      expect(screen.getByText('Mangga: Angkop sa Kasalukuyan')).toBeTruthy();
-      expect(screen.getByText('Dry Period')).toBeTruthy();
-      expect(screen.getByText('12-Buwang Karaniwang Ulan (Open-Meteo Normals)')).toBeTruthy();
-      expect(screen.getByText('← Bumalik sa Home')).toBeTruthy();
-      expect(screen.queryByText('(Pinakamainam)')).toBeNull();
+      expect(screen.getByText('Karaniwang ulan bawat buwan (5 taon)')).toBeTruthy();
+      expect(screen.getByText('Tingnan bilang talahanayan')).toBeTruthy();
+      expect(screen.getAllByText(/Open-Meteo/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -244,9 +226,9 @@ describe('Redesign Guidance (Stage 8)', () => {
       );
 
       expect(screen.getByText('Select Location')).toBeTruthy();
-      expect(screen.getByText('Coarse location for climate suitability')).toBeTruthy();
+      expect(screen.getByText(/rounded to two decimal places/i)).toBeTruthy();
       expect(screen.getByText('City or Municipality')).toBeTruthy();
-      expect(screen.queryByText(/Coordinates are stored rounded/)).toBeNull();
+      expect(screen.getByText('Indang, Cavite')).toBeTruthy();
 
       // Device GPS button
       const gpsButton = screen.getByRole('button', { name: 'Use my location' });
@@ -341,7 +323,7 @@ describe('Redesign Guidance (Stage 8)', () => {
           <VarietyInfoScreen
             fruit={{
               key: 'mango',
-              emoji: '🥭',
+              emoji: '',
               nameEn: 'Mango',
               nameFil: 'Mangga',
               varietyCount: 2,
@@ -362,26 +344,29 @@ describe('Redesign Guidance (Stage 8)', () => {
         </LanguageProvider>,
       );
 
-      expect(screen.getByText('🥭 Carabao Mango')).toBeTruthy();
-      expect(screen.getByText('Mangifera indica L.')).toBeTruthy();
-      expect(screen.getByText('Agronomic Thresholds')).toBeTruthy();
-      expect(screen.getByText('24°C – 32°C')).toBeTruthy();
-      expect(screen.getByText('1,500 – 2,200 mm')).toBeTruthy();
-      expect(screen.getByText('0 – 600m ASL')).toBeTruthy();
-      expect(screen.getByText('5.5 – 7.5')).toBeTruthy();
-      expect(screen.getByText('Key Vulnerabilities')).toBeTruthy();
+      expect(screen.getByTestId('variety-info-top-cell')).toBeTruthy();
+      expect(screen.getByText('Crop Encyclopedia')).toBeTruthy();
+      expect(screen.getAllByText('Mango').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('Mangifera indica')).toBeTruthy();
+      expect(screen.getByText('Growing conditions')).toBeTruthy();
+      expect(screen.getByText('24–30 °C')).toBeTruthy();
+      expect(screen.getByText('1,000–2,000 mm')).toBeTruthy();
+      expect(screen.getByText('below 600 m')).toBeTruthy();
+      expect(screen.getByText('Diseases')).toBeTruthy();
       expect(screen.getByText(/Anthracnose/)).toBeTruthy();
+      expect(screen.getAllByText('Sample').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('Sources')).toBeTruthy();
+      expect(screen.getByText('PCAARRD-DOST Mango ISP')).toBeTruthy();
 
-      expect(screen.queryByText('Unverified')).toBeNull();
-      expect(screen.queryByText(/Awaiting agriculturist sign-off/)).toBeNull();
-      expect(screen.queryByText('Identified by the model')).toBeNull();
-      expect(screen.queryByText('Information only')).toBeNull();
-      expect(screen.queryByText('Sources & Citations')).toBeNull();
+      expect(screen.queryByText(/Carabao|Pico|Lakatan|Saba|Solo/i)).toBeNull();
+      expect(screen.queryByText('Carabao')).toBeNull();
+      expect(screen.queryByText('Pico')).toBeNull();
+      expect(screen.queryByText('Lakatan')).toBeNull();
 
-      await fireEvent.press(screen.getByRole('tab', { name: '🍌 Banana' }));
+      await fireEvent.press(screen.getByRole('tab', { name: 'Banana' }));
       expect(onSelectCrop).toHaveBeenCalledWith('banana');
 
-      await fireEvent.press(screen.getByRole('button', { name: 'Scan this Crop' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Scan a fruit' }));
       expect(onScanCrop).toHaveBeenCalledTimes(1);
     });
 
@@ -404,8 +389,8 @@ describe('Redesign Guidance (Stage 8)', () => {
         </LanguageProvider>,
       );
 
-      expect(screen.getByText('Missing local content')).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: 'Go back' }));
+      expect(screen.getByText('Unknown fruit')).toBeTruthy();
+      await fireEvent.press(screen.getAllByRole('button', { name: 'Go back' })[0]);
       expect(onBack).toHaveBeenCalledTimes(1);
     });
   });

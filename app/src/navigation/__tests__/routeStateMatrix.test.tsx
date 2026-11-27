@@ -22,6 +22,7 @@ const LIVE_ROUTES: ExhaustiveRouteName = {
   varietyInfo: true,
   monitoring: true,
   settings: true,
+  privacy: true,
   modelStatus: true,
   locationPicker: true,
   account: true,
@@ -39,7 +40,7 @@ test('Exhaustive tab matrix', () => {
 });
 
 test('Exhaustive route matrix', () => {
-  expect(Object.keys(LIVE_ROUTES)).toHaveLength(16);
+  expect(Object.keys(LIVE_ROUTES)).toHaveLength(17);
 });
 
 describe('Climate route states', () => {
@@ -53,17 +54,17 @@ describe('Climate route states', () => {
     return { tree, text: textOf(tree.root), shell };
   }
 
-  test('no-location state renders prototype default location with Change location action', () => {
+  test('no-location state shows No location set with Choose a location action', () => {
     const { text, tree, shell } = renderClimate(s => {
       s.app.savedLocation = null;
       s.nav.push = jest.fn();
     });
     expect(text).toContain('Climate & Suitability');
-    expect(text).toContain('Davao City, Region XI');
-    expect(text).not.toContain('No location set');
+    expect(text).toContain('No location set');
+    expect(text).not.toContain('Davao City, Region XI');
     
     act(() => {
-      findPressable(tree, 'Change location').props.onPress();
+      findPressable(tree, 'Choose a location').props.onPress();
     });
     expect(shell.nav.push).toHaveBeenCalledWith({ name: 'locationPicker' });
   });
@@ -75,12 +76,12 @@ describe('Climate route states', () => {
       s.climate.snapshot = null;
       s.climate.normals = null;
     });
-    expect(text).toContain('Fetching current conditions');
+    expect(text).toContain('Fetching weather');
     // Ensure we don't invent a positive verdict during loading
-    expect(text).not.toContain('You can grow');
+    expect(text).not.toContain('Suitable');
   });
 
-  test('current-data unavailable with local/historical explanation and sanitized error', () => {
+  test('current-data unavailable with sanitized error and retry action', () => {
     const { text, tree, shell } = renderClimate(s => {
       s.app.savedLocation = { latitude: 14.5, longitude: 121, label: 'Manila' };
       s.climate.climate.status = 'error';
@@ -89,7 +90,7 @@ describe('Climate route states', () => {
       s.climate.climate.refresh = jest.fn();
     });
     expect(text).toContain('Climate data unavailable');
-    expect(text).toContain('Could not reach the climate service');
+    expect(text).toContain('Provider error 500');
     expect(text).not.toContain('private.example');
     
     act(() => {
@@ -116,7 +117,7 @@ describe('Climate route states', () => {
       };
     });
     expect(text).toContain('Climate data unavailable');
-    expect(text).toContain('Showing the last reading');
+    expect(text).toContain('30°C');
     expect(text).toContain('2 h ago');
   });
 });
@@ -140,7 +141,7 @@ describe('VarietyInfo route states', () => {
       s.data.fruits = [];
       s.nav.back = jest.fn();
     });
-    expect(text).toContain('Missing local content');
+    expect(text).toContain('Unknown fruit');
     
     act(() => {
       findPressable(tree, 'Go back').props.onPress();
@@ -148,25 +149,26 @@ describe('VarietyInfo route states', () => {
     expect(shell.nav.back).toHaveBeenCalled();
   });
 
-  test('known crop route wires selectedCrop, onSelectCrop, onScanCrop, and onBackHome', () => {
+  test('known crop route wires selectedCrop, onSelectCrop, onScanCrop, and back', () => {
     const { text, tree, shell } = renderVarietyInfo('papaya', s => {
       s.data.fruits = [
         { key: 'papaya', emoji: '🍈', nameEn: 'Papaya', nameFil: 'Papaya', varietyCount: 2 },
       ];
       s.nav.replace = jest.fn();
       s.nav.push = jest.fn();
-      s.nav.selectTab = jest.fn();
+      s.nav.back = jest.fn();
     });
-    expect(text).toContain('Red Lady Papaya');
-    expect(text).toContain('Agronomic Thresholds');
+    expect(text).toContain('Papaya');
+    expect(text).toContain('Growing conditions');
+    expect(text).not.toContain('Red Lady');
 
     act(() => {
-      findPressable(tree, '🍌 Banana').props.onPress();
-      findPressable(tree, 'Scan this Crop').props.onPress();
-      findPressable(tree, '← Home').props.onPress();
+      findPressable(tree, 'Banana').props.onPress();
+      findPressable(tree, 'Scan a fruit').props.onPress();
+      findPressable(tree, 'Go back').props.onPress();
     });
     expect(shell.nav.replace).toHaveBeenCalledWith({ name: 'varietyInfo', fruitKey: 'banana' });
     expect(shell.nav.push).toHaveBeenCalledWith({ name: 'capture' });
-    expect(shell.nav.selectTab).toHaveBeenCalledWith('home');
+    expect(shell.nav.back).toHaveBeenCalled();
   });
 });

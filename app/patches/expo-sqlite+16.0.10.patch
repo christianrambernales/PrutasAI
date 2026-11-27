@@ -2,12 +2,22 @@ diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-s
 index 7fba380..1613571 100644
 --- a/node_modules/expo-sqlite/web/WorkerChannel.ts
 +++ b/node_modules/expo-sqlite/web/WorkerChannel.ts
-@@ -40,7 +40,29 @@ export function sendWorkerResult({
+@@ -15,6 +15,9 @@ const PENDING = 1;
+ const RESOLVED = 2;
+ 
+ let hasWarnedSync = false;
++const SYNC_RESULT_BUFFER_BYTES = 32 * 1024 * 1024;
++let sharedLockBuffer: SharedArrayBuffer | null = null;
++let sharedResultBuffer: SharedArrayBuffer | null = null;
+ 
+ /**
+  * For worker to send result to the main thread.
+@@ -40,7 +43,29 @@ export function sendWorkerResult({
      const resultJson = error != null ? serialize({ error }) : serialize({ result });
      const resultBytes = new TextEncoder().encode(resultJson);
      const length = resultBytes.length;
 -    resultArray.set(new Uint32Array([length]), 0);
-+    // The result buffer is a fixed 1 MiB SharedArrayBuffer with a 4-byte length
++    // The result buffer is a fixed SharedArrayBuffer with a 4-byte length
 +    // header. Without this check an oversized payload makes the `set` below
 +    // throw *inside the worker*, so RESOLVED is never stored and the main
 +    // thread busy-waits until it reports "Sync operation timeout" — which
@@ -33,9 +43,24 @@ index 7fba380..1613571 100644
      resultArray.set(resultBytes, 4);
      Atomics.store(lock, 0, RESOLVED);
    } else {
-@@ -123,7 +145,12 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
+@@ -103,9 +128,12 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
+   }
+ 
+   const id = messageId++;
+-  const lockBuffer = new SharedArrayBuffer(4);
++  const lockBuffer = (sharedLockBuffer ??= new SharedArrayBuffer(4));
+   const lock = new Int32Array(lockBuffer);
+-  const resultBuffer = new SharedArrayBuffer(1024 * 1024);
++  // Reuse a 32 MiB SharedArrayBuffer across synchronous calls so multi-row
++  // queries containing inline web photo data URIs do not overflow the upstream
++  // 1 MiB ceiling, without allocating a new buffer per query.
++  const resultBuffer = (sharedResultBuffer ??= new SharedArrayBuffer(SYNC_RESULT_BUFFER_BYTES));
+   const resultArray = new Uint8Array(resultBuffer);
+ 
+   Atomics.store(lock, 0, PENDING);
+@@ -123,7 +151,12 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
      ++i;
-
+ 
      if (useAtomicsPause) {
 -      if (i > 1_000_000) {
 +      // 1_000_000 Atomics.pause() calls measure ~38ms in Chromium, which is not

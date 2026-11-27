@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
-import { AppText, Button, Col, COLORS, RADIUS, Row, Section, SPACING, useT } from '../../ui';
+import { StyleSheet, View } from 'react-native';
+import {
+  AppText,
+  BtnForestFull,
+  BtnOutline,
+  Col,
+  COLORS,
+  ErrorSummary,
+  FrostedCard,
+  GreenTopCell,
+  Icon,
+  Row,
+  Section,
+  SPACING,
+  useT,
+} from '../../ui';
 
 export interface LanguagePickScreenProps {
   onPick: (language: 'EN' | 'FIL') => void | Promise<void>;
@@ -26,88 +40,78 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
   };
 
   return (
-    <Section gap={SPACING.lg}>
-      <AppText variant="smSemi" color={COLORS.textSecondary}>{t.onboardingStepLanguage}</AppText>
-      <Col gap={SPACING.xs}>
-        <AppText variant="xl" color={COLORS.primary} accessibilityRole="header">{t.onboardingChooseLanguage}</AppText>
-      </Col>
-      <AppText variant="sm" color={COLORS.textSecondary}>
+    <Section gap={SPACING.md}>
+      <GreenTopCell
+        title={t.onboardingChooseLanguage}
+        subtitle={t.onboardingStepLanguage}
+      />
+
+      <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
         {t.onboardingLanguageHint}
       </AppText>
 
-      <Pressable
+      <FrostedCard
+        accentBorder={selected === 'EN' ? 'forest' : 'none'}
+        surfaceColor="#ffffff"
         accessibilityRole="button"
         accessibilityLabel={t.languageEnglish}
         accessibilityState={{ selected: selected === 'EN', disabled: busy }}
         disabled={busy}
         onPress={() => setSelected('EN')}
-        style={({ pressed }) => [
-          styles.option,
-          selected === 'EN' ? styles.selectedOption : styles.unselectedOption,
-          { opacity: busy ? 0.5 : (pressed ? 0.85 : 1) },
-        ]}
+        style={[styles.option, selected === 'EN' && styles.optionSelected]}
       >
-        <Row gap={SPACING.sm + 2} align="center">
-          <AppText variant="lg">🇺🇸</AppText>
-          <Col gap={2} style={{ flex: 1 }}>
-            <AppText variant="mdSemi" color={selected === 'EN' ? COLORS.primaryDark : COLORS.text}>
-              {t.languageEnglish}
-            </AppText>
-            <AppText variant="xs" color={COLORS.textSecondary}>
-              English
-            </AppText>
-          </Col>
-        </Row>
-      </Pressable>
+        <Col gap={2} style={styles.flexRow}>
+          <AppText
+            variant="bodySemi"
+            color={selected === 'EN' ? '#154d2e' : COLORS.text}
+          >
+            {t.languageEnglish}
+          </AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            Clear agricultural terms & metrics
+          </AppText>
+        </Col>
+      </FrostedCard>
 
-      <Pressable
+      <FrostedCard
+        accentBorder={selected === 'FIL' ? 'forest' : 'none'}
+        surfaceColor="#ffffff"
         accessibilityRole="button"
         accessibilityLabel={t.languageFilipino}
         accessibilityState={{ selected: selected === 'FIL', disabled: busy }}
         disabled={busy}
         onPress={() => setSelected('FIL')}
-        style={({ pressed }) => [
-          styles.option,
-          selected === 'FIL' ? styles.selectedOption : styles.unselectedOption,
-          { opacity: busy ? 0.5 : (pressed ? 0.85 : 1) },
-        ]}
+        style={[styles.option, selected === 'FIL' && styles.optionSelected]}
       >
-        <Row gap={SPACING.sm + 2} align="center">
-          <AppText variant="lg">🇵🇭</AppText>
-          <Col gap={2} style={{ flex: 1 }}>
-            <AppText variant="mdSemi" color={selected === 'FIL' ? COLORS.primaryDark : COLORS.text}>
-              {t.languageFilipino}
-            </AppText>
-            <AppText variant="xs" color={COLORS.textSecondary}>
-              Filipino (Tagalog)
-            </AppText>
-          </Col>
-        </Row>
-      </Pressable>
-
-      {error && (
-        <Col gap={SPACING.sm}>
+        <Col gap={2} style={styles.flexRow}>
           <AppText
-            variant="smSemi"
-            color={COLORS.error}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="assertive"
+            variant="bodySemi"
+            color={selected === 'FIL' ? '#154d2e' : COLORS.text}
           >
-            {t.onboardingSaveFailed}
+            {t.languageFilipino}
           </AppText>
-          <Button label={t.retry} onPress={handleContinue} variant="secondary" />
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            Malinaw na gabay sa wikang Filipino
+          </AppText>
         </Col>
-      )}
+      </FrostedCard>
 
-      {selected && (
-        <Button
+      {error ? (
+        <Col gap={SPACING.sm}>
+          <ErrorSummary errors={[t.onboardingSaveFailed]} />
+          <BtnOutline label={t.retry} onPress={handleContinue} />
+        </Col>
+      ) : null}
+
+      {selected ? (
+        <BtnForestFull
           label={t.onboardingContinueToMode}
           onPress={handleContinue}
           disabled={busy}
         />
-      )}
+      ) : null}
       {busy ? (
-        <AppText variant="sm" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
+        <AppText variant="secondary" color={COLORS.textSecondary} center accessibilityLiveRegion="polite">
           {t.onboardingSaving}
         </AppText>
       ) : null}
@@ -116,22 +120,19 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
 }
 
 const styles = StyleSheet.create({
+  flexRow: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
+  },
   option: {
     minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: RADIUS.card,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
   },
-  selectedOption: {
-    backgroundColor: COLORS.primarySurface,
+  optionSelected: {
     borderWidth: 2,
-    borderColor: COLORS.primary,
-  },
-  unselectedOption: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: '#154d2e',
   },
 });

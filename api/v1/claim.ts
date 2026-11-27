@@ -1,10 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { handleClaim } from '../_lib/handlers/claim.js';
-import { bearerToken, clientIp, deviceIdOf, send } from '../_lib/http.js';
+import { bearerToken, clientIp, deviceIdOf, handlePreflight, send } from '../_lib/http.js';
 import { createRateStore } from '../_lib/rateStore.js';
 import { createSupabaseRateClient, serviceClient } from '../_lib/supabase.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (handlePreflight(req, res)) return;
   if (req.method !== 'POST') return send(res, { status: 405, body: { error: 'method not allowed' } });
 
   const url = process.env.SUPABASE_URL;

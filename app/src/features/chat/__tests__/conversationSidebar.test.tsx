@@ -2,6 +2,7 @@ import React from 'react';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { ConversationSidebar, isEdgeSwipe, opensSidebar, useEdgeSwipe } from '../ConversationSidebar';
 import { findPressable, press, pressables, textOf } from '../../../testing/interaction';
+import { IconButton } from '../../../ui';
 
 const CONVERSATIONS = [
   { uuid: 'c1', title: 'Banana care', createdAt: '2026-08-30T00:00:00.000Z', updatedAt: '2026-08-30T00:00:00.000Z', deletedAt: null },
@@ -57,7 +58,9 @@ test('the empty sidebar names Conversations and still offers a new conversation'
 test('direct trash button on each row calls onDelete with uuid immediately', () => {
   const onDelete = jest.fn();
   const { tree } = render({ onDelete });
-  const trashButtons = pressables(tree).filter(n => n.props.accessibilityLabel === 'Move to Trash');
+  const trashButtons = pressables(tree).filter(
+    n => n.type === IconButton && n.props.accessibilityLabel === 'Move to Trash',
+  );
   expect(trashButtons).toHaveLength(2);
   act(() => {
     trashButtons[0].props.onPress();

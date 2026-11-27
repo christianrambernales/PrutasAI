@@ -1,7 +1,13 @@
 import { canGoBack, currentRoute, initialNav, navReducer } from '../navState';
+import { tabItems } from '../render/tabs';
+import { strings } from '../../ui/i18n/strings';
 
 test('starts on the home tab with nothing pushed', () => {
   expect(initialNav).toEqual({ tab: 'home', stack: [] });
+});
+
+test('tab bar exposes Home, Monitoring, Chat, Account around the center Scan CTA', () => {
+  expect(tabItems(strings('EN')).map(i => i.key)).toEqual(['home', 'monitoring', 'chat', 'account']);
 });
 
 test('selecting a tab switches to it', () => {
@@ -70,7 +76,7 @@ test('routes carry the id the screen needs', () => {
   expect(currentRoute(state)).toEqual({ name: 'varietyInfo', fruitKey: 'mango' });
 });
 
-test.each(['history', 'climate', 'login', 'forgotPassword'] as const)('%s is a detail destination and Back restores Home', name => {
+test.each(['history', 'climate', 'login', 'forgotPassword', 'privacy'] as const)('%s is a detail destination and Back restores Home', name => {
   const state = navReducer(initialNav, { type: 'push', route: { name } });
   expect(currentRoute(state)).toEqual({ name });
   expect(navReducer(state, { type: 'back' })).toEqual(initialNav);

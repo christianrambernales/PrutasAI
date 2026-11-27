@@ -1,11 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { handleConversationMessages } from '../_lib/handlers/conversationMessages.js';
-import { bearerToken, clientIp, deviceIdOf, send } from '../_lib/http.js';
+import { bearerToken, clientIp, deviceIdOf, handlePreflight, send } from '../_lib/http.js';
 import { createRateStore } from '../_lib/rateStore.js';
 import { createSupabaseRateClient, serviceClient } from '../_lib/supabase.js';
 import { OwnershipConflictError } from '../_lib/validate.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (handlePreflight(req, res)) return;
   if (req.method !== 'POST') return send(res, { status: 405, body: { error: 'method not allowed' } });
 
   const url = process.env.SUPABASE_URL;
@@ -45,6 +46,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           p_text: row.text,
           p_verdict_json: row.verdict_json,
           p_created_at: row.created_at,
+          p_image_path: row.image_path ?? null,
+          p_scan_summary: row.scan_summary ?? null,
         });
         if (error) {
           if (

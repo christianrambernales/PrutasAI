@@ -1,10 +1,15 @@
 import type { SqlDriver } from '../db/driver';
-import { getScanPhotoForHardDelete, hardDeleteScan, listTrashedScans } from '../db/repositories/scans';
+import {
+  getScanPhotoForHardDelete,
+  hardDeleteScan,
+  type LocalAccountScope,
+} from '../db/repositories/scans';
 import type { PhotoStore } from '../files/photoStore';
 
 export interface PurgeScanTrashOptions {
   db: SqlDriver;
   photoStore: PhotoStore;
+  scope?: LocalAccountScope;
 }
 
 /**
@@ -15,8 +20,8 @@ export async function purgeScanTrash(
   uuid: string,
   options: PurgeScanTrashOptions
 ): Promise<void> {
-  const { db, photoStore } = options;
-  const photo = getScanPhotoForHardDelete(db, uuid);
+  const { db, photoStore, scope } = options;
+  const photo = getScanPhotoForHardDelete(db, uuid, scope);
   if (!photo) return; // Row doesn't exist
 
   if (photo.isOwned) {
@@ -29,7 +34,7 @@ export async function purgeScanTrash(
     }
   }
 
-  hardDeleteScan(db, uuid);
+  hardDeleteScan(db, uuid, scope);
 }
 
 /**

@@ -4,7 +4,17 @@
  */
 
 import type { SqlDriver } from '../db/driver';
-import { insertConversation, insertMessage, markConversationConflict, markMessageConflict } from '../db/repositories/conversations';
+import {
+  insertConversation,
+  insertMessage,
+  markConversationConflict,
+  markMessageConflict,
+  setMessageCloudImagePath,
+  setMessageLocalImageUri,
+} from '../db/repositories/conversations';
+import { ExpoPhotoStore } from '../files/expoPhotoStore';
+import type { PhotoStore } from '../files/photoStore';
+import { downloadChatPhotoToLocal } from '../sync/chatPhotoStorage';
 import { supabaseClient } from './supabase';
 
 export interface RemoteConversation {
@@ -22,6 +32,8 @@ export interface RemoteMessage {
   kind: string | null;
   text: string;
   verdict_json: unknown;
+  image_path?: string | null;
+  scan_summary?: string | null;
   created_at: string;
   updated_at?: string | null;
 }
@@ -32,6 +44,8 @@ export interface RestoreConversationsOptions {
   now?: () => Date;
   /** Verified session owner. Remote rows never supply ownership. */
   userId?: string;
+  photoStore?: PhotoStore;
+  downloadPhoto?: (params: { cloudPath: string; photoStore: PhotoStore }) => Promise<string | null>;
 }
 
 export interface RestoreReport {
@@ -49,15 +63,33 @@ async function defaultFetchRemote(): Promise<{ conversations: RemoteConversation
   if (conv.error) throw new Error(conv.error.message);
 
   const msg = await supabase.from('conversation_message')
-    .select('id, conversation_id, role, kind, text, verdict_json, created_at, updated_at')
+    .select('id, conversation_id, role, kind, text, verdict_json, image_path, scan_summary, created_at, updated_at')
     .order('created_at', { ascending: true });
-  if (msg.error) throw new Error(msg.error.message);
 
-  return { conversations: (conv.data ?? []) as RemoteConversation[], messages: (msg.data ?? []) as RemoteMessage[] };
+  let messages: RemoteMessage[];
+  if (msg.error && (msg.error.code === '42703' || /column .* does not exist/i.test(msg.error.message))) {
+    const fallback = await supabase.from('conversation_message')
+      .select('id, conversation_id, role, kind, text, verdict_json, created_at, updated_at')
+      .order('created_at', { ascending: true });
+    if (fallback.error) throw new Error(fallback.error.message);
+    messages = (fallback.data ?? []) as RemoteMessage[];
+  } else {
+    if (msg.error) throw new Error(msg.error.message);
+    messages = (msg.data ?? []) as RemoteMessage[];
+  }
+
+  return { conversations: (conv.data ?? []) as RemoteConversation[], messages };
 }
 
 export async function restoreConversations(options: RestoreConversationsOptions): Promise<RestoreReport> {
-  const { db, fetchRemote = defaultFetchRemote, now = () => new Date(), userId } = options;
+  const {
+    db,
+    fetchRemote = defaultFetchRemote,
+    now = () => new Date(),
+    userId,
+    photoStore = new ExpoPhotoStore(),
+    downloadPhoto = downloadChatPhotoToLocal,
+  } = options;
   const report: RestoreReport = { restored: 0, restoreFailed: false };
 
   let remote: { conversations: RemoteConversation[]; messages: RemoteMessage[] };
@@ -68,6 +100,16 @@ export async function restoreConversations(options: RestoreConversationsOptions)
     return report;
   }
 
+  const scope = userId ? { activeAccountId: userId } : undefined;
+  const tryDownloadPhoto = async (cloudPath: string | null | undefined): Promise<string | null> => {
+    if (!cloudPath) return null;
+    try {
+      return await downloadPhoto({ cloudPath, photoStore });
+    } catch {
+      return null;
+    }
+  };
+
   const syncedAt = now().toISOString();
   for (const c of remote.conversations) {
     const remoteUpdatedTime = Date.parse(c.updated_at);
@@ -76,14 +118,14 @@ export async function restoreConversations(options: RestoreConversationsOptions)
       'SELECT account_id, updated_at FROM conversation WHERE uuid = ?', [c.id],
     );
     if (!Number.isFinite(remoteUpdatedTime) || (remoteDeletedTime !== null && !Number.isFinite(remoteDeletedTime))) {
-      if (local && (!userId || local.account_id === userId)) markConversationConflict(db, c.id, 'invalid_remote_timestamp', userId ? { activeAccountId: userId } : undefined, syncedAt);
+      if (local && (!userId || local.account_id === userId)) markConversationConflict(db, c.id, 'invalid_remote_timestamp', scope, syncedAt);
       continue;
     }
     if (local) {
       if (userId && local.account_id !== userId) continue;
       const localUpdatedTime = Date.parse(local.updated_at);
       if (!Number.isFinite(localUpdatedTime)) {
-        markConversationConflict(db, c.id, 'invalid_local_timestamp', userId ? { activeAccountId: userId } : undefined, syncedAt);
+        markConversationConflict(db, c.id, 'invalid_local_timestamp', scope, syncedAt);
         continue;
       }
       if (remoteUpdatedTime <= localUpdatedTime || (remoteDeletedTime !== null && remoteDeletedTime < localUpdatedTime)) continue;
@@ -109,32 +151,73 @@ export async function restoreConversations(options: RestoreConversationsOptions)
     const remoteUpdatedAt = m.updated_at ?? m.created_at;
     if (!Number.isFinite(Date.parse(remoteUpdatedAt))) {
       const local = db.get<{ account_id: string | null }>('SELECT account_id FROM conversation_message WHERE uuid = ?', [m.id]);
-      if (local && (!userId || local.account_id === userId)) markMessageConflict(db, m.id, 'invalid_remote_timestamp', userId ? { activeAccountId: userId } : undefined, syncedAt);
+      if (local && (!userId || local.account_id === userId)) markMessageConflict(db, m.id, 'invalid_remote_timestamp', scope, syncedAt);
       continue;
     }
     const parent = db.get<{ account_id: string | null }>('SELECT account_id FROM conversation WHERE uuid = ?', [m.conversation_id]);
     // A remote child must attach only to the active owner's restored parent.
     if (!parent || (userId && parent.account_id !== userId)) continue;
-    const local = db.get<{ account_id: string | null; updated_at: string }>('SELECT account_id, updated_at FROM conversation_message WHERE uuid = ?', [m.id]);
+    const local = db.get<{
+      account_id: string | null;
+      updated_at: string;
+      local_image_uri: string | null;
+      cloud_image_path: string | null;
+    }>(
+      'SELECT account_id, updated_at, local_image_uri, cloud_image_path FROM conversation_message WHERE uuid = ?',
+      [m.id],
+    );
     if (local) {
       if (userId && local.account_id !== userId) continue;
       const localTime = Date.parse(local.updated_at);
       if (!Number.isFinite(localTime)) {
-        markMessageConflict(db, m.id, 'invalid_local_timestamp', userId ? { activeAccountId: userId } : undefined, syncedAt);
-      } else if (Date.parse(remoteUpdatedAt) > localTime) {
+        markMessageConflict(db, m.id, 'invalid_local_timestamp', scope, syncedAt);
+        continue;
+      }
+      if (Date.parse(remoteUpdatedAt) > localTime) {
         db.all(
-          `UPDATE conversation_message SET role = ?, kind = ?, text = ?, verdict_json = ?, updated_at = ?, synced_at = ?,
+          `UPDATE conversation_message SET role = ?, kind = ?, text = ?, verdict_json = ?,
+              cloud_image_path = COALESCE(?, cloud_image_path), scan_summary = COALESCE(?, scan_summary),
+              updated_at = ?, synced_at = ?,
               sync_status = 'synced', sync_error_code = NULL, retry_count = 0, next_retry_at = NULL
             WHERE uuid = ? AND account_id ${userId ? '= ?' : 'IS NULL'}`,
-          [m.role, m.kind, m.text, m.verdict_json === null ? null : JSON.stringify(m.verdict_json), remoteUpdatedAt, syncedAt, m.id, ...(userId ? [userId] : [])],
+          [
+            m.role,
+            m.kind,
+            m.text,
+            m.verdict_json === null ? null : JSON.stringify(m.verdict_json),
+            m.image_path ?? null,
+            m.scan_summary ?? null,
+            remoteUpdatedAt,
+            syncedAt,
+            m.id,
+            ...(userId ? [userId] : []),
+          ],
         );
+      } else if (!local.cloud_image_path && m.image_path) {
+        setMessageCloudImagePath(db, m.id, m.image_path, scope);
+      }
+      if (!local.local_image_uri && m.image_path) {
+        const downloaded = await tryDownloadPhoto(m.image_path);
+        if (downloaded) setMessageLocalImageUri(db, m.id, downloaded, scope);
       }
       continue;
     }
+
+    const localImageUri = await tryDownloadPhoto(m.image_path);
     insertMessage(db, {
-      uuid: m.id, conversationId: m.conversation_id, role: m.role, kind: m.kind,
-      text: m.text, verdictJson: m.verdict_json === null ? null : JSON.stringify(m.verdict_json),
-      createdAt: m.created_at, updatedAt: remoteUpdatedAt, syncedAt, accountId: userId ?? null,
+      uuid: m.id,
+      conversationId: m.conversation_id,
+      role: m.role,
+      kind: m.kind,
+      text: m.text,
+      verdictJson: m.verdict_json === null ? null : JSON.stringify(m.verdict_json),
+      localImageUri,
+      cloudImagePath: m.image_path ?? null,
+      scanSummary: m.scan_summary ?? null,
+      createdAt: m.created_at,
+      updatedAt: remoteUpdatedAt,
+      syncedAt,
+      accountId: userId ?? null,
     });
   }
 

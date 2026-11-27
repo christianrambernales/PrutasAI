@@ -19,7 +19,7 @@ const GROUPS: ScanGroup[] = [
     scan({ id: 's2', title: 'Mango · Carabao', status: 'severe', detail: 'Anthracnose' }),
   ] },
   { label: 'Earlier', scans: [
-    scan({ id: 's3', title: 'Papaya · Solo', status: 'early', detail: 'Ringspot' }),
+    scan({ id: 's3', title: 'Papaya · Solo', status: 'mild', detail: 'Ringspot' }),
   ] },
 ];
 const ALL = GROUPS.flatMap(g => g.scans);
@@ -37,7 +37,12 @@ function run(historyFilter: string, historyQuery: string | null) {
 test('a filter key selects scans regardless of the translated label', () => {
   expect(matchesFilter(scan({ title: 'Mango · Carabao' }), 'Mango')).toBe(true);
   expect(matchesFilter(scan({ title: 'Banana · Lakatan' }), 'Mango')).toBe(false);
+  expect(matchesFilter(scan({ fruitKey: 'mango', title: 'Mangga' }), 'Mango')).toBe(true);
+  expect(matchesFilter(scan({ fruitKey: 'banana', title: 'Saging' }), 'Banana')).toBe(true);
+  expect(matchesFilter(scan({ fruitKey: 'papaya', title: 'Papaya' }), 'Mango')).toBe(false);
   expect(matchesFilter(scan({ status: 'severe' }), 'Diseased')).toBe(true);
+  expect(matchesFilter(scan({ status: 'mild' }), 'Diseased')).toBe(true);
+  expect(matchesFilter(scan({ status: 'early' }), 'Diseased')).toBe(true);
   expect(matchesFilter(scan({ status: 'healthy' }), 'Diseased')).toBe(false);
   expect(matchesFilter(scan({}), 'All')).toBe(true);
 });

@@ -52,7 +52,29 @@ export function bearerToken(headers: Headers): string | null {
   return token === '' ? null : token;
 }
 
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Device-Id',
+  'Cross-Origin-Resource-Policy': 'cross-origin',
+};
+
+/** Applies CORS/CORP headers and answers browser preflight OPTIONS requests. */
+export function handlePreflight(req: { method?: string }, res: VercelResponse): boolean {
+  for (const [key, value] of Object.entries(CORS_HEADERS)) {
+    res.setHeader(key, value);
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return true;
+  }
+  return false;
+}
+
 export function send(res: VercelResponse, result: ApiResult): void {
+  for (const [key, value] of Object.entries(CORS_HEADERS)) {
+    res.setHeader(key, value);
+  }
   for (const [key, value] of Object.entries(result.headers ?? {})) {
     res.setHeader(key, value);
   }

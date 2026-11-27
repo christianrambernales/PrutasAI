@@ -1,4 +1,8 @@
-import { buildMonitoringView } from '../monitoringViewModel';
+import {
+  buildMonitoringView,
+  computeSessionProgress,
+  computeCheckpointComparison,
+} from '../monitoringViewModel';
 import type { MonitoringSession } from '../../../core/db/repositories/monitoring';
 import type { StoredScan } from '../../../core/db/repositories/scans';
 
@@ -202,6 +206,54 @@ describe('monitoringViewModel', () => {
       // Also for checkpoints
       expect((view.checkpoints[0] as any).percent).toBeUndefined();
       expect((view.checkpoints[1] as any).percent).toBeUndefined();
+    });
+  });
+
+  describe('computeSessionProgress', () => {
+    it('derives recordedCount, totalCount, and rounded percent strictly from recorded timestamps', () => {
+      expect(
+        computeSessionProgress({
+          day1RecordedAt: null,
+          day5RecordedAt: null,
+          day10RecordedAt: null,
+        }),
+      ).toEqual({ recordedCount: 0, totalCount: 3, percent: 0 });
+
+      expect(
+        computeSessionProgress({
+          day1RecordedAt: BASE_TIME,
+          day5RecordedAt: null,
+          day10RecordedAt: null,
+        }),
+      ).toEqual({ recordedCount: 1, totalCount: 3, percent: 33 });
+
+      expect(
+        computeSessionProgress({
+          day1RecordedAt: BASE_TIME,
+          day5RecordedAt: BASE_TIME + 4 * MS_PER_DAY,
+          day10RecordedAt: null,
+        }),
+      ).toEqual({ recordedCount: 2, totalCount: 3, percent: 67 });
+
+      expect(
+        computeSessionProgress({
+          day1RecordedAt: BASE_TIME,
+          day5RecordedAt: BASE_TIME + 4 * MS_PER_DAY,
+          day10RecordedAt: BASE_TIME + 9 * MS_PER_DAY,
+        }),
+      ).toEqual({ recordedCount: 3, totalCount: 3, percent: 100 });
+    });
+  });
+
+  describe('computeCheckpointComparison', () => {
+    it('returns improving, worsening, stable, or undetermined from baseline and current lesion ratios', () => {
+      expect(computeCheckpointComparison(30, 18)).toBe('improving');
+      expect(computeCheckpointComparison(20, 32)).toBe('worsening');
+      expect(computeCheckpointComparison(25, 24.5)).toBe('stable');
+      expect(computeCheckpointComparison(25, 25)).toBe('stable');
+      expect(computeCheckpointComparison(null, null)).toBe('undetermined');
+      expect(computeCheckpointComparison(25, null)).toBe('undetermined');
+      expect(computeCheckpointComparison(null, 18)).toBe('undetermined');
     });
   });
 });

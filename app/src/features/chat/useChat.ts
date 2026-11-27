@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { answerQuestion, ChatContext } from '../../core/chat/answer';
+import { encodeChatImageUri } from '../../core/chat/imageEncoding';
+import {
+  detectMessageLanguage,
+  isSameLocation,
+  matchIntent,
+  type IntentHistoryTurn,
+} from '../../core/chat/intent';
 import { routeQuestion } from '../../core/chat/router';
 import { guardRephrasing } from '../../core/chat/providers/guard';
 import type { ChatProvider, GeneralErrorKind, GeneralPolicy, GeneralRequestOptions, HistoryTurn } from '../../core/chat/providers/types';
@@ -8,9 +15,18 @@ import type { ChatMessage } from '../viewModels';
 import type { SqlDriver } from '../../core/db/driver';
 import {
   insertConversation, insertMessage, lastMessages, listActiveConversations, listMessages,
-  findConversation, newConversationUuid, newMessageUuid, touchConversation, updateMessageText,
+  findConversation, getCachedPhotoQuota, saveCachedPhotoQuota,
+  newConversationUuid, newMessageUuid, touchConversation, updateMessageText,
 } from '../../core/db/repositories/conversations';
 import type { LocalAccountScope } from '../../core/db/repositories/scans';
+
+export interface StagedChatPhoto {
+  uri: string;
+  label: string;
+  scanContext?: string;
+}
+
+export type ChatPhotoGateStatus = 'ready' | 'offline' | 'signed_out' | 'quota_used';
 
 /**
  * Chat state and the send path.
@@ -39,15 +55,31 @@ import type { LocalAccountScope } from '../../core/db/repositories/scans';
 const HISTORY_WINDOW = 10;
 /** A conversation's title is the opening question, capped to this length. */
 const TITLE_LENGTH = 40;
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** What the model is told about this user, so advice is locally relevant. */
-function describeContext(context: ChatContext): string {
+function describeContext(
+  context: ChatContext,
+  question: string,
+  history?: IntentHistoryTurn[],
+  scanSummary?: string | null,
+): string {
   const fruits = context.fruits.map(f => f.nameEn).join(', ');
-  const place = context.location ? `The grower is in ${context.location.label}.` : '';
-  const climate = context.climate
-    ? `Current conditions: ${context.climate.temperatureC}°C, ${context.climate.condition}.`
-    : '';
-  return `This app covers: ${fruits}. ${place} ${climate}`.trim();
+  const { slots } = matchIntent(question, history);
+  const differentPlace = slots.locationName && !isSameLocation(slots.locationName, context.location?.label);
+  const base = differentPlace
+    ? `This app covers: ${fruits}. Target location in question: ${slots.locationName}.`.trim()
+    : (() => {
+        const place = context.location ? `The grower is in ${context.location.label}.` : '';
+        const climate = context.climate
+          ? `Current conditions: ${context.climate.temperatureC}°C, ${context.climate.condition}.`
+          : '';
+        return `This app covers: ${fruits}. ${place} ${climate}`.trim();
+      })();
+  if (scanSummary && scanSummary.trim()) {
+    return `${base} Scan summary: ${scanSummary.trim()}`.trim();
+  }
+  return base;
 }
 
 function noticeFor(kind: GeneralErrorKind, t: ReturnType<typeof strings>): string {
@@ -60,13 +92,28 @@ function noticeFor(kind: GeneralErrorKind, t: ReturnType<typeof strings>): strin
       return t.assistantOff;
     case 'unavailable':
       return t.assistantUnavailable;
+    case 'weeklyPhotoLimit':
+      return t.chatPhotoQuotaHint;
+    case 'authRequired':
+      return t.chatPhotoAuthNotice;
+  }
+}
+
+function gateNoticeFor(status: Exclude<ChatPhotoGateStatus, 'ready'>, t: ReturnType<typeof strings>): string {
+  switch (status) {
+    case 'offline':
+      return t.chatPhotoOfflineHint;
+    case 'signed_out':
+      return t.chatPhotoSignInHint;
+    case 'quota_used':
+      return t.chatPhotoQuotaHint;
   }
 }
 
 function restrictedFallback(question: string, t: ReturnType<typeof strings>): string {
-  const includesMoldOrRot = /\b(?:mold\w*|mould\w*|amag|rot|rott\w*|bulok)\b/i.test(question);
-  const mentionsHarvest = /\b(?:harvest(?:ed)?|picked|naani|ani)\b/i.test(question);
-  return includesMoldOrRot && mentionsHarvest
+  const includesMoldOrRot = /\b(?:mold\w*|mould\w*|amag|inaamag|rot|rott\w*|bulok|nabubulok|puti[\s-]puti)\b/i.test(question);
+  const mentionsHarvestOrEating = /\b(?:harvest(?:ed)?|picked|naani|ani|eat\w*|kainin|makakain|sell\w*|ibenta|benta)\b/i.test(question);
+  return includesMoldOrRot && mentionsHarvestOrEating
     ? `${t.restrictedFallback} ${t.restrictedHarvestedFruitWarning}`
     : t.restrictedFallback;
 }
@@ -105,18 +152,57 @@ export function useChat(
   // reach the sync queue's drain effect — see the 2026-09-03 spec, §5.
   onPersisted?: () => void,
   scope: LocalAccountScope = { activeAccountId: null },
+  isOnline = true,
 ) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [stagedPhoto, setStagedPhoto] = useState<StagedChatPhoto | null>(null);
+  const [stagedScanSummary, setStagedScanSummary] = useState<string | null>(null);
+  const [quotaVersion, setQuotaVersion] = useState(0);
   const [retryRequest, setRetryRequest] = useState<{
     question: string;
     policy: GeneralPolicy;
     conversationId: string;
     userMessageId: string;
     failedReplyIds: string[];
+    imageUri?: string | null;
+    scanContext?: string | null;
+    scanSummary?: string | null;
   } | null>(null);
+
+  const cachedQuota = scope.activeAccountId
+    ? getCachedPhotoQuota(db, scope.activeAccountId)
+    : { used: false, resetAt: null };
+  // Reading quotaVersion keeps the hook dependency explicit when quota is updated in-session.
+  void quotaVersion;
+
+  const photoGateStatus: ChatPhotoGateStatus =
+    !provider.remote || !provider.isAvailable() || !isOnline
+      ? 'offline'
+      : !scope.activeAccountId
+        ? 'signed_out'
+        : cachedQuota.used
+          ? 'quota_used'
+          : 'ready';
+  const photoQuotaResetAt = photoGateStatus === 'quota_used' ? cachedQuota.resetAt : null;
+
+  const stagePhoto = useCallback((photo: StagedChatPhoto) => {
+    setStagedPhoto(photo);
+    setStagedScanSummary(null);
+  }, []);
+
+  const stageScanSummary = useCallback((summary: string) => {
+    const trimmed = summary.trim();
+    setStagedPhoto(null);
+    setStagedScanSummary(trimmed ? trimmed : null);
+  }, []);
+
+  const clearStagedAttachment = useCallback(() => {
+    setStagedPhoto(null);
+    setStagedScanSummary(null);
+  }, []);
 
   /** Back to a blank, unsaved chat — the next `ask()` opens a new conversation. */
   const startNewConversation = useCallback(() => {
@@ -124,6 +210,8 @@ export function useChat(
     setConversationId(null);
     setDraft('');
     setRetryRequest(null);
+    setStagedPhoto(null);
+    setStagedScanSummary(null);
   }, []);
 
   // A shared device must never leave an account-A thread open in memory after
@@ -145,10 +233,14 @@ export function useChat(
       text: r.text,
       kind: (r.kind ?? undefined) as ChatMessage['kind'],
       verdict: parseVerdict(r.verdictJson),
+      imageUri: r.localImageUri ?? null,
+      scanSummary: r.scanSummary ?? null,
     })));
     setConversationId(uuid);
     setDraft('');
     setRetryRequest(null);
+    setStagedPhoto(null);
+    setStagedScanSummary(null);
   }, [db, scope, startNewConversation]);
 
   /** The active conversation, opening one titled from the first question if none exists yet. */
@@ -173,6 +265,8 @@ export function useChat(
       kind: message.kind ?? null,
       text: message.text,
       verdictJson: message.verdict ? JSON.stringify(message.verdict) : null,
+      localImageUri: message.imageUri ?? null,
+      scanSummary: message.scanSummary ?? null,
       createdAt: now,
       accountId: scope.activeAccountId,
     });
@@ -190,31 +284,87 @@ export function useChat(
     userMessageId: string,
     failedReplyIds: string[],
     replyId: string,
+    attachment?: {
+      imageUri?: string | null;
+      scanContext?: string | null;
+      scanSummary?: string | null;
+    },
   ): Promise<{ message: ChatMessage; retryable: boolean }> => {
-    const t = strings(context.language);
+    const effectiveLanguage = detectMessageLanguage(question, context.language);
+    const t = strings(effectiveLanguage);
     const history: HistoryTurn[] = lastMessages(db, convId, HISTORY_WINDOW, scope)
       .filter(m => m.uuid !== userMessageId && !failedReplyIds.includes(m.uuid))
       .map(m => ({ role: m.role, text: m.text }));
+
+    let encodedImage: GeneralRequestOptions['image'] | undefined;
+    if (attachment?.imageUri) {
+      try {
+        encodedImage = await encodeChatImageUri(attachment.imageUri);
+      } catch (cause) {
+        const msg = cause instanceof Error ? cause.message : '';
+        return {
+          message: {
+            id: replyId,
+            role: 'assistant',
+            text: msg.includes('1.5 MB') ? t.chatPhotoTooLargeNotice : t.assistantUnavailable,
+            kind: 'notice',
+          },
+          retryable: false,
+        };
+      }
+    }
+
     const options: GeneralRequestOptions = {
-      policy,
-      language: context.language,
+      policy: encodedImage ? 'vision' : policy,
+      language: effectiveLanguage,
       ...(history.length > 0 ? { history } : {}),
+      ...(encodedImage ? { image: encodedImage } : {}),
+      ...(attachment?.scanContext ? { scanContext: attachment.scanContext } : {}),
     };
 
     try {
-      const result = await provider.answerGeneral(question, describeContext(context), options);
+      const result = await provider.answerGeneral(
+        question,
+        describeContext(context, question, history, attachment?.scanSummary),
+        options,
+      );
       if (result.errorKind) {
+        if (result.errorKind === 'weeklyPhotoLimit' && scope.activeAccountId && result.quotaResetAt) {
+          saveCachedPhotoQuota(db, scope.activeAccountId, new Date().toISOString(), result.quotaResetAt);
+          setQuotaVersion(v => v + 1);
+          onPersisted?.();
+        }
         const message: ChatMessage = {
           id: replyId,
           role: 'assistant',
           text: noticeFor(result.errorKind, t),
           kind: 'notice',
         };
-        return { message, retryable: result.errorKind !== 'unconfigured' };
+        return {
+          message,
+          retryable:
+            result.errorKind !== 'unconfigured' &&
+            result.errorKind !== 'weeklyPhotoLimit' &&
+            result.errorKind !== 'authRequired',
+        };
       }
       if (!result.onTopic) {
         return {
           message: { id: replyId, role: 'assistant', text: t.offTopic, kind: 'refusal' },
+          retryable: false,
+        };
+      }
+
+      if (encodedImage || result.policy === 'vision') {
+        if (scope.activeAccountId) {
+          const nowIso = new Date().toISOString();
+          const resetAtIso = result.quotaResetAt ?? new Date(Date.now() + SEVEN_DAYS_MS).toISOString();
+          saveCachedPhotoQuota(db, scope.activeAccountId, nowIso, resetAtIso);
+          setQuotaVersion(v => v + 1);
+          onPersisted?.();
+        }
+        return {
+          message: { id: replyId, role: 'assistant', text: result.text, kind: 'vision' },
           retryable: false,
         };
       }
@@ -255,27 +405,98 @@ export function useChat(
         retryable: true,
       };
     }
-  }, [context, db, provider, scope]);
+  }, [context, db, onPersisted, provider, scope]);
 
   const ask = useCallback(
     (question: string) => {
-      const text = question.trim();
-      if (text === '') return;
+      const trimmed = question.trim();
+      const activePhoto = stagedPhoto;
+      const activeScanSummary = activePhoto ? null : stagedScanSummary;
+      if (trimmed === '' && !activePhoto) return;
 
       // UUIDs, not a per-session counter: the sync endpoint rejects anything
       // else, and a counter restarting at zero each launch would collide with
       // ids already held locally.
       const userId = newMessageUuid();
       const replyId = newMessageUuid();
-      const t = strings(context.language);
+      const effectiveLanguage = detectMessageLanguage(trimmed, context.language);
+      const t = strings(effectiveLanguage);
+      const text = trimmed !== '' ? trimmed : t.chatPhotoDefaultPrompt;
+
       setRetryRequest(null);
-      const { tier, policy } = routeQuestion(text);
       const convId = ensureConversation(text);
-      const userMessage: ChatMessage = { id: userId, role: 'user', text };
+
+      if (activePhoto) {
+        const userMessage: ChatMessage = {
+          id: userId,
+          role: 'user',
+          text,
+          imageUri: activePhoto.uri,
+          scanSummary: activePhoto.scanContext ?? null,
+        };
+        persist(convId, userMessage);
+        setMessages(previous => [...previous, userMessage]);
+        setDraft('');
+        setStagedPhoto(null);
+        setStagedScanSummary(null);
+
+        if (photoGateStatus !== 'ready') {
+          const notice: ChatMessage = {
+            id: replyId,
+            role: 'assistant',
+            text: gateNoticeFor(photoGateStatus, t),
+            kind: 'notice',
+          };
+          setMessages(previous => [...previous, notice]);
+          persist(convId, notice);
+          return;
+        }
+
+        setPending(true);
+        void (async () => {
+          const outcome = await resolveGeneral(text, 'vision', convId, userId, [], replyId, {
+            imageUri: activePhoto.uri,
+            scanContext: activePhoto.scanContext ?? null,
+          });
+          setMessages(previous => [...previous, outcome.message]);
+          persist(convId, outcome.message);
+          if (outcome.retryable) {
+            setRetryRequest({
+              question: text,
+              policy: 'vision',
+              conversationId: convId,
+              userMessageId: userId,
+              failedReplyIds: [replyId],
+              imageUri: activePhoto.uri,
+              scanContext: activePhoto.scanContext ?? null,
+            });
+          }
+          setPending(false);
+        })();
+        return;
+      }
+
+      const priorHistory: HistoryTurn[] = lastMessages(db, convId, HISTORY_WINDOW, scope)
+        .map(m => ({ role: m.role, text: m.text }));
+      const { slots, intent } = matchIntent(text, priorHistory);
+      const { tier, policy } = routeQuestion(text, priorHistory);
+      const userMessage: ChatMessage = {
+        id: userId,
+        role: 'user',
+        text,
+        ...(activeScanSummary ? { scanSummary: activeScanSummary } : {}),
+      };
       persist(convId, userMessage);
 
-      if (tier === 'grounded') {
-        const answer = answerQuestion(text, context);
+      const needsOnlineGeneralForSuitability =
+        intent === 'crop_suitability' &&
+        provider.remote &&
+        provider.isAvailable() &&
+        ((Boolean(slots.locationName) && !isSameLocation(slots.locationName, context.location?.label)) ||
+          (Boolean(slots.unsupportedCrop) && !slots.fruitKey));
+
+      if (tier === 'grounded' && !needsOnlineGeneralForSuitability) {
+        const answer = answerQuestion(text, context, priorHistory);
         const replyMessage: ChatMessage = {
           id: replyId,
           role: 'assistant',
@@ -286,6 +507,7 @@ export function useChat(
         setMessages(previous => [...previous, userMessage, replyMessage]);
         persist(convId, replyMessage);
         setDraft('');
+        setStagedScanSummary(null);
 
         // The local provider returns this exact text, so there is nothing to
         // wait for — staying synchronous keeps the offline path instant.
@@ -312,7 +534,7 @@ export function useChat(
               const notice: ChatMessage = {
                 id: newMessageUuid(),
                 role: 'assistant',
-                text: strings(context.language).rephraseFallbackNotice,
+                text: t.rephraseFallbackNotice,
                 kind: 'notice',
               };
               // A request can finish after the user has navigated away. Keep
@@ -333,7 +555,7 @@ export function useChat(
             const notice: ChatMessage = {
               id: newMessageUuid(),
               role: 'assistant',
-              text: strings(context.language).rephraseFallbackNotice,
+              text: t.rephraseFallbackNotice,
               kind: 'notice',
             };
             setMessages(previous =>
@@ -351,6 +573,7 @@ export function useChat(
       // rather than failing quietly or falling back to a grounded non-answer.
       setMessages(previous => [...previous, userMessage]);
       setDraft('');
+      setStagedScanSummary(null);
 
       if (policy === 'restricted' && (!provider.remote || !provider.isAvailable())) {
         const awareness: ChatMessage = {
@@ -377,7 +600,15 @@ export function useChat(
       // twice — once as history, once as the question itself.
       setPending(true);
       void (async () => {
-        const outcome = await resolveGeneral(text, policy === 'restricted' ? policy : 'general', convId, userId, [], replyId);
+        const outcome = await resolveGeneral(
+          text,
+          policy === 'restricted' ? policy : 'general',
+          convId,
+          userId,
+          [],
+          replyId,
+          activeScanSummary ? { scanSummary: activeScanSummary } : undefined,
+        );
         setMessages(previous => [...previous, outcome.message]);
         persist(convId, outcome.message);
         if (outcome.retryable) {
@@ -387,12 +618,24 @@ export function useChat(
             conversationId: convId,
             userMessageId: userId,
             failedReplyIds: [replyId],
+            scanSummary: activeScanSummary,
           });
         }
         setPending(false);
       })();
     },
-    [context, provider, ensureConversation, persist, db, scope, resolveGeneral],
+    [
+      context,
+      provider,
+      ensureConversation,
+      persist,
+      db,
+      scope,
+      resolveGeneral,
+      stagedPhoto,
+      stagedScanSummary,
+      photoGateStatus,
+    ],
   );
 
   const retry = useCallback(async () => {
@@ -406,6 +649,11 @@ export function useChat(
       retryRequest.userMessageId,
       retryRequest.failedReplyIds,
       replyId,
+      {
+        imageUri: retryRequest.imageUri,
+        scanContext: retryRequest.scanContext,
+        scanSummary: retryRequest.scanSummary,
+      },
     );
     setMessages(previous => [...previous, outcome.message]);
     persist(retryRequest.conversationId, outcome.message);
@@ -423,9 +671,24 @@ export function useChat(
   const clear = startNewConversation;
 
   return {
-    messages, draft, setDraft, send, ask, clear, pending,
+    messages,
+    draft,
+    setDraft,
+    send,
+    ask,
+    clear,
+    pending,
     retry: retryRequest && !pending ? retry : undefined,
-    conversationId, startNewConversation, openConversation,
+    conversationId,
+    startNewConversation,
+    openConversation,
+    stagedPhoto,
+    stagedScanSummary,
+    stagePhoto,
+    stageScanSummary,
+    clearStagedAttachment,
+    photoGateStatus,
+    photoQuotaResetAt,
   };
 }
 

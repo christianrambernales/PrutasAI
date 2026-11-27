@@ -11,12 +11,27 @@ export const COLORS = {
   accentLight: '#fef3c7',
   accentDark: '#9a3412',
 
+  // Semantic palette aliases (preserved for screen/component compatibility)
+  canopyDeep: '#154d2e',
+  fieldParchment: '#f2f6f3',
+  cardSurface: '#ffffff',
+  leafBorder: 'rgba(21, 77, 46, 0.14)',
+  soilInk: '#0f1d14',
+  barkMuted: '#3f5246',
+  harvestAmber: '#c2410c',
+
   // Severity colors
+  severityMild: '#b45309',
   severityEarly: '#b45309',
   severityModerate: '#c2410c',
   severitySevere: '#b91c1c',
   healthy: '#166534',
+  awareness: '#1e3a8a',
   healthySurface: '#dcfce7',
+  mildSurface: '#fef9c3',
+  moderateSurface: '#ffedd5',
+  severeSurface: '#fee2e2',
+  awarenessSurface: '#dbeafe',
   warningSurface: '#fef3c7',
   warningText: '#92400e',
   errorSurface: '#fee2e2',
@@ -38,6 +53,7 @@ export const COLORS = {
   textSecondary: '#3f5246',
   textLight: '#4f6356',
   border: 'rgba(21, 77, 46, 0.14)',
+  borderStrong: '#4a5d50',
 
   // Dark mode
   darkBg: '#0d1117',
@@ -59,6 +75,7 @@ export const FONTS = {
   bold: 'PlusJakartaSans-Bold',
   extraBold: 'PlusJakartaSans-ExtraBold',
   sizes: {
+    // Original f29cb2a 5-weight scale
     xs: 11,
     sm: 13,
     md: 15,
@@ -67,6 +84,12 @@ export const FONTS = {
     xxl: 24,
     title: 28,
     hero: 34,
+    // Semantic aliases preserved for screen-by-screen migration
+    badge: 12,
+    secondary: 14,
+    body: 16,
+    heading: 18,
+    display: 24,
   },
 } as const;
 

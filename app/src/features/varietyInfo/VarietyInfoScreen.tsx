@@ -8,15 +8,33 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  CROP_METADATA,
+  DISEASE_METADATA,
+  getSupportedClassesForCrop,
+  isSupportedCrop,
+  SUPPORTED_CROPS,
+  type DiseaseClassKey,
+  type SupportedCrop,
+} from '../../core/config/cropMatrix';
+import {
+  AppText,
+  BtnForestFull,
   BtnOrangeFull,
   BtnSubtle,
+  Col,
+  COLORS,
+  ContentSwapView,
+  CropCircleAvatar,
   FONTS,
   FrostedCard,
   GreenTopCell,
   Icon,
+  Row,
+  ScalePressable,
+  Screen,
   SPACING,
+  StatusBadge,
   useLanguage,
   useT,
 } from '../../ui';
@@ -31,144 +49,118 @@ export interface CropRequirement {
 export interface VarietyInfoScreenProps {
   fruit?: FruitSummary | null;
   modelVarieties?: VarietySummary[];
-  /** Rows with is_ml_class = false: shown, never predicted. */
   informationOnly?: VarietySummary[];
   diseases?: DiseaseSummary[];
   requirements?: CropRequirement[];
   requirementsVerified?: boolean;
   sources?: Source[];
-  /** Key of the row currently opened */
   expandedVarietyKey?: string | null;
   onOpenVariety?: (key: string) => void;
   onBack?: () => void;
-
-  /** Prototype v2 integration */
-  selectedCrop?: 'mango' | 'banana' | 'papaya' | string;
-  onSelectCrop?: (crop: 'mango' | 'banana' | 'papaya' | string) => void;
+  selectedCrop?: SupportedCrop | string;
+  onSelectCrop?: (crop: SupportedCrop | string) => void;
   onScanCrop?: () => void;
   onBackHome?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
-export interface CropProfileData {
-  key: string;
-  emoji: string;
-  nameEn: string;
-  nameFil: string;
-  titleEn: string;
-  titleFil: string;
+interface CropGeneralProfile {
+  key: SupportedCrop;
   scientificName: string;
-  temp: string;
-  rainfall: string;
-  elevation: string;
-  soilPh: string;
-  vulnerabilities: Array<{
-    nameEn: string;
-    nameFil: string;
-    descEn: string;
-    descFil: string;
-  }>;
+  tempRange: string;
+  rainfallRange: string;
+  elevationRange: string;
+  soilPhRange: string;
 }
 
-export const CROP_PROFILES: Record<string, CropProfileData> = {
+const GENERAL_CROP_PROFILES: Record<SupportedCrop, CropGeneralProfile> = {
   mango: {
     key: 'mango',
-    emoji: '🥭',
-    nameEn: 'Mango',
-    nameFil: 'Mangga',
-    titleEn: '🥭 Carabao Mango',
-    titleFil: '🥭 Carabao Mango',
-    scientificName: 'Mangifera indica L.',
-    temp: '24°C – 32°C',
-    rainfall: '1,500 – 2,200 mm',
-    elevation: '0 – 600m ASL',
-    soilPh: '5.5 – 7.5',
-    vulnerabilities: [
-      {
-        nameEn: 'Anthracnose',
-        nameFil: 'Antraknos',
-        descEn: 'High risk during flowering and extended wet periods.',
-        descFil: 'Mataas ang peligro sa panahon ng pamumulaklak at tag-ulan.',
-      },
-      {
-        nameEn: 'Stem End Rot',
-        nameFil: 'Stem End Rot',
-        descEn: 'Post-harvest fungal decay.',
-        descFil: 'Fungal issue pagkatapos ng anihan.',
-      },
-    ],
+    scientificName: 'Mangifera indica',
+    tempRange: '24–32 °C',
+    rainfallRange: '1,000–2,000 mm',
+    elevationRange: '0–600 m',
+    soilPhRange: '5.5–7.5',
   },
   banana: {
     key: 'banana',
-    emoji: '🍌',
-    nameEn: 'Banana',
-    nameFil: 'Saging',
-    titleEn: '🍌 Lakatan Banana',
-    titleFil: '🍌 Saging (Lakatan Banana)',
-    scientificName: 'Musa acuminata',
-    temp: '26°C – 30°C',
-    rainfall: '2,000 – 2,500 mm',
-    elevation: '0 – 1,000m ASL',
-    soilPh: '5.5 – 7.0',
-    vulnerabilities: [
-      {
-        nameEn: 'Panama Disease',
-        nameFil: 'Panama Disease (Fusarium Wilt)',
-        descEn: 'Soil-borne fungal pathogen attacking vascular system.',
-        descFil: 'Sakit na dala ng fungus sa lupa na sumisira sa daluyan ng tubig.',
-      },
-      {
-        nameEn: 'Black Sigatoka',
-        nameFil: 'Black Sigatoka',
-        descEn: 'Airborne fungal leaf spot devastating photosynthesis.',
-        descFil: 'Fungal leaf spot na sumisira sa dahon at photosynthesis.',
-      },
-    ],
+    scientificName: 'Musa acuminata / Musa balbisiana',
+    tempRange: '26–30 °C',
+    rainfallRange: '1,800–2,500 mm',
+    elevationRange: '0–1,000 m',
+    soilPhRange: '5.5–7.0',
   },
   papaya: {
     key: 'papaya',
-    emoji: '🍈',
-    nameEn: 'Papaya',
-    nameFil: 'Papaya',
-    titleEn: '🍈 Red Lady Papaya',
-    titleFil: '🍈 Red Lady Papaya',
     scientificName: 'Carica papaya',
-    temp: '25°C – 33°C',
-    rainfall: '1,200 – 1,800 mm',
-    elevation: '0 – 500m ASL',
-    soilPh: '6.0 – 6.8',
-    vulnerabilities: [
-      {
-        nameEn: 'Papaya Ringspot Virus (PRSV)',
-        nameFil: 'Papaya Ringspot Virus (PRSV)',
-        descEn: 'Aphid-transmitted potyvirus causing mottled leaves and fruit rings.',
-        descFil: 'Virus mula sa aphid na nagdudulot ng batik-batik sa dahon at bilog sa bunga.',
-      },
-      {
-        nameEn: 'Anthracnose',
-        nameFil: 'Antraknos',
-        descEn: 'Circular sunken fruit lesions during rainy conditions.',
-        descFil: 'Pabilog at lumulubog na mga sugat sa bunga sa panahon ng tag-ulan.',
-      },
-    ],
+    tempRange: '24–32 °C',
+    rainfallRange: '1,200–1,800 mm',
+    elevationRange: '0–500 m',
+    soilPhRange: '6.0–6.8',
   },
 };
 
-const CROP_TABS = [
-  { key: 'mango', emoji: '🥭', labelEn: 'Mango', labelFil: 'Mangga' },
-  { key: 'banana', emoji: '🍌', labelEn: 'Banana', labelFil: 'Saging' },
-  { key: 'papaya', emoji: '🍈', labelEn: 'Papaya', labelFil: 'Papaya' },
-];
+function diseaseDescription(
+  disease: DiseaseClassKey,
+  t: ReturnType<typeof useT>,
+): { name: string; cause: string; prevention: string } {
+  switch (disease) {
+    case 'anthracnose':
+      return {
+        name: t.diseaseAnthracnose,
+        cause: t.diseaseAnthracnoseCause,
+        prevention: t.diseaseAnthracnosePrevention,
+      };
+    case 'black_spot':
+      return {
+        name: t.diseaseBlackSpot,
+        cause: t.diseaseBlackSpotCause,
+        prevention: t.diseaseBlackSpotPrevention,
+      };
+    case 'ring_spot':
+      return {
+        name: t.diseaseRingSpot,
+        cause: t.diseaseRingSpotCause,
+        prevention: t.diseaseRingSpotPrevention,
+      };
+    case 'scab':
+      return {
+        name: t.diseaseScab,
+        cause: t.diseaseScabCause,
+        prevention: t.diseaseScabPrevention,
+      };
+    case 'fruit_rot':
+      return {
+        name: t.diseaseFruitRot,
+        cause: t.diseaseFruitRotCause,
+        prevention: t.diseaseFruitRotPrevention,
+      };
+    case 'stem_end_rot':
+      return {
+        name: t.diseaseStemEndRot,
+        cause: t.diseaseStemEndRotCause,
+        prevention: t.diseaseStemEndRotPrevention,
+      };
+    case 'healthy':
+      return {
+        name: t.diseaseHealthy,
+        cause: t.resultHealthyBody,
+        prevention: t.resultHealthyPreventiveCare,
+      };
+  }
+}
 
 export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
   const t = useT();
   const language = useLanguage();
   const isFil = language === 'FIL';
-  const insets = useSafeAreaInsets();
 
   const {
     fruit,
     diseases = [],
+    requirements,
+    requirementsVerified = false,
+    sources = [],
     onBack,
     selectedCrop,
     onSelectCrop,
@@ -177,271 +169,349 @@ export function VarietyInfoScreen(props: VarietyInfoScreenProps) {
     style,
   } = props;
 
-  // If fruit is explicitly null and no valid selectedCrop passed, render missing content card
-  if (fruit === null && (!selectedCrop || !(selectedCrop.toLowerCase() in CROP_PROFILES))) {
-    return (
-      <ScrollView
-        style={[styles.container, style]}
-        contentContainerStyle={styles.content}
-      >
-        <FrostedCard style={styles.card}>
-          <Text
-            accessibilityRole="header"
-            accessibilityLiveRegion="polite"
-            style={styles.sectionHeader}
-          >
-            Missing local content
-          </Text>
-          <Text style={styles.infoCaveat} accessibilityLiveRegion="polite">
-            We couldn't find the requested crop knowledge. It might be missing from the local compiled database.
-          </Text>
-          {onBack ? (
-            <BtnSubtle
-              label={t.goBack}
-              accessibilityLabel={t.goBack}
-              onPress={onBack}
-              style={styles.homeBtn}
-            />
-          ) : null}
-        </FrostedCard>
-      </ScrollView>
-    );
-  }
+  const requestedKey = (selectedCrop ?? fruit?.key ?? '').toLowerCase();
+  const hasMissingCrop = fruit === null && !isSupportedCrop(requestedKey);
 
-  const initialKey = (selectedCrop ?? fruit?.key ?? 'mango').toLowerCase();
-  const [activeCropKey, setActiveCropKey] = useState<string>(
-    initialKey in CROP_PROFILES ? initialKey : 'mango'
+  const [activeCrop, setActiveCrop] = useState<SupportedCrop>(
+    isSupportedCrop(requestedKey) ? requestedKey : 'mango',
   );
+  const [focusedTab, setFocusedTab] = useState<SupportedCrop | null>(null);
 
   useEffect(() => {
-    const next = (selectedCrop ?? fruit?.key)?.toLowerCase();
-    if (next && next in CROP_PROFILES) {
-      setActiveCropKey(next);
+    const next = (selectedCrop ?? fruit?.key ?? '').toLowerCase();
+    if (isSupportedCrop(next)) {
+      setActiveCrop(next);
     }
   }, [selectedCrop, fruit?.key]);
 
-  const activeProfile = CROP_PROFILES[activeCropKey] ?? CROP_PROFILES.mango;
+  const handleBack = onBack ?? onBackHome;
 
-  const handleTabPress = (cropKey: string) => {
-    setActiveCropKey(cropKey);
-    onSelectCrop?.(cropKey);
+  if (hasMissingCrop) {
+    return (
+      <Screen testID="crop-encyclopedia-screen" style={style}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <GreenTopCell
+            testID="variety-info-top-cell"
+            title={t.cropEncyclopediaTitle}
+            rightAction={
+              handleBack ? (
+                <BtnSubtle
+                  onDark
+                  icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+                  label={t.goBack}
+                  accessibilityLabel={t.goBack}
+                  onPress={handleBack}
+                />
+              ) : undefined
+            }
+          />
+          <FrostedCard style={styles.card}>
+            <Text accessibilityRole="header" style={styles.sectionHeader}>
+              {t.unknownFruit}
+            </Text>
+            <AppText variant="secondary" color={COLORS.textSecondary}>
+              {t.cropEncyclopediaNoVarietiesNotice}
+            </AppText>
+            {handleBack ? (
+              <BtnForestFull
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                onPress={handleBack}
+              />
+            ) : null}
+          </FrostedCard>
+        </ScrollView>
+      </Screen>
+    );
+  }
+
+  const meta = CROP_METADATA[activeCrop];
+  const profile = GENERAL_CROP_PROFILES[activeCrop];
+  const cropName = isFil ? meta.nameFil : meta.nameEn;
+
+  const handleTabPress = (crop: SupportedCrop) => {
+    setActiveCrop(crop);
+    onSelectCrop?.(crop);
   };
 
-  const handleBack = onBackHome ?? onBack;
-  const handleScan = onScanCrop ?? onBack;
+  const inScopeDiseases = getSupportedClassesForCrop(activeCrop).filter(
+    cls => cls !== 'healthy',
+  );
+  const matchingDbDiseases = !fruit || fruit.key.toLowerCase() === activeCrop ? diseases : [];
 
-  const isPropFruit = !fruit || fruit.key.toLowerCase() === activeCropKey;
-  const cropDisplayName = isFil ? activeProfile.nameFil : activeProfile.nameEn;
+  const displayRequirements: Array<{
+    label: string;
+    value: string;
+    icon: 'thermometer' | 'cloudRain' | 'mountain' | 'leaf';
+  }> =
+    requirements && requirements.length > 0
+      ? requirements
+      : [
+          { label: t.meanAnnualTemperature, value: profile.tempRange, icon: 'thermometer' },
+          { label: t.annualTotal, value: profile.rainfallRange, icon: 'cloudRain' },
+          { label: t.elevation, value: profile.elevationRange, icon: 'mountain' },
+          { label: 'pH', value: profile.soilPhRange, icon: 'leaf' },
+        ];
 
   return (
-    <ScrollView
-      style={[styles.container, style]}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: insets.bottom + SPACING.xl },
-      ]}
-    >
-      {/* 1. GreenTopCell */}
-      <GreenTopCell
-        title={isFil ? activeProfile.titleFil : activeProfile.titleEn}
-        subtitle={activeProfile.scientificName}
-        rightAction={
-          handleBack ? (
-            <BtnSubtle
-              label="← Home"
-              textColor="#ffffff"
-              onPress={handleBack}
-              style={styles.homeBtn}
-            />
-          ) : undefined
-        }
-      />
+    <Screen testID="crop-encyclopedia-screen" style={style}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <GreenTopCell
+          testID="variety-info-top-cell"
+          title={t.cropEncyclopediaTitle}
+          subtitle={`${cropName} (${profile.scientificName})`}
+          rightAction={
+            handleBack ? (
+              <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+                label={t.goBack}
+                accessibilityLabel={t.goBack}
+                onPress={handleBack}
+              />
+            ) : undefined
+          }
+        />
 
-      {/* 2. Crop Selector Tabs */}
-      <View style={styles.tabsRow} accessibilityRole="tablist">
-        {CROP_TABS.map(tab => {
-          const isActive = tab.key === activeCropKey;
-          const label = isFil ? tab.labelFil : tab.labelEn;
-          return (
-            <Pressable
-              key={tab.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={`${tab.emoji} ${label}`}
-              onPress={() => handleTabPress(tab.key)}
-              style={({ pressed }) => [
-                styles.tabBtn,
-                isActive ? styles.tabBtnActive : styles.tabBtnInactive,
-                pressed && styles.tabBtnPressed,
-              ]}
-            >
-              <Text
+        {/* General-crop only disclosure */}
+        <FrostedCard accentBorder="info">
+          <AppText variant="secondary" color="#0369a1" style={styles.justified}>
+            {t.cropEncyclopediaNoVarietiesNotice}
+          </AppText>
+        </FrostedCard>
+
+        {/* General crop selector tabs (Mango, Banana, Papaya only — no varieties) */}
+        <View style={styles.tabsRow} accessibilityRole="tablist">
+          {SUPPORTED_CROPS.map(crop => {
+            const cropMeta = CROP_METADATA[crop];
+            const label = isFil ? cropMeta.nameFil : cropMeta.nameEn;
+            const selected = crop === activeCrop;
+            const focused = focusedTab === crop;
+            return (
+              <ScalePressable
+                key={crop}
+                scaleTo={0.95}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected }}
+                onPress={() => handleTabPress(crop)}
+                onFocus={() => setFocusedTab(crop)}
+                onBlur={() => setFocusedTab(cur => (cur === crop ? null : cur))}
                 style={[
-                  styles.tabText,
-                  isActive ? styles.tabTextActive : styles.tabTextInactive,
+                  styles.tabBtn,
+                  selected ? styles.tabBtnActive : styles.tabBtnInactive,
+                  focused && styles.tabBtnFocused,
                 ]}
               >
-                {`${tab.emoji} ${label}`}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {/* 3. Agronomic Thresholds */}
-      <FrostedCard style={styles.card}>
-        <Text accessibilityRole="header" style={styles.sectionHeader}>
-          {isFil ? 'Agronomic Thresholds (Pangangailangan)' : 'Agronomic Thresholds'}
-        </Text>
-
-        <View style={styles.thresholdGrid}>
-          <View style={styles.thresholdTile}>
-            <Text style={styles.thresholdContent}>
-              <Text style={styles.thresholdLabel}>🌡️ {isFil ? 'Temperatura:' : 'Temp:'} </Text>
-              <Text style={styles.thresholdValue}>{activeProfile.temp}</Text>
-            </Text>
-          </View>
-          <View style={styles.thresholdTile}>
-            <Text style={styles.thresholdContent}>
-              <Text style={styles.thresholdLabel}>🌧️ {isFil ? 'Taunang Ulan:' : 'Rainfall:'} </Text>
-              <Text style={styles.thresholdValue}>{activeProfile.rainfall}</Text>
-            </Text>
-          </View>
-          <View style={styles.thresholdTile}>
-            <Text style={styles.thresholdContent}>
-              <Text style={styles.thresholdLabel}>⛰️ Elevation: </Text>
-              <Text style={styles.thresholdValue}>{activeProfile.elevation}</Text>
-            </Text>
-          </View>
-          <View style={styles.thresholdTile}>
-            <Text style={styles.thresholdContent}>
-              <Text style={styles.thresholdLabel}>🌱 {isFil ? 'Lupa (pH):' : 'Soil pH:'} </Text>
-              <Text style={styles.thresholdValue}>{activeProfile.soilPh}</Text>
-            </Text>
-          </View>
+                <Text
+                  style={[
+                    styles.tabText,
+                    selected ? styles.tabTextActive : styles.tabTextInactive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </ScalePressable>
+            );
+          })}
         </View>
-      </FrostedCard>
 
-      {/* 4. Key Vulnerabilities */}
-      <FrostedCard style={styles.card}>
-        <Text accessibilityRole="header" style={styles.sectionHeader}>
-          {isFil ? 'Mga Pangunahing Sakit (Local Knowledge)' : 'Key Vulnerabilities'}
-        </Text>
-        <View style={styles.vulnerabilitiesCol} accessibilityRole="list">
-          {isPropFruit && diseases.length > 0 ? (
-            diseases.map(d => {
-              const primaryName = isFil ? d.nameFil : d.nameEn;
-              const alternateName = isFil ? d.nameEn : d.nameFil;
-              const desc =
-                (isFil ? d.descriptionFil : d.descriptionEn) ||
-                d.descriptionEn ||
-                d.descriptionFil;
-              return (
-                <View key={d.key} style={styles.vulnerabilityBox}>
-                  <Text style={styles.vulnerabilityText}>
-                    • <Text style={styles.vulnerabilityStrong}>{primaryName}</Text>
-                    {alternateName !== primaryName ? ` (${alternateName})` : ''}: {desc}
-                  </Text>
-                  {d.source ? (
-                    <Text style={styles.vulnerabilitySource}>
-                      {[d.source.citation, d.source.detail, d.source.retrievedLabel]
-                        .filter(Boolean)
-                        .join(' — ')}
-                    </Text>
+        <ContentSwapView swapKey={activeCrop} style={{ gap: 12 }}>
+        {/* Crop Summary & Growing Conditions (single card matching prototype) */}
+        <FrostedCard accentBorder="forest" style={styles.card}>
+          <Row align="center" gap={12}>
+            <CropCircleAvatar crop={activeCrop} size={44} backgroundColor="#eaf4ed" />
+            <Col style={styles.flexText} gap={2}>
+              <AppText variant="heading" accessibilityRole="header" color="#154d2e">
+                {cropName}
+              </AppText>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic}>
+                {profile.scientificName}
+              </AppText>
+            </Col>
+          </Row>
+
+          <View style={styles.cardDivider} />
+
+          <View style={styles.headerWithBadge}>
+            <Text accessibilityRole="header" style={styles.sectionHeader}>
+              {t.growingConditions}
+            </Text>
+            {!requirementsVerified ? (
+              <StatusBadge variant="sample" label={t.sampleBadge} />
+            ) : null}
+          </View>
+
+          <View style={styles.thresholdGrid}>
+            {displayRequirements.map(req => (
+              <View key={req.label} style={styles.thresholdTile}>
+                <Text style={styles.thresholdLabel}>
+                  {req.label}
+                </Text>
+                <Text style={styles.thresholdValue}>{req.value}</Text>
+              </View>
+            ))}
+          </View>
+        </FrostedCard>
+
+        {/* In-scope diseases from cropMatrix.ts + local DB */}
+        <Col gap={8} accessibilityRole="list">
+          <Text accessibilityRole="header" style={styles.sectionCaps}>
+            {t.diseases}
+          </Text>
+          {inScopeDiseases.map(cls => {
+            const dbEntry = matchingDbDiseases.find(
+              d =>
+                d.key.toLowerCase() === cls ||
+                d.nameEn.toLowerCase().includes(cls.replace('_', ' ')),
+            );
+            const copy = diseaseDescription(cls, t);
+            const metaEntry = DISEASE_METADATA[cls];
+            const title = dbEntry
+              ? isFil
+                ? dbEntry.nameFil
+                : dbEntry.nameEn
+              : copy.name;
+            const desc = dbEntry
+              ? (isFil ? dbEntry.descriptionFil : dbEntry.descriptionEn) ||
+                dbEntry.descriptionEn ||
+                copy.cause
+              : copy.cause;
+            const isAwareness = metaEntry.template === 'awareness';
+
+            return (
+              <FrostedCard
+                key={cls}
+                accentBorder={isAwareness ? 'info' : 'orange'}
+                style={styles.diseaseCard}
+              >
+                <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
+                  <Text style={styles.diseaseTitle}>{title}</Text>
+                  {isAwareness ? (
+                    <StatusBadge variant="info" label={t.severityAwareness} />
                   ) : null}
-                </View>
-              );
-            })
-          ) : (
-            activeProfile.vulnerabilities.map(v => {
-              const name = isFil ? v.nameFil : v.nameEn;
-              const desc = isFil ? v.descFil : v.descEn;
-              return (
-                <View key={v.nameEn} style={styles.vulnerabilityBox}>
-                  <Text style={styles.vulnerabilityText}>
-                    • <Text style={styles.vulnerabilityStrong}>{name}: </Text>
-                    {desc}
-                  </Text>
-                </View>
-              );
-            })
-          )}
-        </View>
-      </FrostedCard>
+                </Row>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {desc}
+                </AppText>
+                <AppText variant="secondary" color={COLORS.text}>
+                  {`${t.resultPreventionLabel}: ${copy.prevention}`}
+                </AppText>
+                {dbEntry?.source ? (
+                  <AppText variant="secondary" color={COLORS.textLight}>
+                    {`${t.chatSourceCitation}: ${[
+                      dbEntry.source.citation,
+                      dbEntry.source.detail,
+                      dbEntry.source.retrievedLabel,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}`}
+                  </AppText>
+                ) : null}
+              </FrostedCard>
+            );
+          })}
+        </Col>
 
-      {/* 5. Action CTA: Scan this Crop */}
-      <BtnOrangeFull
-        label={isFil ? `Kumuha ng Scan para sa ${cropDisplayName}` : 'Scan this Crop'}
-        icon={<Icon name="camera" size={18} color="#ffffff" />}
-        onPress={handleScan}
-        style={styles.scanBtn}
-      />
-    </ScrollView>
+        {/* Real local DB sources only — never fabricated */}
+        {sources.length > 0 ? (
+          <FrostedCard style={styles.card}>
+            <Text accessibilityRole="header" style={styles.sectionHeader}>
+              {t.sources}
+            </Text>
+            <Col gap={SPACING.sm}>
+              {sources.map((src, index) => (
+                <Col key={`${src.citation}-${index}`} gap={2} style={styles.sourceBox}>
+                  <AppText variant="secondarySemi" color="#154d2e">
+                    {src.citation}
+                  </AppText>
+                  {src.detail ? (
+                    <AppText variant="secondary" color={COLORS.textSecondary}>
+                      {src.detail}
+                    </AppText>
+                  ) : null}
+                  {src.retrievedLabel ? (
+                    <AppText variant="secondary" color={COLORS.textLight}>
+                      {src.retrievedLabel}
+                    </AppText>
+                  ) : null}
+                </Col>
+              ))}
+            </Col>
+          </FrostedCard>
+        ) : null}
+        </ContentSwapView>
+
+        {onScanCrop ? (
+          <BtnOrangeFull
+            label={t.scanHeadline}
+            onPress={onScanCrop}
+          />
+        ) : null}
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
     backgroundColor: '#f1f5f3',
   },
   content: {
-    paddingHorizontal: SPACING.md,
+    flexGrow: 1,
+    padding: SPACING.md,
+    paddingBottom: SPACING.xl,
     gap: 12,
   },
-  homeBtn: {
-    minHeight: 48,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
+  flexText: {
+    flex: 1,
   },
-  fruitMetaRow: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'baseline',
+  italic: {
+    fontStyle: 'italic',
   },
-  fruitPrimaryName: {
-    fontSize: 16,
-    fontWeight: '800',
-    fontFamily: FONTS.extraBold,
-    color: '#154d2e',
-  },
-  fruitAlternateName: {
-    fontSize: 13,
-    color: '#64748b',
-    fontFamily: FONTS.regular,
+  cardDivider: {
+    height: 1,
+    backgroundColor: 'rgba(21, 77, 46, 0.1)',
+    marginVertical: 2,
   },
   tabsRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
   },
   tabBtn: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 8,
+    borderRadius: 999,
     borderWidth: 1,
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 6,
   },
   tabBtnActive: {
-    backgroundColor: '#fef3c7',
-    borderColor: '#fde68a',
+    backgroundColor: '#154d2e',
+    borderColor: '#154d2e',
   },
   tabBtnInactive: {
     backgroundColor: '#ffffff',
-    borderColor: '#d1fae5',
+    borderColor: 'rgba(21, 77, 46, 0.2)',
   },
   tabBtnPressed: {
-    opacity: 0.8,
+    opacity: 0.85,
+  },
+  tabBtnFocused: {
+    borderColor: COLORS.focus,
+    borderWidth: 2,
   },
   tabText: {
     fontSize: 13,
     fontFamily: FONTS.semiBold,
   },
   tabTextActive: {
-    color: '#92400e',
+    color: '#ffffff',
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
   },
@@ -450,188 +520,76 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   card: {
-    gap: 8,
+    gap: 10,
   },
   headerWithBadge: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  sectionCaps: {
+    fontSize: 12,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#3f5246',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    paddingHorizontal: 2,
+    marginTop: 2,
   },
   sectionHeader: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
     color: '#154d2e',
-    marginBottom: 4,
-  },
-  sectionSubheader: {
-    fontSize: 12,
-    fontWeight: '600',
-    fontFamily: FONTS.semiBold,
-    color: '#154d2e',
-    marginBottom: 4,
   },
   thresholdGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   thresholdTile: {
     width: '48%',
     flexGrow: 1,
     backgroundColor: '#f8faf9',
-    borderRadius: 8,
-    paddingVertical: 8,
+    borderRadius: 12,
+    paddingVertical: 10,
     paddingHorizontal: 10,
     borderWidth: 1,
     borderColor: '#e2ece6',
-  },
-  thresholdContent: {
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    color: '#1e293b',
+    gap: 4,
   },
   thresholdLabel: {
+    fontSize: 11.5,
     fontWeight: '700',
     fontFamily: FONTS.bold,
     color: '#154d2e',
+    lineHeight: 15,
   },
   thresholdValue: {
-    color: '#1e293b',
-  },
-  requirementsList: {
-    marginTop: 6,
-    gap: 4,
-  },
-  reqItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-  },
-  reqLabel: {
-    fontSize: 12,
-    color: '#334155',
-  },
-  reqValue: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#154d2e',
-  },
-  vulnerabilitiesCol: {
-    flexDirection: 'column',
-    gap: 6,
-  },
-  vulnerabilityBox: {
-    backgroundColor: '#fef2f2',
-    borderRadius: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#fecaca',
-  },
-  vulnerabilityText: {
-    fontSize: 12,
-    fontFamily: FONTS.regular,
-    color: '#991b1b',
-    lineHeight: 18,
-  },
-  vulnerabilityStrong: {
+    fontSize: 13.5,
     fontWeight: '800',
-    fontFamily: FONTS.bold,
-    color: '#991b1b',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
   },
-  vulnerabilitySource: {
-    fontSize: 11,
-    color: '#b91c1c',
-    marginTop: 4,
-    fontFamily: FONTS.regular,
-  },
-  varietiesList: {
-    flexDirection: 'column',
+  diseaseCard: {
     gap: 6,
   },
-  varietyItem: {
-    paddingVertical: 6,
-    minHeight: 48,
+  diseaseTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
+    flex: 1,
   },
-  varietyItemSelected: {
-    backgroundColor: '#f0fdf4',
-    borderRadius: 8,
-    paddingHorizontal: 8,
+  sourceBox: {
+    paddingTop: SPACING.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#e2ece6',
   },
-  varietyItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: 48,
-  },
-  expandedVariety: {
-    paddingTop: 4,
-    paddingBottom: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#dcfce7',
-    gap: 4,
-  },
-  expandedRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  expandedLabel: {
-    fontSize: 11,
-    color: '#64748b',
-    fontFamily: FONTS.regular,
-  },
-  expandedValue: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#154d2e',
-    fontFamily: FONTS.bold,
-  },
-  varietyName: {
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#1e293b',
-  },
-  varietyNote: {
-    fontSize: 12,
-    color: '#64748b',
-    fontFamily: FONTS.regular,
-  },
-  varietyParent: {
-    fontSize: 12,
-    color: '#64748b',
-    fontFamily: FONTS.regular,
-  },
-  infoCaveat: {
-    fontSize: 11,
-    color: '#64748b',
-    lineHeight: 16,
-    marginBottom: 4,
-  },
-  sourcesList: {
-    flexDirection: 'column',
-    gap: 8,
-  },
-  sourceItem: {
-    gap: 2,
-  },
-  sourceCitation: {
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-    color: '#1e293b',
-  },
-  sourceDetail: {
-    fontSize: 11,
-    color: '#64748b',
-  },
-  sourceRetrieved: {
-    fontSize: 10,
-    color: '#94a3b8',
-  },
-  scanBtn: {
-    minHeight: 48,
-    width: '100%',
+  justified: {
+    textAlign: 'justify',
   },
 });

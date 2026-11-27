@@ -14,8 +14,7 @@ export function localizeStoredScan<T extends ScanSummary>(
   if (scan.fruitNameEn === undefined && scan.fruitNameFil === undefined) return scan;
 
   const fruit = language === 'FIL' ? scan.fruitNameFil || scan.fruitNameEn : scan.fruitNameEn;
-  const variety = language === 'FIL' ? scan.varietyNameFil || scan.varietyNameEn : scan.varietyNameEn;
-  const title = fruit ? [fruit, variety].filter(Boolean).join(' · ') : t.scanUnidentified;
+  const title = fruit ?? t.scanUnidentified;
   const detail = fruit ? t.scanNoDiseaseModel : t.scanNotIdentifiedNoModel;
   let timeLabel = scan.timeLabel;
   if (scan.createdAtIso) {

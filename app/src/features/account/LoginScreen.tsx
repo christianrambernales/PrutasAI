@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import {
+  AppText,
   BtnForestFull,
+  BtnOutline,
   BtnSubtle,
+  COLORS,
+  ErrorSummary,
+  FormField,
   FrostedCard,
   GreenTopCell,
+  Screen,
+  SPACING,
   useT,
 } from '../../ui';
 
@@ -22,252 +29,145 @@ export function LoginScreen(props: LoginScreenProps) {
   const t = useT();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [passwordVisible, setPasswordVisible] = useState(false);
 
   const handleSubmit = () => {
     if (props.busy) return;
     props.onSignIn(email.trim(), password);
   };
 
-  const isFil = t.logInTitle === 'Mag-log in';
+  const submitLabel = props.busy ? t.signingIn : t.logInTitle;
+  const createAccountLabel = t.noAccountCreateOne;
+  const continueOfflineLabel = t.continueOfflineNoAccount;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.body}>
-        {/* Green Top Cell */}
+    <Screen testID="login-screen">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <GreenTopCell
-          title={isFil ? 'Mag-log in' : 'Log In'}
-          subtitle={isFil ? 'I-sync ang iyong metadata habang ang litrato ay nananatili sa device' : 'Sync observations metadata while photos remain on device'}
-          rightAction={props.onCancel ? (
-            <BtnSubtle
-              label={`✕ ${isFil ? 'Kanselahin' : 'Cancel'}`}
-              textColor="#ffffff"
-              onPress={props.onCancel}
-              accessibilityLabel={t.cancel}
-              style={styles.cancelBtn}
-            />
-          ) : null}
+          testID="login-top-cell"
+          title={t.logInTitle}
+          subtitle={t.accountSignedOutDetail}
+          rightAction={
+            props.onCancel ? (
+              <BtnSubtle
+                onDark
+                label={t.cancel}
+                accessibilityLabel={t.cancel}
+                onPress={props.onCancel}
+              />
+            ) : undefined
+          }
         />
 
-        {/* Frosted Form Card */}
+        <FrostedCard accentBorder="forest" style={styles.infoBanner}>
+          <AppText variant="secondary" color={COLORS.text} style={styles.justified}>
+            {t.logInSubtitle}
+          </AppText>
+        </FrostedCard>
+
         <FrostedCard style={styles.formCard}>
-          {/* Email Field */}
-          <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>
-              {isFil ? 'Email Address' : 'Email Address'}
-            </Text>
-            <TextInput
-              style={styles.formInput}
-              value={email}
-              onChangeText={setEmail}
-              placeholder="magsasaka@halimbawa.ph"
-              placeholderTextColor="#94a3b8"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              accessibilityLabel={t.emailLabel}
-              returnKeyType="next"
-              editable={!props.busy}
-            />
-            <Text style={styles.formHelperText}>
-              {isFil ? 'Ginamit noong pagpaparehistro' : 'Used during registration'}
-            </Text>
-          </View>
+          <FormField
+            label={t.emailLabel}
+            value={email}
+            onChangeText={setEmail}
+            placeholder="magsasaka@halimbawa.ph"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            accessibilityLabel={t.emailLabel}
+            returnKeyType="next"
+            editable={!props.busy}
+            helperText={t.usedDuringRegistration}
+            testID="login-email-input"
+          />
 
-          {/* Password Field */}
-          <View style={[styles.formGroup, { marginTop: 14 }]}>
-            <View style={styles.passwordLabelRow}>
-              <Text style={styles.formLabel}>
-                {isFil ? 'Password' : 'Password'}
-              </Text>
-              <BtnSubtle
-                label={isFil ? 'Nakalimutan?' : 'Forgot password?'}
-                textColor="#ea580c"
-                onPress={props.onForgotPassword}
-                disabled={props.busy}
-                accessibilityLabel={t.forgotPassword}
-                style={styles.forgotBtn}
-                textStyle={styles.forgotText}
-              />
-            </View>
-            <View style={styles.passwordWrapper}>
-              <TextInput
-                style={styles.passwordInput}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!passwordVisible}
-                accessibilityLabel={t.passwordLabel}
-                returnKeyType="done"
-                onSubmitEditing={handleSubmit}
-                editable={!props.busy}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={passwordVisible ? 'Hide' : 'Show'}
-                onPress={() => setPasswordVisible(v => !v)}
-                style={styles.passwordToggleBtn}
-                hitSlop={8}
-              >
-                <Text style={styles.passwordToggleText}>
-                  {passwordVisible ? '🙈 Hide' : '👁️ Show'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
+          <FormField
+            label={t.passwordLabel}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            accessibilityLabel={t.passwordLabel}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+            editable={!props.busy}
+            testID="login-password-input"
+          />
 
-          {/* Error Message */}
-          {props.error ? (
-            <Text
-              style={styles.errorText}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="assertive"
-            >
-              {props.error}
-            </Text>
-          ) : null}
+          {props.error ? <ErrorSummary errors={[props.error]} /> : null}
 
-          {/* Submit Button */}
           <BtnForestFull
-            label={props.busy ? (isFil ? 'Pumapasok…' : 'Signing in…') : (isFil ? 'Mag-log in' : 'Log In')}
+            label={submitLabel}
             accessibilityLabel={props.busy ? t.signingIn : 'Sign in'}
-            onPress={handleSubmit}
             disabled={props.busy}
-            style={{ marginTop: 14 }}
+            onPress={handleSubmit}
+          />
+
+          <BtnSubtle
+            label={t.forgotPassword}
+            accessibilityLabel={t.forgotPassword}
+            textColor="#c2410c"
+            disabled={props.busy}
+            onPress={props.onForgotPassword}
+            style={styles.linkBtn}
           />
         </FrostedCard>
 
-        {/* Alternative Navigation Paths */}
-        <View style={styles.altLinks}>
-          <BtnSubtle
-            label={isFil ? 'Wala pang account? Gumawa rito' : 'Don’t have an account? Create one'}
-            textColor="#154d2e"
-            onPress={props.onCreateAccount}
-            accessibilityLabel={isFil ? 'Wala pang account? Gumawa rito' : 'Don’t have an account? Create one'}
-            disabled={props.busy}
-            style={styles.linkBtn}
-          />
-          <BtnSubtle
-            label={`🔒 ${isFil ? 'Magpatuloy nang Offline (Walang Account)' : 'Continue Offline (No Account)'}`}
-            textColor="#64748b"
-            onPress={props.onContinueOffline}
-            accessibilityLabel={t.continueOfflineNoAccount ?? (isFil ? 'Magpatuloy nang Offline (Walang Account)' : 'Continue Offline (No Account)')}
-            disabled={props.busy}
-            style={styles.linkBtn}
-          />
-        </View>
-      </View>
-    </ScrollView>
+        <BtnOutline
+          label={createAccountLabel}
+          accessibilityLabel={createAccountLabel}
+          disabled={props.busy}
+          onPress={props.onCreateAccount}
+        />
+
+        <BtnSubtle
+          label={continueOfflineLabel}
+          accessibilityLabel={continueOfflineLabel}
+          textColor="#475569"
+          disabled={props.busy}
+          onPress={props.onContinueOffline}
+          style={styles.linkBtn}
+        />
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f2f6f3',
+    backgroundColor: COLORS.background,
   },
   container: {
     flexGrow: 1,
-    backgroundColor: '#f2f6f3',
+    padding: SPACING.md,
+    paddingBottom: SPACING.xl,
+    gap: 12,
   },
   cancelBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
     minHeight: 48,
     justifyContent: 'center',
-    paddingHorizontal: 8,
   },
-  body: {
-    paddingTop: 14,
-    paddingHorizontal: 15,
-    paddingBottom: 20,
-    gap: 14,
+  infoBanner: {
+    backgroundColor: '#eaf4ed',
   },
   formCard: {
-    padding: 16,
+    gap: 12,
   },
-  formGroup: {
-    width: '100%',
-  },
-  formLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1c2820',
-    marginBottom: 6,
-  },
-  formInput: {
-    minHeight: 48,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#1c2820',
-  },
-  formHelperText: {
-    fontSize: 11,
-    color: '#64748b',
-    marginTop: 4,
-  },
-  passwordLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  forgotBtn: {
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-    minHeight: 32,
-  },
-  forgotText: {
-    fontSize: 12,
-    color: '#ea580c',
-    fontWeight: '700',
-  },
-  passwordWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-  },
-  passwordInput: {
+  flexText: {
     flex: 1,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#1c2820',
   },
-  passwordToggleBtn: {
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-  },
-  passwordToggleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#154d2e',
-  },
-  errorText: {
-    fontSize: 12,
-    color: '#dc2626',
-    fontWeight: '600',
-    marginTop: 10,
-  },
-  altLinks: {
-    alignItems: 'center',
-    marginTop: 4,
-    gap: 4,
+  justified: {
+    textAlign: 'justify',
   },
   linkBtn: {
     minHeight: 48,
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    alignSelf: 'center',
   },
 });

@@ -61,6 +61,7 @@ export interface ScanSummary {
   detail: string;
   timeLabel: string;
   fruitKey?: string | null;
+  deletedAt?: string | null;
 }
 
 export type Freshness = 'live' | 'cached' | 'stale' | 'unavailable';
@@ -174,16 +175,18 @@ export interface ChatMessage {
    *
    * `grounded` traces to a knowledge-base row. `general` is model-generated and
    * carries a visible caveat. `restricted` is awareness/referral output for
-   * unreviewed crop-health topics. `refusal` is the app's own wording for an
-   * off-topic question — never the model's. `notice` reports a failure and
-   * never stands in for an answer.
+   * unreviewed crop-health topics. `vision` is an online photo observation.
+   * `refusal` is the app's own wording for an off-topic question — never the
+   * model's. `notice` reports a failure and never stands in for an answer.
    */
-  kind?: 'grounded' | 'general' | 'restricted' | 'refusal' | 'notice';
+  kind?: 'grounded' | 'general' | 'restricted' | 'vision' | 'refusal' | 'notice';
   /**
    * Attached when the answer computed a suitability verdict, so the evidence
    * card renders under the message it belongs to rather than at a fixed index.
    */
   verdict?: Suitability | null;
+  imageUri?: string | null;
+  scanSummary?: string | null;
 }
 
 export interface Source {

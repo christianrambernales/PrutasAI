@@ -1,4 +1,5 @@
 import React from 'react';
+import { restoreScan, softDeleteScan } from '../../core/db/repositories/scans';
 import { ClimateScreen } from '../../features/climate/ClimateScreen';
 import { HistoryScreen } from '../../features/history/HistoryScreen';
 import type { Shell } from '../shell';
@@ -27,6 +28,7 @@ export function ClimateBody({ shell }: { shell: Shell }) {
 
 export function HistoryBody({ shell }: { shell: Shell }) {
   const { t, app, dispatchApp, history } = shell;
+  const { db, accountScope, bumpData } = shell.data;
   return (
     <HistoryScreen
       groups={history.visibleGroups}
@@ -38,6 +40,14 @@ export function HistoryBody({ shell }: { shell: Shell }) {
       onChangeQuery={query => dispatchApp({ type: 'setHistoryQuery', query })}
       onFilter={key => dispatchApp({ type: 'setHistoryFilter', filter: key })}
       onOpenScan={scanId => shell.nav.push({ name: 'result', scanId })}
+      onDeleteScan={scanId => {
+        softDeleteScan(db, scanId, new Date().toISOString(), accountScope);
+        bumpData();
+      }}
+      onUndoDeleteScan={scanId => {
+        restoreScan(db, scanId, new Date().toISOString(), accountScope);
+        bumpData();
+      }}
       onScan={() => shell.nav.push({ name: 'capture' })}
       onBack={shell.nav.back}
       onBackHome={() => shell.nav.selectTab('home')}

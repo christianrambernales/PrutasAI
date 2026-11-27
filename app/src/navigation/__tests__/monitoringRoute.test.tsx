@@ -75,7 +75,7 @@ test('app-bar and hardware Back keep a dirty checkpoint draft until discard is c
   await act(async () => { tree = renderer.create(<AppNavigator db={db} />); });
   await openMonitoring(tree, db);
   act(() => { findPressable(tree, 'Better').props.onPress(); });
-  act(() => { findPressable(tree, 'Back').props.onPress(); });
+  act(() => { findPressable(tree, 'Go back').props.onPress(); });
   expect(textOf(tree.root)).toContain('Discard this observation?');
   expect(textOf(tree.root)).toContain('Day 10');
   act(() => { findPressable(tree, 'Keep editing').props.onPress(); });
@@ -123,7 +123,7 @@ test('Back from a new observation session refreshes the persisted monitoring lis
   let tree!: ReactTestRenderer;
   await act(async () => { tree = renderer.create(<AppNavigator db={db} />); });
   await openMonitoring(tree, db);
-  await act(async () => { findPressable(tree, 'Back').props.onPress(); });
+  await act(async () => { findPressable(tree, 'Go back').props.onPress(); });
   expect(tree.root.findAll(node => node.type === MonitoringListScreen)[0].props.rows).toHaveLength(1);
   act(() => tree.unmount());
 });

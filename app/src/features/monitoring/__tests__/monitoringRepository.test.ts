@@ -3,9 +3,12 @@ import { migrate } from '../../../core/db/migrate';
 import { SqlDriver } from '../../../core/db/driver';
 import {
   createMonitoringSession,
+  deleteMonitoringSession,
   getMonitoringSession,
   getMonitoringSessionForScan,
+  getMonitoringSessionLabel,
   listMonitoringSessions,
+  setMonitoringSessionLabel,
   completeCheckpoint,
 } from '../../../core/db/repositories/monitoring';
 import { claimUnownedScans, type LocalAccountScope } from '../../../core/db/repositories/scans';
@@ -153,5 +156,27 @@ describe('monitoringRepository', () => {
     expect(completed.checkpoints.find(checkpoint => checkpoint.dayNumber === 5)?.observation).toBe('better');
     await expect(listMonitoringSessions(db, unownedScope)).resolves.toEqual([]);
     await expect(listMonitoringSessions(db, scope1)).resolves.toHaveLength(1);
+  });
+
+  it('deletes a monitoring session with checkpoints and label only within the active account scope', async () => {
+    const s1 = await createMonitoringSession(db, 'scan1', scope1);
+    const s2 = await createMonitoringSession(db, 'scan2', unownedScope);
+    setMonitoringSessionLabel(db, s1.id, 'Plot A Mango');
+    await completeCheckpoint(db, s1.id, 5, { observation: null, note: 'Photo saved' }, scope1);
+
+    // Cross-account deletion is blocked and leaves session, checkpoints, and label intact
+    await expect(deleteMonitoringSession(db, s1.id, unownedScope)).resolves.toBe(false);
+    await expect(getMonitoringSession(db, s1.id, scope1)).resolves.not.toBeNull();
+    expect(getMonitoringSessionLabel(db, s1.id)).toBe('Plot A Mango');
+
+    // Owned deletion removes session, all checkpoints, and stored label without touching other scopes
+    await expect(deleteMonitoringSession(db, s1.id, scope1)).resolves.toBe(true);
+    await expect(getMonitoringSession(db, s1.id, scope1)).resolves.toBeNull();
+    expect(db.all('SELECT id FROM monitoring_checkpoint WHERE session_id = ?', [s1.id])).toEqual([]);
+    expect(getMonitoringSessionLabel(db, s1.id)).toBeNull();
+    await expect(getMonitoringSession(db, s2.id, unownedScope)).resolves.not.toBeNull();
+
+    // Missing session returns false cleanly
+    await expect(deleteMonitoringSession(db, 'does-not-exist', scope1)).resolves.toBe(false);
   });
 });

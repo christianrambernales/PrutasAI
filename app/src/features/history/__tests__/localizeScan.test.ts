@@ -23,10 +23,11 @@ test('History and reopened scan use Filipino names and model-free copy without c
   expect(scan).toMatchObject({
     id: 'saved-1',
     imageUri: 'file:///local.jpg',
-    title: 'Mangga · Kalabaw',
+    title: 'Mangga',
     detail: strings('FIL').scanNoDiseaseModel,
     status: 'undetermined',
   });
+  expect(scan.title).not.toContain('Kalabaw');
   expect(saved.title).toBe('Mango · Carabao');
 });
 

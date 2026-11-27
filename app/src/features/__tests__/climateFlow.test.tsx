@@ -86,22 +86,24 @@ function screenText(tree: ReactTestRenderer): string {
 
 /** Choose a place and let both Open-Meteo promises settle. */
 async function chooseDavao(tree: ReactTestRenderer) {
-  press(tree, 'Davao City');
-  press(tree, 'Change location');
+  press(tree, 'Choose a location');
   press(tree, 'Davao City, Davao del Sur');
   await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
   });
 }
 
 test('with no location the climate screen avoids inventing Los Baños live readings or fetching', () => {
   const tree = render();
-  press(tree, 'Davao City');
+  const initial = screenText(tree);
+  expect(initial).not.toContain('Los Ba');
+  expect(initial).not.toContain('29°C');
+
+  press(tree, 'Choose a location');
 
   const content = screenText(tree);
-  expect(content).toContain('Climate & Suitability');
-  expect(content).not.toContain('Los Ba');
+  expect(content).toContain('Select Location');
+  expect(content).not.toContain('29°C');
   expect(fetchCalls).toEqual([]);
 });
 
@@ -113,6 +115,7 @@ test('nothing is fetched until the user picks a place', () => {
 test('choosing a location fetches and shows real conditions', async () => {
   const tree = render();
   await chooseDavao(tree);
+  press(tree, 'Davao City, Davao del Sur');
 
   const content = screenText(tree);
   expect(content).toContain('Davao City, Davao del Sur');
@@ -136,17 +139,17 @@ test('both endpoints are called with the chosen coordinates and no API key', asy
 test('fetched normals populate the 12-month rainfall histogram', async () => {
   const tree = render();
   await chooseDavao(tree);
+  press(tree, 'Davao City, Davao del Sur');
 
   const content = screenText(tree);
-  expect(content).toContain('12-Month Rainfall Normals');
-  const histogram = tree.root.find(node => node.props.accessibilityLabel === '12-Month rainfall histogram');
-  expect(histogram).toBeTruthy();
+  expect(content).toContain('Monthly rainfall mean (5 years)');
+  const chart = tree.root.find(node => node.props.testID === 'climate-rainfall-chart');
+  expect(chart).toBeTruthy();
 });
 
 test('returning home after fetching updates the live home climate card', async () => {
   const tree = render();
   await chooseDavao(tree);
-  press(tree, 'Back to Home');
 
   const homeText = screenText(tree);
   expect(homeText).toContain('Davao City, Davao del Sur');
@@ -158,6 +161,7 @@ test('a failed fetch reports the failure instead of showing stale data as live',
 
   const tree = render();
   await chooseDavao(tree);
+  press(tree, 'Climate & Suitability');
 
   const content = screenText(tree);
   expect(content).toContain('Climate data unavailable');

@@ -20,11 +20,11 @@ test('reachable model status route uses the selected language and never offers d
   const tree = render(<RouteBody shell={shell} route={{ name: 'modelStatus' }} />);
   const content = textOf(tree.root);
 
-  expect(content).toContain('Katayuan ng AI Model');
-  expect(content).toContain('Yugto ng Thesis Prototype');
-  expect(content).toContain('Mga Yugto ng Pipeline (Pipeline Stages)');
-  expect(content).toContain('Walang Weights');
+  expect(content).toContain('Tungkol sa PrutasAI');
+  expect(content).toContain('Paano Gumagana ang Pagsusuri');
+  expect(content).toContain('Hindi naka-install');
   expect(content).not.toContain('Mag-import ng file ng modelo');
+  expect(content).not.toMatch(/SQLite|ONNX|TFLite|YOLO|MobileNet|manifest/i);
   expect(content).not.toMatch(/diagnos(?:is|tic)/i);
 });
 

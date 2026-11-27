@@ -1,5 +1,19 @@
 import type { SqlDriver } from '../driver';
 import { type LocalAccountScope, buildScopeCondition } from './scans';
+import { getSetting, setSetting } from './settings';
+
+export function getMonitoringSessionLabel(db: SqlDriver, sessionId: string): string | null {
+  return getSetting(db, `monitoring_label_${sessionId}`);
+}
+
+export function setMonitoringSessionLabel(
+  db: SqlDriver,
+  sessionId: string,
+  label: string | null,
+): void {
+  const trimmed = label?.trim() ?? '';
+  setSetting(db, `monitoring_label_${sessionId}`, trimmed.length > 0 ? trimmed : null);
+}
 
 export interface MonitoringCheckpoint {
   id: string;
@@ -195,7 +209,7 @@ export async function completeCheckpoint(
   db: SqlDriver,
   sessionId: string,
   dayNumber: number,
-  update: { observation: string; note?: string; photoUri?: string },
+  update: { observation?: string | null; note?: string; photoUri?: string },
   scope: LocalAccountScope = { activeAccountId: null }
 ): Promise<MonitoringSession> {
   // Ensure session exists and is accessible in scope
@@ -212,7 +226,7 @@ export async function completeCheckpoint(
      SET observation = ?, note = ?, photo_uri = ?, completed_date = ? 
      WHERE id = ? RETURNING id`,
     [
-      update.observation,
+      update.observation ?? null,
       update.note ?? null,
       update.photoUri ?? null,
       Date.now(),
@@ -221,4 +235,20 @@ export async function completeCheckpoint(
   );
 
   return (await getMonitoringSession(db, sessionId, scope))!;
+}
+
+export async function deleteMonitoringSession(
+  db: SqlDriver,
+  sessionId: string,
+  scope: LocalAccountScope = { activeAccountId: null },
+): Promise<boolean> {
+  const existing = await getMonitoringSession(db, sessionId, scope);
+  if (!existing) return false;
+  const { clause, params } = buildScopeCondition(scope, 'monitoring_session');
+  db.transaction(() => {
+    db.all('DELETE FROM monitoring_checkpoint WHERE session_id = ? RETURNING id', [sessionId]);
+    db.all(`DELETE FROM monitoring_session WHERE id = ? AND ${clause} RETURNING id`, [sessionId, ...params]);
+    setMonitoringSessionLabel(db, sessionId, null);
+  });
+  return true;
 }

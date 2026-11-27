@@ -14,14 +14,14 @@ test('creates the content and user tables', () => {
 
 test('reports the resulting schema version', () => {
   const db = createTestDriver();
-  expect(migrate(db)).toBe(9);
+  expect(migrate(db)).toBe(10);
 });
 
 test('is idempotent', () => {
   const db = createTestDriver();
   migrate(db);
   expect(() => migrate(db)).not.toThrow();
-  expect(migrate(db)).toBe(9);
+  expect(migrate(db)).toBe(10);
 });
 
 test('adds lat/lon to scan, idempotently', () => {
@@ -46,7 +46,7 @@ test('rejects a variety whose fruit does not exist', () => {
 test('migrates to version 3 and creates the conversation tables', () => {
   const db = createTestDriver();
   const version = migrate(db);
-  expect(version).toBe(9);
+  expect(version).toBe(10);
 
   db.exec("INSERT INTO conversation (uuid, title, device_id, created_at, updated_at) VALUES ('c1', 'Hello', 'dev-1', '2026-08-30T00:00:00.000Z', '2026-08-30T00:00:00.000Z')");
   db.exec("INSERT INTO conversation_message (uuid, conversation_id, role, text, created_at) VALUES ('m1', 'c1', 'user', 'hi', '2026-08-30T00:00:01.000Z')");
@@ -82,7 +82,7 @@ test('a failing migration leaves neither its schema mutation nor version row', (
   migrate(db);
   
   const badMigrations = [
-    { version: 10, sql: 'CREATE TABLE dummy (id INTEGER); INSERT INTO non_existent_table VALUES (1);' }
+    { version: 11, sql: 'CREATE TABLE dummy (id INTEGER); INSERT INTO non_existent_table VALUES (1);' }
   ];
   
   expect(() => migrate(db, badMigrations)).toThrow();
@@ -93,9 +93,9 @@ test('a failing migration leaves neither its schema mutation nor version row', (
   ).map(r => r.name);
   expect(names).not.toContain('dummy');
   
-  // A failed version 10 migration must leave the completed version 9 state intact.
+  // A failed version 11 migration must leave the completed version 10 state intact.
   const row = db.get<{ version: number }>('SELECT MAX(version) AS version FROM schema_version');
-  expect(row?.version).toBe(9);
+  expect(row?.version).toBe(10);
 });
 
 test('migration 006 upgrades schema v5, preserves rows and photos, backfills metadata and creates indexes', () => {
@@ -128,7 +128,7 @@ test('migration 006 upgrades schema v5, preserves rows and photos, backfills met
 
   // Now run full migration up to v6
   const finalVersion = migrate(db);
-  expect(finalVersion).toBe(9);
+  expect(finalVersion).toBe(10);
 
   // Verify scan table columns & backfill
   const scanCols = db.all<{ name: string }>('PRAGMA table_info(scan)').map(c => c.name);
@@ -251,7 +251,7 @@ test('migration 008 deterministically repairs duplicate anonymous v7 sessions be
     INSERT INTO monitoring_checkpoint (id, session_id, day_number, scheduled_date) VALUES ('late-day-10', 'session-late', 10, 200);
   `);
 
-  expect(migrate(db)).toBe(9);
+  expect(migrate(db)).toBe(10);
   const sessions = db.all<{ id: string }>(
     "SELECT id FROM monitoring_session WHERE source_scan_id = 'legacy-anonymous-scan'",
   );

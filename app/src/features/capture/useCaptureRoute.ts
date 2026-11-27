@@ -1,11 +1,25 @@
-import { useCallback } from 'react';
-import { insertScan, newScanUuid } from '../../core/db/repositories/scans';
-import manifest from '../../core/ml/manifest.json';
+import { useCallback, useRef, useState } from 'react';
+import type { DiseaseClassKey, SupportedCrop } from '../../core/config/cropMatrix';
 import type { SqlDriver } from '../../core/db/driver';
-import type { AppState } from '../../state/appState';
-import type { Route, CaptureTarget } from '../../navigation/navState';
+import { insertScan, newScanUuid } from '../../core/db/repositories/scans';
+import {
+  createMonitoringSession,
+  setMonitoringSessionLabel,
+} from '../../core/db/repositories/monitoring';
 import type { PhotoStore } from '../../core/files/photoStore';
 import { roundCoordinate } from '../../core/geo/geocoding';
+import manifest from '../../core/ml/manifest.json';
+import type { CaptureTarget, Route } from '../../navigation/navState';
+import type { AppState } from '../../state/appState';
+import {
+  type BlurStatus,
+  type DistanceStatus,
+  initialScanMachineState,
+  type LightingStatus,
+  type ScanMachineAction,
+  type ScanMachineState,
+  transitionScanState,
+} from './scanStateMachine';
 
 export interface CaptureRouteInput {
   db: SqlDriver;
@@ -14,64 +28,238 @@ export interface CaptureRouteInput {
   /** Invalidates every dataVersion-keyed read after a write. */
   bumpData: () => void;
   replace: (route: Route) => void;
+  back?: () => void;
   notify: (msg: string) => void;
   /** The verified local account scope at the instant the scan is saved. */
   accountId?: string | null;
   target?: CaptureTarget;
+  /** Whether on-device inference weights can execute. Defaults to false. */
+  canRunInference?: boolean;
+  /** Invoked when a capture was initiated from Chat for 1-photo assistant staging. */
+  onChatPhotoCaptured?: (ownedUri: string) => void;
+}
+
+export interface SaveScanOptions {
+  fruitKey?: SupportedCrop | null;
+  fruitConf?: number | null;
+  diseaseKey?: DiseaseClassKey | null;
+  diseaseConf?: number | null;
+  bboxJson?: string | null;
 }
 
 export interface CaptureRoute {
+  scanState: ScanMachineState;
+  stagedUri: string | null;
   onCaptured: (uri: string) => Promise<void>;
+  stageCapture: (uri: string) => Promise<string | void>;
+  saveScan: (options?: SaveScanOptions) => Promise<string>;
+  discardScan: () => Promise<void>;
+  retake: () => Promise<void>;
+  selectManualFruit: (fruit: SupportedCrop) => void;
+  setDistance: (distance: DistanceStatus) => void;
+  setLighting: (lighting: LightingStatus) => void;
+  setBlur: (blur: BlurStatus) => void;
+  dispatchScan: (action: ScanMachineAction) => void;
 }
 
-/** What a taken photo becomes: one stored scan, then the result screen. */
+/**
+ * Manages the scan capture lifecycle: checkpoint photos hand off directly to
+ * monitoring, while normal scans stage the photo first and only write to SQLite
+ * when the user explicitly confirms Save (or clean up on Discard / Retake).
+ */
 export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
-  const { db, photoStore, savedLocation, bumpData, replace, notify, accountId = null, target } = input;
+  const {
+    db,
+    photoStore,
+    savedLocation,
+    bumpData,
+    replace,
+    back,
+    accountId = null,
+    target,
+    canRunInference = false,
+    onChatPhotoCaptured,
+  } = input;
 
-  const onCaptured = useCallback(async (uri: string) => {
+  const [scanState, setScanState] = useState<ScanMachineState>(() => initialScanMachineState());
+  const scanStateRef = useRef<ScanMachineState>(scanState);
+
+  const applyAction = useCallback((action: ScanMachineAction): ScanMachineState => {
+    const next = transitionScanState(scanStateRef.current, action);
+    scanStateRef.current = next;
+    setScanState(next);
+    return next;
+  }, []);
+
+  const stageCapture = useCallback(async (uri: string): Promise<string | void> => {
     let ownedUri: string | null = null;
     try {
       ownedUri = await photoStore.copyToOwned(uri);
-      
+
       if (target?.type === 'checkpoint') {
-        replace({ 
-          name: 'monitoring', 
-          sessionId: target.sessionId, 
+        replace({
+          name: 'monitoring',
+          sessionId: target.sessionId,
           dayNumber: target.dayNumber,
-          stagedPhotoUri: ownedUri 
+          stagedPhotoUri: ownedUri,
         });
         return;
       }
 
-      const scanId = newScanUuid();
+      if (target?.type === 'chatPhoto') {
+        onChatPhotoCaptured?.(ownedUri);
+        back?.();
+        return ownedUri;
+      }
+
+      const previousStaged = scanStateRef.current.stagedUri;
+      const previousSaved = scanStateRef.current.savedScanId;
+      if (previousStaged && !previousSaved && previousStaged !== ownedUri) {
+        try {
+          await photoStore.deleteOwned(previousStaged);
+        } catch {
+          // Ignore cleanup errors for previous temporary staged copy
+        }
+      }
+
+      applyAction({ type: 'PHOTO_CAPTURED', uri: ownedUri });
+      applyAction({ type: 'RUN_DETECTION', canRunInference });
+      if (target?.type === 'baseline' && target.crop) {
+        applyAction({ type: 'SELECT_MANUAL_FRUIT', fruit: target.crop });
+      }
+      return ownedUri;
+    } catch {
+      if (ownedUri) {
+        try {
+          await photoStore.deleteOwned(ownedUri);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+      throw new Error('Failed to save the captured photo.');
+    }
+  }, [applyAction, back, canRunInference, onChatPhotoCaptured, photoStore, replace, target]);
+
+  const onCaptured = useCallback(async (uri: string): Promise<void> => {
+    await stageCapture(uri);
+  }, [stageCapture]);
+
+  const saveScan = useCallback(async (options?: SaveScanOptions): Promise<string> => {
+    const current = scanStateRef.current;
+    const stagedUri = current.stagedUri;
+    if (!stagedUri) {
+      throw new Error('No staged photo to save.');
+    }
+
+    const scanId = newScanUuid();
+    const baselineCrop = target?.type === 'baseline' ? (target.crop ?? null) : null;
+    const baselineLabel = target?.type === 'baseline' ? (target.label?.trim() ?? '') : '';
+    const isMonitoringBaseline =
+      target?.type === 'baseline' && (baselineCrop !== null || baselineLabel.length > 0);
+
+    const fruitKey = options?.fruitKey !== undefined
+      ? options.fruitKey
+      : (current.inference?.fruitKey ?? current.selectedFruit ?? baselineCrop);
+    const fruitConf = options?.fruitConf !== undefined
+      ? options.fruitConf
+      : (current.inference?.fruitConf ?? null);
+    const bboxJson = options?.bboxJson !== undefined
+      ? options.bboxJson
+      : (current.inference?.bbox ? JSON.stringify(current.inference.bbox) : null);
+
+    try {
       insertScan(db, {
         uuid: scanId,
-        imageUri: ownedUri,
+        imageUri: stagedUri,
         createdAt: new Date().toISOString(),
-        // No weights are installed, so nothing was inferred and nothing is
-        // claimed. The row records the photo and the time, and that is all.
-        fruitKey: null, fruitConf: null, varietyKey: null, varietyConf: null,
-        bboxJson: null, manifestVersion: manifest.manifest_version,
-        // The scan records where it was taken, if the user has set a place.
+        fruitKey,
+        fruitConf,
+        varietyKey: null,
+        varietyConf: null,
+        bboxJson,
+        manifestVersion: manifest.manifest_version,
         // Already rounded to 2 dp in app state; the server rounds again.
         lat: savedLocation ? roundCoordinate(savedLocation.latitude) : null,
         lon: savedLocation ? roundCoordinate(savedLocation.longitude) : null,
         isOwnedPhoto: true,
         accountId,
       });
-      bumpData();
-      replace({ name: 'captureResult', scanId, photoUri: ownedUri, view: 'summary' });
-    } catch (err) {
-      if (ownedUri) {
-        try {
-          await photoStore.deleteOwned(ownedUri);
-        } catch (cleanupErr) {
-          // Ignore cleanup errors
+
+      if (isMonitoringBaseline) {
+        const session = await createMonitoringSession(db, scanId, { activeAccountId: accountId });
+        if (baselineLabel.length > 0) {
+          setMonitoringSessionLabel(db, session.id, baselineLabel);
         }
+        bumpData();
+        applyAction({ type: 'SAVE_SCAN', scanId });
+        applyAction({ type: 'RESET' });
+        replace({ name: 'monitoring', sessionId: session.id });
+        return scanId;
       }
+
+      bumpData();
+      applyAction({ type: 'SAVE_SCAN', scanId });
+      applyAction({ type: 'RESET' });
+      replace({ name: 'captureResult', scanId, photoUri: stagedUri, view: 'summary' });
+      return scanId;
+    } catch {
+      // Keep the staged photo and review state so the user can retry Save or explicitly Discard.
       throw new Error('Failed to save the captured photo.');
     }
-  }, [db, photoStore, savedLocation, bumpData, replace, notify, accountId, target]);
+  }, [accountId, applyAction, bumpData, db, photoStore, replace, savedLocation, target]);
 
-  return { onCaptured };
+  const discardScan = useCallback(async (): Promise<void> => {
+    const stagedUri = scanStateRef.current.stagedUri;
+    if (stagedUri) {
+      try {
+        await photoStore.deleteOwned(stagedUri);
+      } catch {
+        // Ignore cleanup errors if already removed
+      }
+    }
+    applyAction({ type: 'DISCARD_SCAN' });
+  }, [applyAction, photoStore]);
+
+  const retake = useCallback(async (): Promise<void> => {
+    const current = scanStateRef.current;
+    if (current.stagedUri && !current.savedScanId) {
+      try {
+        await photoStore.deleteOwned(current.stagedUri);
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+    applyAction({ type: 'RETAKE' });
+  }, [applyAction, photoStore]);
+
+  const selectManualFruit = useCallback((fruit: SupportedCrop) => {
+    applyAction({ type: 'SELECT_MANUAL_FRUIT', fruit });
+  }, [applyAction]);
+
+  const setDistance = useCallback((distance: DistanceStatus) => {
+    applyAction({ type: 'SET_DISTANCE', distance });
+  }, [applyAction]);
+
+  const setLighting = useCallback((lighting: LightingStatus) => {
+    applyAction({ type: 'SET_LIGHTING', lighting });
+  }, [applyAction]);
+
+  const setBlur = useCallback((blur: BlurStatus) => {
+    applyAction({ type: 'SET_BLUR', blur });
+  }, [applyAction]);
+
+  return {
+    scanState,
+    stagedUri: scanState.stagedUri,
+    onCaptured,
+    stageCapture,
+    saveScan,
+    discardScan,
+    retake,
+    selectManualFruit,
+    setDistance,
+    setLighting,
+    setBlur,
+    dispatchScan: applyAction,
+  };
 }

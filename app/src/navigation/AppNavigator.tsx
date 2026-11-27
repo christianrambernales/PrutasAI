@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import {
-  BottomNav, LanguageProvider, NoticeBar, Screen, ScreenBody, strings,
+  BottomNav, LanguageProvider, NoticeBar, RouteTransitionView, Screen, ScreenBody, strings,
 } from '../ui';
 import { appReducer, initialAppState, type AppAction } from '../state/appState';
 import { describeDetectionCapability } from '../core/status';
 import { openAppDatabase } from '../core/db/appDatabase';
 import { hasConsented, recordConsent } from '../core/db/consent';
 import { getSyncMode, setSyncMode } from '../core/db/syncMode';
-import { listScanGroups } from '../core/db/repositories/scans';
+import { listScanGroups, listTrashedScans } from '../core/db/repositories/scans';
 import { listTrashedConversations } from '../core/db/repositories/conversations';
 import { getSetting, loadSettings, saveSetting, SETTING_KEYS } from '../core/db/repositories/settings';
 import {
@@ -22,6 +22,7 @@ import manifest from '../core/ml/manifest.json';
 import verifiedModels from '../core/ml/verifiedModels.json';
 import { resolveModelRegistry } from '../core/ml/registry';
 import { purgeTrash } from '../core/sync/purgeTrash';
+import { currentAccessToken } from '../core/auth/session';
 import { useAccountSync } from '../features/account/useAccountSync';
 import { CameraCapture } from '../features/capture/CameraCapture';
 import { useCaptureRoute } from '../features/capture/useCaptureRoute';
@@ -57,6 +58,7 @@ export function activeNavKey(tab: TabKey, route: Route | null): TabKey | 'scan' 
     case 'modelStatus':
     case 'trash':
     case 'settings':
+    case 'privacy':
       return 'account';
     case 'history':
     case 'climate':
@@ -70,17 +72,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   // Opened once. History is read from here, so what the app shows is what the
   // device actually stored — there is no sample history behind it any more.
   const db = useMemo(() => preparedDb ?? openAppDatabase(), [preparedDb]);
-
-  // Once per day: sweep conversations past the Trash retention period. Any
-  // device may run this — every other device's own sweep or next restore
-  // simply finds the row already gone.
-  useEffect(() => {
-    const last = getSetting(db, SETTING_KEYS.lastPurgeSweep);
-    const today = new Date().toISOString().slice(0, 10);
-    if (last === today) return;
-    void purgeTrash({ db }).finally(() => saveSetting(db, SETTING_KEYS.lastPurgeSweep, today));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const photoStore = useMemo(() => new ExpoPhotoStore(), []);
 
   // Bumped after a write; it is the only thing that invalidates the read below.
   const [dataVersion, setDataVersion] = useState(0);
@@ -150,6 +142,21 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   const [accountRequested, setAccountRequested] = useState(false);
 
   const route = currentRoute(nav);
+  const routeKey = `${nav.tab}:${route?.name ?? 'root'}`;
+  const prevNavRef = React.useRef({ tab: nav.tab, depth: nav.stack.length, routeKey });
+  const transitionDir: 'tab' | 'push' | 'pop' =
+    prevNavRef.current.tab !== nav.tab
+      ? 'tab'
+      : nav.stack.length > prevNavRef.current.depth
+        ? 'push'
+        : nav.stack.length < prevNavRef.current.depth
+          ? 'pop'
+          : prevNavRef.current.routeKey !== routeKey
+            ? 'push'
+            : 'tab';
+  useEffect(() => {
+    prevNavRef.current = { tab: nav.tab, depth: nav.stack.length, routeKey };
+  }, [nav.tab, nav.stack.length, routeKey]);
   // Read directly rather than through useT: this component *provides* the
   // context its children consume.
   const t = strings(app.language);
@@ -167,8 +174,8 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   }, []);
   const push = useCallback((r: Route) => {
     const action = () => dispatch({ type: 'push', route: r });
-    // The explicit checkpoint camera preserves the mounted monitoring draft.
-    if (r.name === 'capture' && r.target?.type === 'checkpoint') action();
+    // The explicit checkpoint or chat-photo camera preserves the mounted draft.
+    if (r.name === 'capture' && (r.target?.type === 'checkpoint' || r.target?.type === 'chatPhoto')) action();
     else navigate(action);
   }, [navigate]);
   const replace = useCallback((r: Route) => dispatch({ type: 'replace', route: r }), []);
@@ -199,6 +206,18 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     () => ({ activeAccountId: accountSync.account.userId }),
     [accountSync.account.userId],
   );
+
+  // Once per day per active account scope: sweep expired Trash rows older than 15 days
+  // without touching another local account's trashed items.
+  useEffect(() => {
+    const scopeKey = `${SETTING_KEYS.lastPurgeSweep}:${accountScope.activeAccountId ?? 'local'}`;
+    const last = getSetting(db, scopeKey);
+    const today = new Date().toISOString().slice(0, 10);
+    if (last === today) return;
+    void purgeTrash({ db, photoStore, scope: accountScope }).finally(() =>
+      saveSetting(db, scopeKey, today),
+    );
+  }, [db, photoStore, accountScope]);
   const scanGroups = useMemo(
     () => localizeScanGroups(listScanGroups(db, accountScope), app.language, t),
     [db, dataVersion, accountScope, app.language, t],
@@ -206,6 +225,10 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   const allScans = useMemo(() => scanGroups.flatMap(g => g.scans), [scanGroups]);
   const trashedConversations = useMemo(
     () => listTrashedConversations(db, accountScope),
+    [db, dataVersion, accountScope],
+  );
+  const trashedScans = useMemo(
+    () => listTrashedScans(db, accountScope),
     [db, dataVersion, accountScope],
   );
 
@@ -238,7 +261,31 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   const depth = capability.depth;
   const readyCount = statuses.filter(s => s.state === 'ready').length;
 
-  // --- climate ---------------------------------------------------------------
+  // --- connectivity & climate ------------------------------------------------
+
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' && navigator.onLine === false ? false : true,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const accessTokenRef = React.useRef(accountSync.account.accessToken);
+  accessTokenRef.current = accountSync.account.accessToken;
+  const getChatAccessToken = useCallback(async (): Promise<string | null> => {
+    const inMemory = accessTokenRef.current.trim();
+    if (inMemory) return inMemory;
+    const stored = (await currentAccessToken()).trim();
+    return stored || null;
+  }, []);
 
   const climateViews = useClimateViews({ savedLocation: app.savedLocation, fruits, db });
 
@@ -246,6 +293,8 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     db, notify, app, fruits, varietiesByFruit, strainsByFruit, sourcesByFruit,
     climate: climateViews, capability, depth,
     bumpData, scope: accountScope,
+    accessToken: getChatAccessToken,
+    isOnline,
   });
 
   const conversations = useConversationsUi({
@@ -269,7 +318,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   }, [nav.tab, route?.name, monitoringList.reload]);
 
   // Using ExpoPhotoStore for handling scan images
-  const photoStore = useMemo(() => new ExpoPhotoStore(), []);
+  // PhotoStore initialized above for daily Trash sweep and capture/monitoring.
 
   // Keep the draft mounted while the camera temporarily covers Monitoring.
   const monitoringScanId = [...nav.stack].reverse().find(entry => entry.name === 'monitoring');
@@ -329,10 +378,31 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     savedLocation: app.savedLocation,
     bumpData,
     replace,
+    back: () => dispatch({ type: 'back' }),
     notify,
     accountId: accountScope.activeAccountId,
     target: route?.name === 'capture' ? route.target : undefined,
+    onChatPhotoCaptured: (ownedUri) => {
+      chat.stagePhoto({ uri: ownedUri, label: t.chatAttachedPhotoLabel });
+    },
   });
+  const captureRef = React.useRef(capture);
+  captureRef.current = capture;
+
+  useEffect(() => {
+    if (route?.name !== 'capture') return;
+    backInterceptorRef.current = () => {
+      if (captureRef.current.scanState.phase !== 'capturing') {
+        void captureRef.current.retake();
+        return true;
+      }
+      void captureRef.current.discardScan();
+      return false;
+    };
+    return () => {
+      backInterceptorRef.current = null;
+    };
+  }, [route?.name]);
 
   const shell: Shell = {
     t,
@@ -349,7 +419,7 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     },
     data: {
       db, accountScope, fruits, varietiesByFruit, strainsByFruit, sourcesByFruit, diseasesByFruit,
-      scanGroups, allScans, trashedConversations,
+      scanGroups, allScans, trashedConversations, trashedScans,
       statuses, capability, depth, readyCount,
       aiAvailable,
       bumpData,
@@ -409,7 +479,28 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
   if (route?.name === 'capture') {
     return (
       <LanguageProvider language={app.language}>
-        <CameraCapture onClose={back} onCaptured={capture.onCaptured} />
+        <RouteTransitionView routeKey={routeKey} direction="push">
+          <CameraCapture
+            onClose={() => {
+              void capture.discardScan();
+              dispatch({ type: 'back' });
+            }}
+            onCaptured={capture.onCaptured}
+            scanState={capture.scanState}
+            onSaveScan={async () => {
+              await capture.saveScan();
+              notify(t.scanSavedNotice);
+            }}
+            onDiscardScan={async () => {
+              await capture.discardScan();
+              notify(t.scanDiscardedNotice);
+            }}
+            onSelectManualFruit={capture.selectManualFruit}
+            onRetake={() => {
+              void capture.retake();
+            }}
+          />
+        </RouteTransitionView>
       </LanguageProvider>
     );
   }
@@ -418,17 +509,20 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     ? <RouteBody shell={shell} route={route} monitoring={monitoringForRoute} />
     : <TabBody shell={shell} tab={nav.tab} />;
   const chatTabActive = nav.tab === 'chat' && !route;
+  const scrollKey = route ? `${route.name}:${nav.stack.length}:${JSON.stringify(route)}` : `tab:${nav.tab}`;
 
   return (
     <LanguageProvider language={app.language}>
       <Screen>
-        {chatTabActive ? (
-          <View style={{ flex: 1 }} {...conversations.edgeSwipe.panHandlers}>
-            {body}
-          </View>
-        ) : (
-          <ScreenBody>{body}</ScreenBody>
-        )}
+        <RouteTransitionView routeKey={routeKey} direction={transitionDir}>
+          {chatTabActive ? (
+            <View style={{ flex: 1 }} {...conversations.edgeSwipe.panHandlers}>
+              {body}
+            </View>
+          ) : (
+            <ScreenBody scrollKey={scrollKey}>{body}</ScreenBody>
+          )}
+        </RouteTransitionView>
         {app.notice ? (
           <NoticeBar
             message={app.notice}

@@ -37,7 +37,7 @@ function render(): ReactTestRenderer {
 
 test('a fresh install sees the unified Welcome screen with bilingual language toggle', () => {
   const content = textOf(render().root);
-  expect(content).toContain('Maligayang Pagdating sa PrutasAI');
+  expect(content).toContain('Welcome to PrutasAI');
   expect(content).toContain('FIL');
   expect(content).toContain('EN');
   expect(content).toContain('Continue Fully Offline (Recommended)');
@@ -52,7 +52,7 @@ test('picking Filipino updates the Welcome options, persists language, and advan
 
   expect(getSetting(db, 'app_language_picked')).toBe('1');
   expect(getSetting(db, 'app_language')).toBe('FIL');
-  expect(textOf(tree.root)).toContain('Magandang araw!');
+  expect(textOf(tree.root)).toContain('Mag-scan ng prutas');
 });
 
 test('it is not shown again on the next launch', () => {
@@ -61,12 +61,12 @@ test('it is not shown again on the next launch', () => {
   press(first, 'Continue Fully Offline (Recommended)');
 
   const second = render();
-  expect(textOf(second.root)).not.toContain('Maligayang Pagdating sa PrutasAI');
-  expect(textOf(second.root)).toContain('Take or Choose Photo');
+  expect(textOf(second.root)).not.toContain('Welcome to PrutasAI');
+  expect(textOf(second.root)).toContain('Scan a fruit');
 });
 
 test('an install that consented under an older flow without language pick still sees Welcome once', () => {
   seedConsent();
   const content = textOf(render().root);
-  expect(content).toContain('Maligayang Pagdating sa PrutasAI');
+  expect(content).toContain('Welcome to PrutasAI');
 });

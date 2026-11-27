@@ -6,9 +6,10 @@
 
 export type TabKey = 'home' | 'monitoring' | 'chat' | 'account';
 
-export type CaptureTarget = 
-  | { type: 'baseline' } 
-  | { type: 'checkpoint'; sessionId: string; dayNumber: 5 | 10 };
+export type CaptureTarget =
+  | { type: 'baseline'; crop?: 'banana' | 'mango' | 'papaya'; label?: string }
+  | { type: 'checkpoint'; sessionId: string; dayNumber: 5 | 10 }
+  | { type: 'chatPhoto' };
 
 export type Route =
   | { name: 'capture'; target?: CaptureTarget }
@@ -18,6 +19,7 @@ export type Route =
   | { name: 'varietyInfo'; fruitKey: string }
   | { name: 'monitoring'; sessionId: string; dayNumber?: 5 | 10; stagedPhotoUri?: string }
   | { name: 'settings' }
+  | { name: 'privacy' }
   | { name: 'modelStatus' }
   | { name: 'locationPicker' }
   | { name: 'account' }

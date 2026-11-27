@@ -6,10 +6,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
-import { AppText, Col, Row, SPACING, useLanguage, useT } from '../../ui';
+import { LinearGradient } from 'expo-linear-gradient';
+import { AppText, Col, Icon, IconButton, Row, SPACING, useT } from '../../ui';
 import type { ConversationSummary } from '../../core/db/repositories/conversations';
 
 export interface ConversationSidebarProps {
@@ -27,8 +27,6 @@ const WIDTH = 310;
 
 export function ConversationSidebar(props: ConversationSidebarProps) {
   const t = useT();
-  const language = useLanguage();
-  const isFil = language === 'FIL';
   const translate = useRef(new Animated.Value(props.visible ? 0 : -WIDTH)).current;
   const newConversation = useRef<React.ElementRef<typeof Pressable> | null>(null);
 
@@ -63,10 +61,6 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
 
   if (!props.visible) return null;
 
-  const headerTitle = `🌾 ${isFil ? 'Mga Usapan' : 'Past Chats'}`;
-  const newChatLabel = `+ ${isFil ? 'Bagong Usapan (New Chat)' : 'Start New Chat'}`;
-  const recentLabel = isFil ? 'Kamakailan' : 'Recent Conversations';
-
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable style={styles.backdrop} onPress={props.onClose} accessibilityLabel={t.closeConversations} />
@@ -75,47 +69,70 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
         accessibilityLabel={t.conversationsTitle}
         style={[styles.panel, { transform: [{ translateX: translate }] }]}
       >
+        <LinearGradient
+          colors={['#102418', '#0b1911']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={styles.panelGradient}
+        >
         {/* 1. Header with Past Chats title and Close button */}
         <Row justify="space-between" align="center" style={styles.header}>
-          <Text style={styles.headingTitle}>{headerTitle}</Text>
+          <AppText variant="bodySemi" color="#ffffff" accessibilityRole="header" style={{ flex: 1 }}>
+            {t.sidebarPastChats}
+          </AppText>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t.closeConversations}
             onPress={props.onClose}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={styles.closeButton}
+            style={styles.closeHitTarget}
           >
-            <Text style={styles.closeButtonText}>✕</Text>
+            <View style={styles.closeCircle}>
+              <Icon name="close" size={14} color="#e2e8f0" />
+            </View>
           </Pressable>
         </Row>
 
-        {/* 2. New Chat Action */}
+        {/* 2. New Chat Action (Prototype Orange Gradient CTA) */}
         <Pressable
           ref={newConversation}
           accessibilityRole="button"
           accessibilityLabel={t.newConversation}
           onPress={() => { props.onNew(); props.onClose(); }}
-          style={styles.newAction}
+          style={({ pressed }) => [styles.newActionWrap, pressed && { opacity: 0.9 }]}
         >
-          <Text style={styles.newActionText}>{newChatLabel}</Text>
+          <LinearGradient
+            colors={['#c2410c', '#ea580c']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.newAction}
+          >
+            <Row gap={SPACING.xs} align="center" justify="center">
+              <Icon name="plus" size={16} color="#ffffff" />
+              <AppText variant="secondarySemi" color="#ffffff">
+                {t.sidebarNewChat}
+              </AppText>
+            </Row>
+          </LinearGradient>
         </Pressable>
 
         {/* 3. Recent Conversations Section Title */}
         <View style={styles.sectionHeading}>
-          <Text style={styles.sectionHeadingText}>{recentLabel}</Text>
+          <AppText variant="badge" color="#86efac" style={styles.sectionHeadingText}>
+            {t.recentConversations}
+          </AppText>
         </View>
 
         {/* 4. Conversations List */}
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }} showsVerticalScrollIndicator={false}>
           {props.conversations.length === 0 ? (
             <Col gap={SPACING.xs} style={{ padding: SPACING.md }}>
-              <AppText variant="smSemi" color="#86efac">
+              <AppText variant="bodySemi" color="#86efac">
                 {t.conversationsTitle}
               </AppText>
-              <AppText variant="sm" color="#cbd5e1">
+              <AppText variant="secondary" color="#cbd5e1">
                 {t.noSavedConversationsYet}
               </AppText>
-              <AppText variant="xs" color="#94a3b8">
+              <AppText variant="secondary" color="#94a3b8">
                 {t.startNewConversationWhenReady}
               </AppText>
             </Col>
@@ -139,32 +156,28 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
                     onPress={() => { props.onSelect(id); props.onClose(); }}
                     style={styles.chatHistoryTitlePressable}
                   >
-                    <Text
+                    <AppText
+                      variant="secondarySemi"
+                      color={isActive ? '#ffffff' : '#cbd5e1'}
                       numberOfLines={1}
-                      style={[
-                        styles.chatHistoryTitle,
-                        isActive && styles.chatHistoryTitleActive,
-                      ]}
                     >
                       {title}
-                    </Text>
+                    </AppText>
                   </Pressable>
 
-                  {/* Direct trash deletion button (prototype 1:1) */}
-                  <Pressable
-                    accessibilityRole="button"
+                  <IconButton
+                    icon="trash"
+                    size={18}
+                    color="#f87171"
                     accessibilityLabel={t.chatMoveToTrash}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     onPress={() => props.onDelete(id)}
-                    style={styles.trashBtn}
-                  >
-                    <Text style={styles.trashEmoji}>🗑️</Text>
-                  </Pressable>
+                  />
                 </View>
               );
             })
           )}
         </ScrollView>
+        </LinearGradient>
       </Animated.View>
     </View>
   );
@@ -173,7 +186,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(11, 25, 17, 0.62)',
   },
   panel: {
     position: 'absolute',
@@ -182,80 +195,87 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: WIDTH,
     maxWidth: '82%',
-    backgroundColor: '#0e1711',
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
     borderRightWidth: 1,
-    borderRightColor: '#1f3024',
-    paddingTop: SPACING.xl,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    borderRightColor: 'rgba(134, 239, 172, 0.16)',
+    overflow: 'hidden',
     shadowColor: '#000000',
-    shadowOffset: { width: 10, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 30,
+    shadowOffset: { width: 14, height: 0 },
+    shadowOpacity: 0.55,
+    shadowRadius: 36,
     elevation: 16,
+  },
+  panelGradient: {
+    flex: 1,
+    paddingTop: 34,
+    paddingHorizontal: 14,
+    paddingBottom: 18,
   },
   header: {
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#1f3024',
-    marginBottom: 16,
+    borderBottomColor: 'rgba(134, 239, 172, 0.14)',
+    marginBottom: 12,
   },
-  headingTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  closeButton: {
+  closeHitTarget: {
     minWidth: 48,
     minHeight: 48,
-    justifyContent: 'center',
     alignItems: 'center',
-    padding: SPACING.xs,
+    justifyContent: 'center',
+    marginRight: -8,
   },
-  closeButtonText: {
-    color: '#cbd5e1',
-    fontSize: 18,
-    fontWeight: '600',
+  closeCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newActionWrap: {
+    borderRadius: 14,
+    marginBottom: 12,
+    shadowColor: '#c2410c',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 4,
   },
   newAction: {
-    minHeight: 48,
-    backgroundColor: '#17271c',
-    borderWidth: 1,
-    borderColor: '#1f3024',
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     justifyContent: 'center',
-    marginBottom: 16,
-  },
-  newActionText: {
-    color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 13,
+    alignItems: 'center',
   },
   sectionHeading: {
     marginBottom: 6,
     paddingHorizontal: 2,
   },
   sectionHeadingText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#86efac',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   chatHistoryItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
+    paddingLeft: 10,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
     minHeight: 48,
     backgroundColor: 'transparent',
   },
   chatHistoryItemActive: {
-    backgroundColor: '#17271c',
-    borderLeftWidth: 3,
+    backgroundColor: 'rgba(34, 107, 66, 0.34)',
+    borderColor: 'rgba(134, 239, 172, 0.2)',
+    borderLeftWidth: 3.5,
     borderLeftColor: '#ea580c',
   },
   chatHistoryTitlePressable: {
@@ -263,25 +283,8 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
   },
-  chatHistoryTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#cbd5e1',
-  },
-  chatHistoryTitleActive: {
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  trashBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  trashEmoji: {
-    fontSize: 14,
-    color: '#f87171',
+  justified: {
+    textAlign: 'justify',
   },
 });
 

@@ -58,12 +58,15 @@ describe('Redesign Assistant and Chat flows', () => {
       expect(screen.getByText(t.chatDecisionSupportBanner)).toBeTruthy();
 
       // Prototype v2 initial bot greeting bubble replaces legacy welcome card & starters
-      const expectedGreeting =
-        language === 'FIL'
-          ? 'Magandang araw! Ako ang iyong offline agro-assistant para sa Mangga, Saging, at Papaya. Paano kita matutulungan sa iyong pananim?'
-          : 'Good day! I am your offline agro-decision support assistant for Mango, Banana, and Papaya. How can I help your crops today?';
-      expect(screen.getByText(`🌾 ${t.assistantBotName}`)).toBeTruthy();
-      expect(screen.getByText(expectedGreeting)).toBeTruthy();
+      expect(screen.getByText(t.assistantBotName)).toBeTruthy();
+      expect(screen.getByText(t.chatGreetingOffline)).toBeTruthy();
+
+      await render(
+        <LanguageProvider language={language}>
+          <ChatScreen {...defaultProps({ curatedWording: false, messages: [], draft: '' })} />
+        </LanguageProvider>,
+      );
+      expect(screen.getByText(t.chatGreetingOnline)).toBeTruthy();
 
       // Legacy welcome card, curatedBanner, and starter questions are removed
       expect(screen.queryByText(t.welcomeAssistantTitle)).toBeNull();
@@ -71,7 +74,7 @@ describe('Redesign Assistant and Chat flows', () => {
       expect(screen.queryByText(t.curatedBanner)).toBeNull();
 
       // Composer textbox is present
-      const input = screen.getByRole('textbox');
+      const input = screen.getByPlaceholderText(t.askPlaceholder);
       expect(input.props.value).toBe('');
       expect(input.props.placeholder).toBe(t.askPlaceholder);
 
@@ -104,7 +107,7 @@ describe('Redesign Assistant and Chat flows', () => {
 
       await render(<Host />);
 
-      const input = screen.getByRole('textbox');
+      const input = screen.getByPlaceholderText(t.askPlaceholder);
       await fireEvent.changeText(input, 'How do I monitor my crop?');
       expect(onChangeDraft).toHaveBeenCalledWith('How do I monitor my crop?');
 
@@ -130,10 +133,10 @@ describe('Redesign Assistant and Chat flows', () => {
       );
 
       // Typing indicator progressbar is displayed
-      const progress = screen.getByRole('progressbar');
+      const progress = screen.getByTestId('typing-indicator');
+      expect(progress.props.accessibilityRole).toBe('progressbar');
       expect(progress.props.accessibilityLabel).toBe(t.titleAssistant);
       expect(progress.props.accessibilityState).toMatchObject({ busy: true });
-      expect(screen.getByTestId('typing-indicator')).toBeTruthy();
 
       // Send button is disabled
       const sendButton = screen.getByRole('button', { name: new RegExp(t.send) });
@@ -239,29 +242,28 @@ describe('Redesign Assistant and Chat flows', () => {
         </LanguageProvider>,
       );
 
-      // Header 🌾 Past Chats
-      expect(screen.getByText(/🌾 Past Chats/i)).toBeTruthy();
+      // Header Past Chats
+      expect(screen.getByText(/Past Chats/i)).toBeTruthy();
 
       // No legacy 3-dot More options menu
       expect(screen.queryByLabelText('More options')).toBeNull();
 
-      // Close button ✕
-      const closeBtn = screen.getByText('✕');
+      // Close button
+      const closeBtn = screen.getByRole('button', { name: 'Close conversations' });
       await fireEvent.press(closeBtn);
       expect(onClose).toHaveBeenCalled();
 
-      // + Start New Chat button
-      const newChatBtn = screen.getByText(/\+ Start New Chat/i);
+      // Start New Chat button
+      const newChatBtn = screen.getByText(/Start New Chat/i);
       await fireEvent.press(newChatBtn);
       expect(onNew).toHaveBeenCalled();
 
       // Recent conversations section
       expect(screen.getByText(/Recent Conversations/i)).toBeTruthy();
 
-      // Direct trash button 🗑️ calls onDelete(uuid) directly without confirmation modal
+      // Direct trash button calls onDelete(uuid) directly without confirmation modal
       const trashButtons = screen.getAllByRole('button', { name: 'Move to Trash' });
       expect(trashButtons.length).toBeGreaterThanOrEqual(2);
-      expect(screen.getAllByText('🗑️').length).toBeGreaterThanOrEqual(2);
       await fireEvent.press(trashButtons[0]);
 
       expect(onDelete).toHaveBeenCalledWith('c1');
@@ -284,32 +286,32 @@ describe('Redesign Assistant and Chat flows', () => {
         </LanguageProvider>,
       );
 
-      expect(screen.getByText(/🌾 Mga Usapan/i)).toBeTruthy();
-      expect(screen.getByText(/\+ Bagong Usapan/i)).toBeTruthy();
+      expect(screen.getByText(/Mga Usapan/i)).toBeTruthy();
+      expect(screen.getByText(/Bagong Usapan/i)).toBeTruthy();
       expect(screen.getByText(/Kamakailan/i)).toBeTruthy();
     });
   });
 
-  describe('Screen 11 Prototype 1:1 Alignment', () => {
+  describe('Screen 11 Redesign Alignment', () => {
     it('renders ChatScreen with drawer trigger, safety banner, and bubbles', async () => {
       await render(
         <ChatScreen
-          activeTitle="Mango Leaf Spot Question"
-          messages={[
-            { id: '1', sender: 'bot', text: 'Hello! I am your PrutasAI Agro-Assistant.' },
-            { id: '2', sender: 'user', text: 'How do I manage anthracnose?' },
-          ]}
-          draftText=""
-          onChangeDraft={jest.fn()}
-          onSend={jest.fn()}
-          onOpenDrawer={jest.fn()}
-          onNewChat={jest.fn()}
+          {...defaultProps({
+            activeTitle: 'Mango Leaf Spot Question',
+            messages: [
+              { id: '1', role: 'assistant', kind: 'grounded', text: 'Hello! I am your PrutasAI Agro-Assistant.' },
+              { id: '2', role: 'user', kind: 'grounded', text: 'How do I manage anthracnose?' },
+            ],
+            draft: '',
+            onOpenConversations: jest.fn(),
+            onNewConversation: jest.fn(),
+          })}
         />,
       );
       expect(screen.getByText(/Mango Leaf Spot Question/i)).toBeTruthy();
-      expect(screen.getByText(/Curated Offline Knowledge/i)).toBeTruthy();
+      expect(screen.queryByTestId('chat-mode-badge')).toBeNull();
       expect(screen.getByText(/Decision support only/i)).toBeTruthy();
-      expect(screen.getByText(/🌾 PrutasAI Bot/i)).toBeTruthy();
+      expect(screen.getByText(/Hello! I am your PrutasAI Agro-Assistant\./i)).toBeTruthy();
       expect(screen.getByText(/How do I manage anthracnose\?/i)).toBeTruthy();
     });
 
@@ -317,24 +319,24 @@ describe('Redesign Assistant and Chat flows', () => {
       await render(
         <LanguageProvider language="FIL">
           <ChatScreen
-            activeTitle="Tanong ukol sa Batik ng Mangga"
-            messages={[
-              { id: '1', sender: 'bot', text: 'Kamusta! Ako ang iyong PrutasAI Agro-Assistant.' },
-              { id: '2', sender: 'user', text: 'Paano sugpuin ang anthracnose?' },
-            ]}
-            draftText=""
-            onChangeDraft={jest.fn()}
-            onSend={jest.fn()}
-            onOpenDrawer={jest.fn()}
-            onNewChat={jest.fn()}
+            {...defaultProps({
+              activeTitle: 'Tanong ukol sa Batik ng Mangga',
+              messages: [
+                { id: '1', role: 'assistant', kind: 'grounded', text: 'Kamusta! Ako ang iyong PrutasAI Agro-Assistant.' },
+                { id: '2', role: 'user', kind: 'grounded', text: 'Paano sugpuin ang anthracnose?' },
+              ],
+              draft: '',
+              onOpenConversations: jest.fn(),
+              onNewConversation: jest.fn(),
+            })}
           />
         </LanguageProvider>,
       );
       expect(screen.getByText(/Tanong ukol sa Batik ng Mangga/i)).toBeTruthy();
-      expect(screen.getByText(/Naka-save na Kaalaman/i)).toBeTruthy();
-      expect(screen.getByText(/Pangsuporta lamang sa desisyon/i)).toBeTruthy();
-      expect(screen.getByText(/\+ Bago/i)).toBeTruthy();
-      expect(screen.getByText(/🌾 PrutasAI Bot/i)).toBeTruthy();
+      expect(screen.queryByTestId('chat-mode-badge')).toBeNull();
+      expect(screen.getByText(/Gabay sa pagpapasya lamang/i)).toBeTruthy();
+      expect(screen.getByText(/\+ Bagong usapan/i)).toBeTruthy();
+      expect(screen.getByText(/Kamusta! Ako ang iyong PrutasAI Agro-Assistant\./i)).toBeTruthy();
       expect(screen.getByText(/Paano sugpuin ang anthracnose\?/i)).toBeTruthy();
     });
   });

@@ -1,8 +1,22 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
-  AppText, Button, Chip, Col, COLORS, Icon, IconName, PressableRow, RADIUS, Row,
-  Section, Segmented, SHADOWS, SPACING, Toggle, useT,
+  AppText,
+  BtnOutline,
+  Chip,
+  Col,
+  COLORS,
+  FONTS,
+  FrostedCard,
+  Icon,
+  IconName,
+  PressableRow,
+  Row,
+  Section,
+  Segmented,
+  SPACING,
+  Toggle,
+  useT,
 } from '../../ui';
 
 export interface SettingsScreenProps {
@@ -34,7 +48,7 @@ export interface SettingsScreenProps {
 }
 
 function Group({ children }: { children: React.ReactNode }) {
-  return <View style={styles.group}>{children}</View>;
+  return <FrostedCard style={styles.group}>{children}</FrostedCard>;
 }
 
 function GroupRow({
@@ -58,11 +72,15 @@ function GroupRow({
 }) {
   const body = (
     <Row gap={SPACING.md - 4} style={[styles.row, !first && styles.rowDivided]}>
-      {icon ? <Icon name={icon} size={20} color={iconColor ?? COLORS.textSecondary} /> : null}
-      <Col gap={2} style={{ flex: 1 }}>
-        <AppText variant="md" color={titleColor}>{title}</AppText>
+      {icon ? <Icon name={icon} size={20} color={iconColor ?? '#154d2e'} /> : null}
+      <Col gap={2} style={styles.flexCol}>
+        <AppText variant="body" color={titleColor ?? '#1c2820'}>
+          {title}
+        </AppText>
         {detail ? (
-          <AppText variant="xs" color={COLORS.textSecondary}>{detail}</AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            {detail}
+          </AppText>
         ) : null}
       </Col>
       {right}
@@ -75,7 +93,9 @@ function GroupRow({
     >
       {body}
     </PressableRow>
-  ) : body;
+  ) : (
+    body
+  );
 }
 
 export function SettingsScreen(props: SettingsScreenProps) {
@@ -83,7 +103,9 @@ export function SettingsScreen(props: SettingsScreenProps) {
   return (
     <>
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionAccount}</AppText>
+        <AppText variant="secondarySemi" color="#154d2e" style={styles.sectionLabel}>
+          {t.sectionAccount}
+        </AppText>
         <Group>
           <GroupRow
             first
@@ -106,7 +128,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
               ]}
               value={props.syncMode === 'offline' ? 'offline' : 'account'}
               fullWidth
-              onChange={(mode) => {
+              onChange={mode => {
                 if (!props.modeChangeBusy) {
                   void props.onSetSyncMode?.(mode === 'offline' ? 'offline' : 'account');
                 }
@@ -115,28 +137,35 @@ export function SettingsScreen(props: SettingsScreenProps) {
           </View>
         </Group>
         {props.modeChangeBusy ? (
-          <AppText variant="xs" color={COLORS.textSecondary}>{t.syncModeSaving}</AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            {t.syncModeSaving}
+          </AppText>
         ) : null}
         {props.modeChangeError ? (
           <Col gap={SPACING.xs}>
-            <AppText variant="xs" color={COLORS.error}>{t.syncModeChangeFailed}</AppText>
-            <Button
+            <AppText variant="secondary" color={COLORS.error} style={styles.justified}>
+              {t.syncModeChangeFailed}
+            </AppText>
+            <BtnOutline
               label={t.retry}
-              variant="secondary"
-              onPress={() => void props.onSetSyncMode?.(props.syncMode === 'offline' ? 'account' : 'offline')}
+              onPress={() =>
+                void props.onSetSyncMode?.(props.syncMode === 'offline' ? 'account' : 'offline')
+              }
             />
           </Col>
         ) : null}
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionLanguage}</AppText>
+        <AppText variant="secondarySemi" color="#154d2e" style={styles.sectionLabel}>
+          {t.sectionLanguage}
+        </AppText>
         <Group>
           <GroupRow
             first
             icon="globe"
             title={t.appLanguage}
-            right={(
+            right={
               <Segmented
                 options={[
                   { value: 'EN', label: t.languageEnglish },
@@ -145,13 +174,15 @@ export function SettingsScreen(props: SettingsScreenProps) {
                 value={props.language}
                 onChange={props.onChangeLanguage}
               />
-            )}
+            }
           />
         </Group>
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionLocation}</AppText>
+        <AppText variant="secondarySemi" color="#154d2e" style={styles.sectionLabel}>
+          {t.sectionLocation}
+        </AppText>
         <Group>
           <GroupRow
             first
@@ -185,10 +216,10 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionClimate}</AppText>
+        <AppText variant="secondarySemi" color="#154d2e" style={styles.sectionLabel}>
+          {t.sectionClimate}
+        </AppText>
         <Group>
-          {/* One provider is bundled, so this states a fact rather than
-              offering a choice — no chevron promising a picker. */}
           <GroupRow first icon="cloud" title={t.provider} detail={props.climateProvider} />
           <GroupRow
             icon="refresh"
@@ -201,7 +232,9 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionAssistant}</AppText>
+        <AppText variant="secondarySemi" color="#154d2e" style={styles.sectionLabel}>
+          {t.sectionAssistant}
+        </AppText>
         <Group>
           <GroupRow
             first
@@ -225,7 +258,9 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionData}</AppText>
+        <AppText variant="secondarySemi" color="#154d2e" style={styles.sectionLabel}>
+          {t.sectionData}
+        </AppText>
         <Group>
           <GroupRow
             first
@@ -233,7 +268,11 @@ export function SettingsScreen(props: SettingsScreenProps) {
             title={t.dataDisclosure}
             detail={t.dataDisclosureDetail}
           />
-          <GroupRow icon="file" title={t.knowledgeBase} detail={t.contentVersion(props.contentVersion)} />
+          <GroupRow
+            icon="file"
+            title={t.knowledgeBase}
+            detail={t.contentVersion(props.contentVersion)}
+          />
           <GroupRow
             icon="package"
             title={t.detectionModels}
@@ -258,7 +297,9 @@ export function SettingsScreen(props: SettingsScreenProps) {
       </Section>
 
       <Section gap={SPACING.sm + 2}>
-        <AppText variant="smSemi" color={COLORS.textSecondary}>{t.sectionAbout}</AppText>
+        <AppText variant="secondarySemi" color="#154d2e" style={styles.sectionLabel}>
+          {t.sectionAbout}
+        </AppText>
         <Group>
           <GroupRow
             first
@@ -266,9 +307,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
             title={t.brandName}
             detail={t.aboutBlurb}
           />
-          <GroupRow
-            title={t.aboutSources}
-          />
+          <GroupRow title={t.aboutSources} />
         </Group>
       </Section>
     </>
@@ -277,14 +316,28 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
 const styles = StyleSheet.create({
   group: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
+    padding: 0,
     overflow: 'hidden',
-    ...SHADOWS.sm,
   },
-  row: { paddingHorizontal: SPACING.md - 4, paddingVertical: SPACING.md - 4 },
-  rowDivided: { borderTopWidth: 1, borderTopColor: COLORS.border },
-  syncModeControl: { paddingHorizontal: SPACING.md - 4, paddingBottom: SPACING.md - 4 },
+  sectionLabel: {
+    fontFamily: FONTS.bold,
+  },
+  flexCol: {
+    flex: 1,
+  },
+  justified: {
+    textAlign: 'justify',
+  },
+  row: {
+    paddingHorizontal: SPACING.md - 4,
+    paddingVertical: SPACING.md - 4,
+  },
+  rowDivided: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#e2ece6',
+  },
+  syncModeControl: {
+    paddingHorizontal: SPACING.md - 4,
+    paddingBottom: SPACING.md - 4,
+  },
 });

@@ -116,9 +116,9 @@ describe.each<Language>(['EN', 'FIL'])('supporting route accessibility (%s)', la
       </LanguageProvider>,
     );
 
-    const missingHeading = missingTree.root.find(node => node.props.accessibilityRole === 'header');
-    expect(textOf(missingHeading)).toContain('Missing local content');
-    expect(missingHeading.props.accessibilityLiveRegion).toBe('polite');
+    const missingHeadings = missingTree.root.findAll(node => node.props.accessibilityRole === 'header');
+    expect(missingHeadings.length).toBeGreaterThanOrEqual(1);
+    expect(missingHeadings.map(textOf)).toContain(t.unknownFruit);
     expect(findPressable(missingTree, t.goBack)).toBeDefined();
 
     const fruit = preview.FRUITS[0];
@@ -140,10 +140,10 @@ describe.each<Language>(['EN', 'FIL'])('supporting route accessibility (%s)', la
     );
 
     const headings = knownTree.root.findAll(node => node.props.accessibilityRole === 'header').map(textOf);
-    expect(headings).toContain(language === 'FIL' ? 'Agronomic Thresholds (Pangangailangan)' : 'Agronomic Thresholds');
-    expect(headings).toContain(language === 'FIL' ? 'Mga Pangunahing Sakit (Local Knowledge)' : 'Key Vulnerabilities');
+    expect(headings).toContain(t.growingConditions);
+    expect(headings).toContain(t.diseases);
     expect(knownTree.root.findAll(node => node.props.accessibilityRole === 'list').length).toBeGreaterThanOrEqual(1);
-    const cropTabLabel = language === 'FIL' ? '🍌 Saging' : '🍌 Banana';
+    const cropTabLabel = language === 'FIL' ? 'Saging' : 'Banana';
     expect(findPressable(knownTree, cropTabLabel).props.accessibilityState).toMatchObject({ selected: true });
   });
 });

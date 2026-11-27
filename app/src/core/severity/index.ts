@@ -4,7 +4,7 @@
  * camera distance. Thresholds match Thesis 1 so figures stay comparable.
  */
 
-export type Severity = 'early' | 'moderate' | 'severe';
+export type Severity = 'mild' | 'moderate' | 'severe';
 export type SeverityLabel = Severity | 'undetermined';
 
 export interface Box {
@@ -21,7 +21,7 @@ const UNDETERMINED = { severity: 'undetermined', percent: null } as const;
 const area = (b: Box) => b.width * b.height;
 
 function classify(percent: number): Severity {
-  if (percent < 15) return 'early';
+  if (percent < 15) return 'mild';
   if (percent <= 40) return 'moderate';
   return 'severe';
 }

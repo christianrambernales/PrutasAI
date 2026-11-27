@@ -7,6 +7,16 @@ jest.mock('expo-font', () => ({ loadAsync: jest.fn(), unloadAsync: jest.fn() }))
 
 afterEach(() => jest.restoreAllMocks());
 
+test('bundles all 5 PlusJakartaSans static weights', () => {
+  expect(Object.keys(fontAssets)).toEqual([
+    'PlusJakartaSans-Regular',
+    'PlusJakartaSans-Medium',
+    'PlusJakartaSans-SemiBold',
+    'PlusJakartaSans-Bold',
+    'PlusJakartaSans-ExtraBold',
+  ]);
+});
+
 test('native retry loads local fonts without unloading faces or accessing document', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');
   jest.clearAllMocks();

@@ -10,6 +10,8 @@ import React from 'react';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 
 import { AppNavigator } from '../../navigation/AppNavigator';
+import { openAppDatabase } from '../../core/db/appDatabase';
+import { getSyncMode } from '../../core/db/syncMode';
 import { ConversationSidebar } from '../chat/ConversationSidebar';
 import {
   resetAppDatabase, seedConsent, seedLanguagePicked, seedStoredScans, seedSyncMode,
@@ -54,7 +56,7 @@ function screenText(tree: ReactTestRenderer): string {
 
 // --- the systemic guard -----------------------------------------------------
 
-test.each(['Home', 'Climate', 'Assistant', 'History'])(
+test.each(['Home', 'Monitoring', 'Assistant', 'Account'])(
   'every control on the %s tab has a press handler',
   tab => {
     const tree = render(<AppNavigator />);
@@ -67,14 +69,30 @@ test.each(['Home', 'Climate', 'Assistant', 'History'])(
   },
 );
 
+test('every control on the History route has a press handler', () => {
+  const tree = render(<AppNavigator />);
+  press(tree, 'View all');
+
+  const dead = pressableRoles(tree).filter(n => typeof n.props.onPress !== 'function');
+  expect(
+    dead.map(n => n.props.accessibilityLabel ?? textOf(n) ?? '(unlabelled)'),
+  ).toEqual([]);
+});
+
 test('every control has an accessibility label or visible text', () => {
   const tree = render(<AppNavigator />);
-  press(tree, 'Climate');
+  press(tree, 'Monitoring');
 
-  const unnamed = pressableRoles(tree).filter(
+  const unnamedMonitoring = pressableRoles(tree).filter(
     n => !n.props.accessibilityLabel && textOf(n).trim() === '',
   );
-  expect(unnamed).toHaveLength(0);
+  expect(unnamedMonitoring).toHaveLength(0);
+
+  press(tree, 'History');
+  const unnamedHistory = pressableRoles(tree).filter(
+    n => !n.props.accessibilityLabel && textOf(n).trim() === '',
+  );
+  expect(unnamedHistory).toHaveLength(0);
 });
 
 // --- chat -------------------------------------------------------------------
@@ -220,21 +238,21 @@ test('switching the language to Filipino on Account updates the label and app co
   expect(screenText(tree)).toContain('Account at Mga Setting');
 });
 
-test('the Account tab exposes offline/account sync mode selection', () => {
+test('the Account tab exposes offline/account sync mode selection', async () => {
   const tree = render(<AppNavigator />);
   press(tree, 'Account');
 
-  press(tree, 'Use account sync');
-  expect(screenText(tree)).toContain('Sync Metadata');
-  press(tree, 'Use offline');
-  expect(screenText(tree)).toContain('Local Offline Only');
+  await pressAsync(tree, 'Use offline');
+  expect(getSyncMode(openAppDatabase())).toBe('offline');
+  await pressAsync(tree, 'Use account sync');
+  expect(getSyncMode(openAppDatabase())).toBe('account');
 });
 
 // --- history ----------------------------------------------------------------
 
 test('choosing a history filter selects it', () => {
   const tree = render(<AppNavigator />);
-  press(tree, 'View History');
+  press(tree, 'View all');
 
   press(tree, 'Diseased');
 
@@ -244,10 +262,11 @@ test('choosing a history filter selects it', () => {
 test('a history filter narrows the list', () => {
   seedStoredScans();
   const tree = render(<AppNavigator />);
-  press(tree, 'View History');
+  press(tree, 'View all');
 
   const before = screenText(tree);
-  expect(before).toContain('Banana · Lakatan');
+  expect(before).toContain('Banana');
+  expect(before).toContain('No disease model');
 
   press(tree, 'Diseased');
   const after = screenText(tree);
@@ -255,7 +274,7 @@ test('a history filter narrows the list', () => {
   expect(after).not.toBe(before);
   // No disease model has ever run, so nothing on file is diseased and the
   // filter empties the list rather than quietly leaving it unchanged.
-  expect(after).not.toContain('Banana · Lakatan');
+  expect(after).not.toContain('No disease model');
   expect(after).toContain('No scans match');
 });
 
@@ -263,12 +282,14 @@ test('a history filter narrows the list', () => {
 
 test('capturing does not fabricate a diagnosis while no model is installed', async () => {
   const tree = render(<AppNavigator />);
-  press(tree, 'Camera');
+  press(tree, 'Open camera');
   await pressAsync(tree, 'Take photo');
 
   const content = screenText(tree);
-  expect(content).toContain('Disease Diagnosis: No Model Weights');
-  expect(content).toContain('Photo retained in local SQLite repository');
+  expect(content).toContain('Review photo before saving');
+  expect(content).toContain('No detection model is installed in this release.');
+  expect(content).toContain('Your photo stays on this device.');
+  expect(content).toContain('Save scan');
   // The preview verdict must never reach a screen that claims a detection.
   expect(content).not.toContain('Anthracnose');
   expect(content).not.toContain('0.96');
@@ -278,33 +299,35 @@ test('capturing does not fabricate a diagnosis while no model is installed', asy
 test('opening two different scans shows two different results', () => {
   seedStoredScans();
   const tree = render(<AppNavigator />);
-  press(tree, 'View History');
+  press(tree, 'View all');
 
-  press(tree, 'Banana · Lakatan');
+  press(tree, 'Banana');
   const first = screenText(tree);
-  press(tree, 'Home');
-  press(tree, 'View History');
+  press(tree, 'Go back');
 
-  press(tree, 'Mango · Carabao');
+  press(tree, 'Mango');
   const second = screenText(tree);
 
   expect(second).not.toBe(first);
-  expect(first).toContain('Banana · Lakatan');
-  expect(second).toContain('Mango · Carabao');
+  expect(first).toContain('Banana');
+  expect(first).not.toContain('Lakatan');
+  expect(second).toContain('Mango');
+  expect(second).not.toContain('Carabao');
 });
 
 test('opening a stored scan reports what was stored and nothing more', () => {
   seedStoredScans();
   const tree = render(<AppNavigator />);
-  press(tree, 'View History');
+  press(tree, 'View all');
 
-  press(tree, 'Banana · Lakatan');
+  press(tree, 'Banana');
   const content = screenText(tree);
 
   // The same honest state a fresh capture shows: the row carries a photo and a
   // time, and no model has ever run over it.
-  expect(content).toContain('Disease Diagnosis: No Model Weights');
-  expect(content).toContain('Record ID: Banana · Lakatan');
+  expect(content).toContain('Photo saved. Automated detection unavailable.');
+  expect(content).toContain('Banana');
+  expect(content).not.toContain('Lakatan');
   // A stored confidence is not a diagnosis and must never be shown as one.
   expect(content).not.toContain('Anthracnose');
   expect(content).not.toContain('0.96');
@@ -314,20 +337,24 @@ test('opening a stored scan reports what was stored and nothing more', () => {
 
 test('a captured photo is in history afterwards', async () => {
   const tree = render(<AppNavigator />);
-  press(tree, 'View History');
-  expect(screenText(tree)).toContain('Carabao Mango');
+  press(tree, 'Monitoring');
+  press(tree, 'History');
+  expect(screenText(tree)).toContain('No scans yet');
 
+  press(tree, 'Go back');
   press(tree, 'Home');
-  press(tree, 'Camera');
+  press(tree, 'Open camera');
   await pressAsync(tree, 'Take photo');
+  await pressAsync(tree, 'Save scan');
 
-  press(tree, 'Home');
-  press(tree, 'View History');
+  press(tree, 'Go back');
+  press(tree, 'Monitoring');
+  press(tree, 'History');
   const content = screenText(tree);
   // Stored, and stored honestly — the row claims no fruit, because none was
   // identified.
-  expect(content).toContain('Unidentified');
-  expect(content).toContain('Not identified because no approved model is installed.');
+  expect(content).toContain('Unidentified fruit');
+  expect(content).not.toContain('No scans yet');
   expect(content).not.toContain('Carabao Mango');
 });
 
@@ -338,21 +365,22 @@ test('switching crop tabs on variety info changes the displayed crop', () => {
   press(tree, 'Mango');
 
   const before = screenText(tree);
-  press(tree, '🍌 Banana');
+  press(tree, 'Banana');
 
   const after = screenText(tree);
   expect(after).not.toBe(before);
-  expect(after).toContain('Lakatan');
+  expect(after).toContain('Musa acuminata / Musa balbisiana');
+  expect(after).not.toContain('Mangifera indica');
 });
 
 test('the model status screen is reachable and truthfully discloses no model weights', () => {
   const tree = render(<AppNavigator />);
   press(tree, 'Account');
-  press(tree, 'AI Model Registry');
+  press(tree, 'About PrutasAI');
 
-  expect(screenText(tree)).toContain('Thesis Phase Disclosure');
-  expect(screenText(tree)).toContain('No Weights');
-  expect(screenText(tree)).toContain('Pipeline Stages');
+  expect(screenText(tree)).toContain('About PrutasAI');
+  expect(screenText(tree)).toContain('Not installed');
+  expect(screenText(tree)).toContain('How Checks Work');
   expect(screenText(tree)).not.toContain('Import a model file');
   expect(screenText(tree)).not.toContain('bundled model is used instead');
 });

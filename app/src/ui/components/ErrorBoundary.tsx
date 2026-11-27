@@ -60,7 +60,7 @@ function ErrorFallback({ detail }: { detail: string }) {
         <AppText variant="lg" color={COLORS.error} center accessibilityRole="header">
           {t.unexpectedErrorTitle}
         </AppText>
-        <AppText variant="sm" color={COLORS.textSecondary} center style={{ marginTop: SPACING.sm }}>
+        <AppText variant="sm" color={COLORS.textSecondary} style={{ marginTop: SPACING.sm, textAlign: 'justify' }}>
           {t.startupFailedBody}
         </AppText>
         {/* The raw message. Unreadable to a grower, but it is the difference

@@ -1,4 +1,9 @@
-import { classifyAssistantPolicy, matchIntent, type GeneralPolicy } from './intent';
+import {
+  classifyAssistantPolicy,
+  matchIntent,
+  type GeneralPolicy,
+  type IntentHistoryTurn,
+} from './intent';
 
 export type Tier = 'grounded' | 'general';
 export type TopicPolicy = 'grounded' | GeneralPolicy;
@@ -20,8 +25,11 @@ const GROUNDED = new Set([
   'crop_suitability', 'variety_info', 'fruit_info', 'climate_now', 'model_status',
 ]);
 
-export function routeQuestion(question: string): { tier: Tier; policy: TopicPolicy } {
-  const { intent } = matchIntent(question);
+export function routeQuestion(
+  question: string,
+  history?: IntentHistoryTurn[],
+): { tier: Tier; policy: TopicPolicy } {
+  const { intent } = matchIntent(question, history);
   // Crop-health uncertainty takes precedence over a coincidental grounded
   // keyword, so a question about a sick named variety cannot bypass the guard.
   const topicPolicy = classifyAssistantPolicy(question);
