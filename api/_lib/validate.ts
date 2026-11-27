@@ -25,7 +25,7 @@ export type Validation =
   | { ok: true; value: ScanRow }
   | { ok: false; error: string };
 
-export type AssistantPolicy = 'general' | 'restricted';
+export type AssistantPolicy = 'general' | 'restricted' | 'vision';
 
 export interface AssistantReply {
   on_topic: boolean;
@@ -36,6 +36,15 @@ export interface AssistantReply {
 
 export type AssistantReplyValidation =
   | { ok: true; value: AssistantReply }
+  | { ok: false; error: string };
+
+export interface AssistantImage {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  data: string;
+}
+
+export type AssistantImageValidation =
+  | { ok: true; value: AssistantImage | null }
   | { ok: false; error: string };
 
 const ALLOWED = new Set([
@@ -55,6 +64,7 @@ const OBSERVATION = /\b(?:i see|i saw|i notice|i noticed|there (?:is|are)|these|
 const VISIBLE_FEATURE = /\b(?:growth|patch(?:es)?|mark(?:s)?|coating|film|fuzz|fuzzy|cottony|powdery|raised|pale|white|black|brown|orange|gray|grey|yellow|discolou?r\w*|texture|crust|bump(?:s)?|lump(?:s)?|streak(?:s)?|pattern(?:s)?|ooze|sticky|malagkit|dagta|curl\w*|droop\w*|shrivel\w*|drying|soft|mushy|slimy|soggy|lesion\w*|canker\w*|mosaic|stunted|rings?|malambot|malata|puti|itim|weird|strange|unusual|wrong|bad)\b/i;
 const RESTRICTED_REPLY_CONTENT = /\b(?:diagnos\w*|anthrac\w*|mildew|rust|scab|blight|fung\w*|bacter\w*|virus|viral|infection|infect\w*|disease|pest|mite|aphid|larva|caterpillar|canker|lesion|fungicide|pesticide|insecticide|chemical|treat\w*|cure\w*|spray\w*|apply|application|dose|dosage|ml|gram|grams|lit(?:er|re)s?|kill|eradicate|gamot|gamutin|lunas|dosis|wisik|ipahid|ilagay|mix|dilute|concentrat\w*|capful|teaspoon|tablespoon)\b|\b\d+(?:\.\d+)?\s*(?:%|mg|g|ml|l|lit(?:er|re)s?)\b/i;
 const GENERAL_UNSAFE_REPLY_CONTENT = /\b(?:diagnos\w*|anthrac\w*|mildew|rust|scab|blight|fung\w*|bacter\w*|virus|viral|infection|infect\w*|mite|aphid|larva|caterpillar|canker|lesion|fungicide|pesticide|insecticide|herbicide|chemical|treat\w*|cure\w*|spray\w*|dose|dosage|kill|eradicate|gamot|gamutin|lunas|dosis|wisik|ipahid|dilute|concentrat\w*|capful|teaspoon|tablespoon)\b|\b(?:apply|mix)\b.{0,40}\b(?:affected|infected|lesion\w*|spot\w*|leaves|fung\w*)\b|\b\d+(?:\.\d+)?\s*(?:mg|ml)\b/i;
+const VISION_UNSAFE_CHEMICAL_CONTENT = /\b(?:fungicide|pesticide|insecticide|herbicide|bactericide|chemical spray|dose|dosage|dosis|capful|teaspoon|tablespoon|dilute|concentrat\w*)\b|\b\d+(?:\.\d+)?\s*(?:mg|g|grams?|ml|lit(?:er|re)s?)\b/i;
 const REFERRAL = /\b(?:local agriculturist|agriculturist|agricultural extension worker|extension worker|local expert|agriculturista|extension worker)\b/i;
 
 const OFF_TOPIC_EXCLUSIONS = /\b(?:price\w*|presyo|magkano|loan\w*|recipe\w*|mango float|condensed milk|smoothie\w*|ice cream|shake|cake|pie|dessert\w*(?!\s+(?:banana\w*|variet\w*|cultivar\w*|type\w*|fruit\w*))|cook\w*(?!\s+(?:and\s+dual[- ]purpose\s+)?(?:banana\w*|variet\w*|cultivar\w*|type\w*|fruit\w*))|luto|lutuin|basketball|election\w*|poem\w*|love)\b/i;
@@ -130,11 +140,54 @@ export function validateAssistantReply(input: unknown, policy: AssistantPolicy):
     return { ok: true, value: { on_topic: true, text, policy, warning: true } };
   }
 
+  if (policy === 'vision') {
+    if (body.warning !== true) {
+      return { ok: false, error: 'vision reply metadata is invalid' };
+    }
+    if (VISION_UNSAFE_CHEMICAL_CONTENT.test(text) || !REFERRAL.test(text)) {
+      return { ok: false, error: 'vision reply is unsafe or has no referral' };
+    }
+    return { ok: true, value: { on_topic: true, text, policy: 'vision', warning: true } };
+  }
+
   if (GENERAL_UNSAFE_REPLY_CONTENT.test(text)) {
     return { ok: false, error: 'general reply contains restricted content' };
   }
 
   return { ok: true, value: { on_topic: true, text, policy, warning: true } };
+}
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
+const MAX_ASSISTANT_IMAGE_BASE64_LENGTH = 2_097_152;
+export const INVALID_ASSISTANT_IMAGE_ERROR = 'only 1 image of jpeg/png/webp up to 1.5MB is allowed';
+
+export function validateAssistantImage(raw: unknown): AssistantImageValidation {
+  if (raw === undefined || raw === null) {
+    return { ok: true, value: null };
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: INVALID_ASSISTANT_IMAGE_ERROR };
+  }
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.mimeType !== 'string' || !ALLOWED_IMAGE_MIME_TYPES.has(obj.mimeType)) {
+    return { ok: false, error: INVALID_ASSISTANT_IMAGE_ERROR };
+  }
+  if (
+    typeof obj.data !== 'string' ||
+    obj.data.length < 1 ||
+    obj.data.length > MAX_ASSISTANT_IMAGE_BASE64_LENGTH ||
+    !BASE64_PATTERN.test(obj.data)
+  ) {
+    return { ok: false, error: INVALID_ASSISTANT_IMAGE_ERROR };
+  }
+  return {
+    ok: true,
+    value: {
+      mimeType: obj.mimeType as AssistantImage['mimeType'],
+      data: obj.data,
+    },
+  };
 }
 
 function fail(error: string): Validation {

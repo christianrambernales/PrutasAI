@@ -1,6 +1,6 @@
-import { expect, test, vi } from 'vitest';
+import { describe, expect, it, test, vi } from 'vitest';
 import { handleAssistant } from '../_lib/handlers/assistant.js';
-import { GENERAL_INSTRUCTION, REPHRASE_INSTRUCTION } from '../_lib/instructions.js';
+import { GENERAL_INSTRUCTION, REPHRASE_INSTRUCTION, VISION_INSTRUCTION } from '../_lib/instructions.js';
 import { classifyAssistantPolicy, detectQuestionLanguage } from '../_lib/validate.js';
 
 const CTX = { deviceId: 'device-1', ip: '1.2.3.4' };
@@ -510,4 +510,165 @@ test('detectQuestionLanguage strips diacritics so place names like Los Baños do
   expect(r.body).toMatchObject({ on_topic: true, policy: 'restricted', warning: true });
   expect((r.body as { text: string }).text).toContain('agriculturist');
   expect((r.body as { text: string }).text).not.toContain('agriculturista');
+});
+
+describe('Vision guard and 7-day quota', () => {
+  it('rejects unauthenticated image requests with 401 and enforces 1 photo per 7 days per user_id', async () => {
+    const limiter = { limit: vi.fn(async () => ({ success: true })) };
+    const ask = vi.fn(async () => ({
+      ok: true as const,
+      data: {
+        on_topic: true,
+        policy: 'vision',
+        warning: true,
+        text: 'Surface dark spots are visible on the mango skin. Clear fallen debris and prune for airflow. Not a diagnosis; consult a local agriculturist.',
+      },
+    }));
+
+    const unauth = await handleAssistant(
+      { limiter, ask, verifyToken: async () => null },
+      { mode: 'general', question: 'Explain this fruit', image: { mimeType: 'image/jpeg', data: 'aGVsbG8=' } },
+      { deviceId: 'dev-1', ip: '1.2.3.4', accessToken: null },
+    );
+    expect(unauth.status).toBe(401);
+
+    const overQuota = await handleAssistant(
+      {
+        limiter,
+        ask,
+        verifyToken: async () => 'user-1',
+        checkPhotoQuota: async () => ({ allowed: false, resetAt: '2026-12-04T00:00:00.000Z' }),
+      },
+      { mode: 'general', question: 'Explain this fruit', image: { mimeType: 'image/jpeg', data: 'aGVsbG8=' } },
+      { deviceId: 'dev-1', ip: '1.2.3.4', accessToken: 'tok-1' },
+    );
+    expect(overQuota.status).toBe(429);
+    expect(overQuota.body).toEqual({
+      error: 'weekly_photo_limit',
+      reset_at: '2026-12-04T00:00:00.000Z',
+    });
+    expect(ask).not.toHaveBeenCalled();
+
+    const recordPhotoUpload = vi.fn(async () => {});
+    const okRes = await handleAssistant(
+      {
+        limiter,
+        ask,
+        verifyToken: async () => 'user-1',
+        checkPhotoQuota: async () => ({ allowed: true }),
+        recordPhotoUpload,
+      },
+      {
+        mode: 'general',
+        question: 'Explain this scan',
+        scanContext: 'Mango · Anthracnose (24.5% Moderate)',
+        image: { mimeType: 'image/jpeg', data: 'aGVsbG8=' },
+      },
+      { deviceId: 'dev-1', ip: '1.2.3.4', accessToken: 'tok-1' },
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.body).toMatchObject({
+      on_topic: true,
+      policy: 'vision',
+      warning: true,
+      quota_reset_at: expect.any(String),
+    });
+    expect(ask).toHaveBeenCalledWith(
+      VISION_INSTRUCTION,
+      [
+        {
+          role: 'user',
+          text: JSON.stringify({
+            question: 'Explain this scan',
+            context: '',
+            scan_context: 'Mango · Anthracnose (24.5% Moderate)',
+          }),
+          image: { mimeType: 'image/jpeg', data: 'aGVsbG8=' },
+        },
+      ],
+    );
+    expect(recordPhotoUpload).toHaveBeenCalledWith('user-1');
+  });
+
+  it('rejects invalid image payloads with 400 and falls back safely on unsafe vision output without recording failed upstream calls', async () => {
+    const limiter = { limit: vi.fn(async () => ({ success: true })) };
+    const recordPhotoUpload = vi.fn(async () => {});
+    const ask = vi.fn(async () => ({ ok: false as const, status: 502 }));
+
+    const badImg = await handleAssistant(
+      { limiter, ask, verifyToken: async () => 'user-1' },
+      { mode: 'general', question: 'Explain this', image: [{ mimeType: 'image/jpeg', data: 'aGVsbG8=' }] },
+      { deviceId: 'dev-1', ip: '1.2.3.4', accessToken: 'tok-1' },
+    );
+    expect(badImg.status).toBe(400);
+
+    const upstreamFail = await handleAssistant(
+      {
+        limiter,
+        ask,
+        verifyToken: async () => 'user-1',
+        checkPhotoQuota: async () => ({ allowed: true }),
+        recordPhotoUpload,
+      },
+      { mode: 'general', question: 'Explain this scan', image: { mimeType: 'image/png', data: 'aGVsbG8=' } },
+      { deviceId: 'dev-1', ip: '1.2.3.4', accessToken: 'tok-1' },
+    );
+    expect(upstreamFail.status).toBe(502);
+    expect(recordPhotoUpload).not.toHaveBeenCalled();
+
+    const unsafeAsk = vi.fn(async () => ({
+      ok: true as const,
+      data: {
+        on_topic: true,
+        policy: 'vision',
+        warning: true,
+        text: 'Spray copper fungicide at 5 ml per liter. Consult a local agriculturist.',
+      },
+    }));
+    const unsafeRes = await handleAssistant(
+      {
+        limiter,
+        ask: unsafeAsk,
+        verifyToken: async () => 'user-1',
+        checkPhotoQuota: async () => ({ allowed: true }),
+        recordPhotoUpload,
+      },
+      { mode: 'general', question: 'Explain this scan', image: { mimeType: 'image/webp', data: 'aGVsbG8=' } },
+      { deviceId: 'dev-1', ip: '1.2.3.4', accessToken: 'tok-1' },
+    );
+    expect(unsafeRes.status).toBe(200);
+    expect(unsafeRes.body).toMatchObject({
+      on_topic: true,
+      policy: 'vision',
+      warning: true,
+      quota_reset_at: expect.any(String),
+    });
+    expect((unsafeRes.body as { text: string }).text).toContain('agriculturist');
+    expect((unsafeRes.body as { text: string }).text.toLowerCase()).not.toContain('fungicide');
+    expect(recordPhotoUpload).toHaveBeenCalledTimes(1);
+
+    const offTopicAsk = vi.fn(async () => ({
+      ok: true as const,
+      data: { on_topic: false, policy: 'vision', warning: false, text: '' },
+    }));
+    const offTopicRes = await handleAssistant(
+      {
+        limiter,
+        ask: offTopicAsk,
+        verifyToken: async () => 'user-1',
+        checkPhotoQuota: async () => ({ allowed: true }),
+        recordPhotoUpload,
+      },
+      { mode: 'general', question: 'Explain this', image: { mimeType: 'image/jpeg', data: 'aGVsbG8=' } },
+      { deviceId: 'dev-1', ip: '1.2.3.4', accessToken: 'tok-1' },
+    );
+    expect(offTopicRes.status).toBe(200);
+    expect(offTopicRes.body).toMatchObject({
+      on_topic: false,
+      text: '',
+      policy: 'vision',
+      warning: false,
+      quota_reset_at: expect.any(String),
+    });
+  });
 });
