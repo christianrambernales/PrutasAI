@@ -529,6 +529,8 @@
   "claimLocalData": "Add to this account",
   "keepLocalOnly": "Keep local only",
   "syncNow": "Sync now",
+  "syncingNow": "Syncing…",
+  "syncFailed": "Sync failed. Please check your connection and try again.",
   "removeLocalDeviceCopy": "Remove this device copy",
   "removeLocalDeviceCopyDetail": "Removes only this account’s local records from this device. Cloud copies are kept.",
   "historyRestoreFailed": "Signed in, but your history could not be fetched. It will still be here next time you sign in.",

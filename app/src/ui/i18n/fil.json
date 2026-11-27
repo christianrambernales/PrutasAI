@@ -529,6 +529,8 @@
   "claimLocalData": "Idagdag sa akawnt na ito",
   "keepLocalOnly": "Panatilihing lokal lamang",
   "syncNow": "I-sync ngayon",
+  "syncingNow": "Nagsi-sync…",
+  "syncFailed": "Nabigo ang pag-sync. Pakisuri ang iyong koneksyon at subukang muli.",
   "removeLocalDeviceCopy": "Alisin ang kopya sa device na ito",
   "removeLocalDeviceCopyDetail": "Lokal na tala lamang ng akawnt na ito ang aalisin sa device. Mananatili ang cloud copy.",
   "historyRestoreFailed": "Naka-sign in ka na, ngunit hindi nakuha ang kasaysayan mo. Nandiyan pa rin ito sa susunod mong pag-sign in.",
