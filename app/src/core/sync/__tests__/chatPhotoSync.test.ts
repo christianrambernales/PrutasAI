@@ -1,0 +1,199 @@
+jest.mock('expo-file-system/legacy', () => {
+  const entries = new Set<string>();
+  return {
+    documentDirectory: 'file:///documents/',
+    getInfoAsync: jest.fn(async (uri: string) => ({ exists: entries.has(uri) })),
+    makeDirectoryAsync: jest.fn(async (uri: string) => { entries.add(uri); }),
+    copyAsync: jest.fn(async ({ to }: { to: string }) => { entries.add(to); }),
+    deleteAsync: jest.fn(async (uri: string) => { entries.delete(uri); }),
+    readDirectoryAsync: jest.fn(async (dir: string) => [...entries]
+      .filter(uri => uri.startsWith(dir) && uri !== dir)
+      .map(uri => uri.slice(dir.length))),
+    readAsStringAsync: jest.fn(async () => 'aGVsbG8='),
+  };
+});
+
+import * as FileSystem from 'expo-file-system/legacy';
+import { freshDb } from '../../db/testing/scanFixtures';
+import {
+  insertConversation,
+  insertMessage,
+  listMessages,
+  newConversationUuid,
+  newMessageUuid,
+} from '../../db/repositories/conversations';
+import * as supabaseMod from '../../auth/supabase';
+import type { PhotoStore } from '../../files/photoStore';
+import { downloadChatPhotoToLocal, uploadChatPhoto } from '../chatPhotoStorage';
+import { drainConversations } from '../drainConversations';
+import { restoreConversations } from '../../auth/restoreConversations';
+
+describe('chat photo private cloud storage drain and restore', () => {
+  it('uploads localImageUri via uploadPhoto before posting image_path and scan_summary', async () => {
+    const db = freshDb();
+    const convId = newConversationUuid();
+    const msgId = newMessageUuid();
+    const now = '2026-11-27T04:00:00.000Z';
+
+    insertConversation(db, {
+      uuid: convId,
+      title: 'Mango check',
+      deviceId: 'dev-1',
+      createdAt: now,
+      updatedAt: now,
+      accountId: 'user-abc',
+    });
+    insertMessage(db, {
+      uuid: msgId,
+      conversationId: convId,
+      role: 'user',
+      kind: null,
+      text: 'Check this fruit',
+      verdictJson: null,
+      localImageUri: 'data:image/jpeg;base64,aGVsbG8=',
+      scanSummary: 'Mango · Anthracnose',
+      createdAt: now,
+      accountId: 'user-abc',
+    });
+
+    const postedBodies: Record<string, unknown>[] = [];
+    const fetchImpl = jest.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/v1/conversation-messages')) {
+        postedBodies.push(JSON.parse(String(init?.body ?? '{}')));
+      }
+      return { status: 201, headers: { get: () => null } } as unknown as Response;
+    }) as unknown as typeof fetch;
+
+    const uploadPhoto = jest.fn(async () => `user-abc/${convId}/${msgId}.jpg`);
+
+    const report = await drainConversations({
+      db,
+      baseUrl: 'https://api.example.test',
+      deviceId: 'dev-1',
+      accessToken: 'tok',
+      userId: 'user-abc',
+      fetchImpl,
+      uploadPhoto,
+    });
+
+    expect(report.synced).toBe(2);
+    expect(uploadPhoto).toHaveBeenCalledTimes(1);
+    expect(postedBodies[0]).toMatchObject({
+      uuid: msgId,
+      image_path: `user-abc/${convId}/${msgId}.jpg`,
+      scan_summary: 'Mango · Anthracnose',
+    });
+
+    const syncedLocal = listMessages(db, convId, { activeAccountId: 'user-abc' });
+    expect(syncedLocal[0].cloudImagePath).toBe(`user-abc/${convId}/${msgId}.jpg`);
+
+    const db2 = freshDb();
+    await restoreConversations({
+      db: db2,
+      userId: 'user-abc',
+      fetchRemote: async () => ({
+        conversations: [
+          { id: convId, title: 'Mango check', created_at: now, updated_at: now, deleted_at: null },
+        ],
+        messages: [
+          {
+            id: msgId,
+            conversation_id: convId,
+            role: 'user',
+            kind: null,
+            text: 'Check this fruit',
+            verdict_json: null,
+            image_path: `user-abc/${convId}/${msgId}.jpg`,
+            scan_summary: 'Mango · Anthracnose',
+            created_at: now,
+            updated_at: now,
+          },
+        ],
+      }),
+      downloadPhoto: async () => 'file:///restored/mango.jpg',
+    });
+
+    const restored = listMessages(db2, convId, { activeAccountId: 'user-abc' });
+    expect(restored[0].cloudImagePath).toBe(`user-abc/${convId}/${msgId}.jpg`);
+    expect(restored[0].localImageUri).toBe('file:///restored/mango.jpg');
+    expect(restored[0].scanSummary).toBe('Mango · Anthracnose');
+  });
+});
+
+describe('chatPhotoStorage helpers', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('returns null when supabaseClient is unavailable (offline/test)', async () => {
+    jest.spyOn(supabaseMod, 'supabaseClient').mockReturnValue(null);
+    const photoStore: PhotoStore = {
+      copyToOwned: jest.fn(async uri => uri),
+      deleteOwned: jest.fn(async () => {}),
+      cleanupOrphans: jest.fn(async () => 0),
+    };
+
+    await expect(
+      uploadChatPhoto({
+        userId: 'u1',
+        conversationId: 'c1',
+        messageId: 'm1',
+        localUri: 'data:image/jpeg;base64,aGVsbG8=',
+      }),
+    ).resolves.toBeNull();
+
+    await expect(
+      downloadChatPhotoToLocal({ cloudPath: 'u1/c1/m1.jpg', photoStore }),
+    ).resolves.toBeNull();
+  });
+
+  it('uploads data URIs and file URIs to chat-photos and downloads signed URLs into PhotoStore', async () => {
+    const upload = jest.fn(async () => ({ error: null }));
+    const createSignedUrl = jest.fn(async () => ({
+      data: { signedUrl: 'https://storage.example.test/signed-photo.jpg' },
+      error: null,
+    }));
+    jest.spyOn(supabaseMod, 'supabaseClient').mockReturnValue({
+      storage: {
+        from: jest.fn(() => ({ upload, createSignedUrl })),
+      },
+    } as unknown as ReturnType<typeof supabaseMod.supabaseClient>);
+
+    const dataPath = await uploadChatPhoto({
+      userId: 'u1',
+      conversationId: 'c1',
+      messageId: 'm1',
+      localUri: 'data:image/png;base64,aGVsbG8=',
+    });
+    expect(dataPath).toBe('u1/c1/m1.png');
+    expect(upload).toHaveBeenCalledWith(
+      'u1/c1/m1.png',
+      expect.any(Uint8Array),
+      { contentType: 'image/png', upsert: true },
+    );
+
+    const readSpy = FileSystem.readAsStringAsync as jest.Mock;
+    readSpy.mockResolvedValueOnce('aGVsbG8=');
+    const filePath = await uploadChatPhoto({
+      userId: 'u1',
+      conversationId: 'c1',
+      messageId: 'm2',
+      localUri: 'file:///photos/mango.webp',
+    });
+    expect(filePath).toBe('u1/c1/m2.webp');
+    expect(readSpy).toHaveBeenCalledWith('file:///photos/mango.webp', { encoding: 'base64' });
+
+    const photoStore: PhotoStore = {
+      copyToOwned: jest.fn(async () => 'file:///owned/restored.jpg'),
+      deleteOwned: jest.fn(async () => {}),
+      cleanupOrphans: jest.fn(async () => 0),
+    };
+    const localUri = await downloadChatPhotoToLocal({
+      cloudPath: 'u1/c1/m1.png',
+      photoStore,
+    });
+    expect(createSignedUrl).toHaveBeenCalledWith('u1/c1/m1.png', 120);
+    expect(photoStore.copyToOwned).toHaveBeenCalledWith('https://storage.example.test/signed-photo.jpg');
+    expect(localUri).toBe('file:///owned/restored.jpg');
+  });
+});

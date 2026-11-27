@@ -7,10 +7,12 @@
 import type { SqlDriver } from '../db/driver';
 import {
   markConversationNeedsAttention, markConversationSynced, markMessageNeedsAttention,
-  markMessageSynced, pendingConversations, pendingMessages, scheduleConversationRetry, scheduleMessageRetry,
+  markMessageSynced, pendingConversations, pendingMessages, scheduleConversationRetry,
+  scheduleMessageRetry, setMessageCloudImagePath,
 } from '../db/repositories/conversations';
 import type { LocalAccountScope } from '../db/repositories/scans';
 import { nextRetryAt } from './backoff';
+import { uploadChatPhoto } from './chatPhotoStorage';
 
 export interface DrainConversationsOptions {
   db: SqlDriver;
@@ -21,6 +23,12 @@ export interface DrainConversationsOptions {
   fetchImpl?: typeof fetch;
   limit?: number;
   now?: () => Date;
+  uploadPhoto?: (params: {
+    userId: string;
+    conversationId: string;
+    messageId: string;
+    localUri: string;
+  }) => Promise<string | null>;
 }
 
 export interface DrainReport {
@@ -31,7 +39,17 @@ export interface DrainReport {
 }
 
 export async function drainConversations(options: DrainConversationsOptions): Promise<DrainReport> {
-  const { db, baseUrl, deviceId, accessToken, userId, fetchImpl = fetch, limit = 50, now = () => new Date() } = options;
+  const {
+    db,
+    baseUrl,
+    deviceId,
+    accessToken,
+    userId,
+    fetchImpl = fetch,
+    limit = 50,
+    now = () => new Date(),
+    uploadPhoto = uploadChatPhoto,
+  } = options;
 
   const report: DrainReport = { attempted: 0, synced: 0, failed: 0, sessionExpired: false };
   if (baseUrl.trim() === '' || accessToken.trim() === '') return report;
@@ -85,6 +103,24 @@ export async function drainConversations(options: DrainConversationsOptions): Pr
   const messages = scope ? pendingMessages(db, limit, scope).filter(message => message.accountId === userId) : pendingMessages(db, limit);
   for (const msg of messages) {
     report.attempted += 1;
+    let imagePath = msg.cloudImagePath ?? null;
+    if (msg.localImageUri && !imagePath && userId) {
+      try {
+        const uploadedPath = await uploadPhoto({
+          userId,
+          conversationId: msg.conversationId,
+          messageId: msg.uuid,
+          localUri: msg.localImageUri,
+        });
+        if (uploadedPath) {
+          imagePath = uploadedPath;
+          setMessageCloudImagePath(db, msg.uuid, uploadedPath, scope);
+        }
+      } catch {
+        // Best-effort photo upload: keep message metadata/text draining when storage is unavailable.
+      }
+    }
+
     let status: number;
     let retryAfter: string | null = null;
     try {
@@ -92,8 +128,15 @@ export async function drainConversations(options: DrainConversationsOptions): Pr
         method: 'POST',
         headers,
         body: JSON.stringify({
-          uuid: msg.uuid, conversation_id: msg.conversationId, role: msg.role,
-          kind: msg.kind, text: msg.text, verdict_json: msg.verdictJson, created_at: msg.createdAt,
+          uuid: msg.uuid,
+          conversation_id: msg.conversationId,
+          role: msg.role,
+          kind: msg.kind,
+          text: msg.text,
+          verdict_json: msg.verdictJson,
+          image_path: imagePath,
+          scan_summary: msg.scanSummary ?? null,
+          created_at: msg.createdAt,
         }),
       });
       status = response.status;

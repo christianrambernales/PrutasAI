@@ -152,3 +152,76 @@ test('an ownership lookup failure is 502 and does not leak the cause', async () 
   expect(JSON.stringify(result.body)).not.toContain('connection string');
   expect(d.insertMessage).not.toHaveBeenCalled();
 });
+
+const USER_UUID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+test('accepts valid image_path and scan_summary owned by the caller', async () => {
+  const d = deps({
+    verifyToken: async () => USER_UUID,
+    ownerOfConversation: async () => USER_UUID,
+  });
+  const imagePath = `${USER_UUID}/${BODY.conversation_id}/${BODY.uuid}.jpg`;
+  const result = await handleConversationMessages(
+    d,
+    { ...BODY, image_path: imagePath, scan_summary: 'Mango · Anthracnose' },
+    CTX,
+  );
+
+  expect(result.status).toBe(201);
+  expect(d.insertMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      user_id: USER_UUID,
+      image_path: imagePath,
+      scan_summary: 'Mango · Anthracnose',
+    }),
+  );
+});
+
+test('rejects image_path owned by a different user with 403', async () => {
+  const d = deps({
+    verifyToken: async () => USER_UUID,
+    ownerOfConversation: async () => USER_UUID,
+  });
+  const otherPath = `bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/${BODY.conversation_id}/${BODY.uuid}.jpg`;
+  const result = await handleConversationMessages(
+    d,
+    { ...BODY, image_path: otherPath },
+    CTX,
+  );
+
+  expect(result.status).toBe(403);
+  expect(result.body).toEqual({ error: 'not your image path' });
+  expect(d.insertMessage).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['traversal', `${USER_UUID}/../secret/${BODY.uuid}.jpg`],
+  ['bad extension', `${USER_UUID}/${BODY.conversation_id}/${BODY.uuid}.gif`],
+  ['missing folder', `${USER_UUID}/${BODY.uuid}.jpg`],
+  ['non-string', 12345],
+])('rejects invalid image_path (%s) with 400', async (_label, badPath) => {
+  const d = deps({
+    verifyToken: async () => USER_UUID,
+    ownerOfConversation: async () => USER_UUID,
+  });
+  const result = await handleConversationMessages(
+    d,
+    { ...BODY, image_path: badPath },
+    CTX,
+  );
+
+  expect(result.status).toBe(400);
+  expect(d.insertMessage).not.toHaveBeenCalled();
+});
+
+test('rejects scan_summary longer than 500 chars with 400', async () => {
+  const d = deps();
+  const result = await handleConversationMessages(
+    d,
+    { ...BODY, scan_summary: 'a'.repeat(501) },
+    CTX,
+  );
+
+  expect(result.status).toBe(400);
+  expect(d.insertMessage).not.toHaveBeenCalled();
+});
