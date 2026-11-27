@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CameraType, CameraView, FlashMode, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,9 +16,9 @@ import {
   Col,
   COLORS,
   CropCircleAvatar,
-  FONTS,
   FrostedCard,
   GreenTopCell,
+  Icon,
   RADIUS,
   Row,
   SPACING,
@@ -246,15 +246,13 @@ export function CameraCapture({
             title={t.titleCapture}
             badge={{ label: t.resultAnalysisUnavailable, variant: 'severe' }}
             leftAction={
-              <Pressable
-                accessibilityRole="button"
+              <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
+                label={t.a11yBack}
                 accessibilityLabel={t.a11yBack}
                 onPress={handleRetake}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
-              >
-                <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
-              </Pressable>
+              />
             }
           />
           <FrostedCard accentBorder="severe" surfaceColor="#fef2f2">
@@ -311,17 +309,6 @@ export function CameraCapture({
             title={t.titleCapture}
             subtitle={t.photoStaysHere}
             badge={{ label: t.captureOnDeviceBadge, variant: 'offline' }}
-            leftAction={
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t.a11yBack}
-                onPress={handleRetake}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
-              >
-                <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
-              </Pressable>
-            }
           />
 
           <FrostedCard accentBorder="forest">
@@ -345,7 +332,6 @@ export function CameraCapture({
                 <AppText
                   variant="body"
                   color={COLORS.textSecondary}
-                  style={styles.justifiedText}
                   allowFontScaling
                 >
                   {scanState.savedScanId ? t.resultNoModelBody : t.reviewNoModelBody}
@@ -353,7 +339,6 @@ export function CameraCapture({
                 <AppText
                   variant="secondary"
                   color={COLORS.textSecondary}
-                  style={styles.justifiedText}
                   allowFontScaling
                 >
                   {t.photoStaysHere}
@@ -368,7 +353,7 @@ export function CameraCapture({
                 <AppText variant="bodySemi" accessibilityRole="header" allowFontScaling>
                   {t.selectFruitLabel}
                 </AppText>
-                <Row gap={SPACING.sm} wrap>
+                <View style={styles.cropGrid}>
                   {SUPPORTED_CROPS.map((crop) => {
                     const selected = scanState.selectedFruit === crop;
                     const label = cropLabel(crop);
@@ -387,12 +372,13 @@ export function CameraCapture({
                       >
                         <CropCircleAvatar
                           crop={crop}
-                          size={28}
-                          backgroundColor={selected ? '#eaf4ed' : '#f2f6f3'}
+                          size={34}
+                          backgroundColor={selected ? '#dcfce7' : '#eaf4ed'}
                         />
                         <AppText
                           variant="secondarySemi"
-                          color={selected ? COLORS.surface : COLORS.text}
+                          color={selected ? COLORS.primary : COLORS.text}
+                          center
                           allowFontScaling
                         >
                           {label}
@@ -400,7 +386,7 @@ export function CameraCapture({
                       </Pressable>
                     );
                   })}
-                </Row>
+                </View>
               </Col>
             </FrostedCard>
           ) : null}
@@ -410,7 +396,6 @@ export function CameraCapture({
               accessibilityRole="alert"
               variant="bodySemi"
               color={COLORS.error}
-              style={styles.justifiedText}
               allowFontScaling
             >
               {reviewError}
@@ -426,22 +411,25 @@ export function CameraCapture({
                 testID="save-scan-button"
               />
             ) : null}
-            {onDiscardScan ? (
+            <Row gap={SPACING.sm}>
               <BtnOutline
-                label={t.discardScan}
-                onPress={() => void handleDiscard()}
+                label={t.retakePhoto}
+                onPress={handleRetake}
                 disabled={busy}
-                testID="discard-scan-button"
-                style={styles.discardBtn}
-                textStyle={styles.discardBtnText}
+                testID="retake-scan-button"
+                style={styles.splitBtn}
               />
-            ) : null}
-            <BtnSubtle
-              label={t.retakePhoto}
-              onPress={handleRetake}
-              disabled={busy}
-              testID="retake-scan-button"
-            />
+              {onDiscardScan ? (
+                <BtnOutline
+                  label={t.discardScan}
+                  onPress={() => void handleDiscard()}
+                  disabled={busy}
+                  testID="discard-scan-button"
+                  style={[styles.splitBtn, styles.discardBtn]}
+                  textStyle={styles.discardBtnText}
+                />
+              ) : null}
+            </Row>
           </Col>
         </ScrollView>
       </View>
@@ -609,45 +597,38 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     gap: 12,
   },
-  topCellBackBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topCellBackText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
-  },
   stagedImage: {
     width: '100%',
     height: 220,
     borderRadius: RADIUS.md,
     backgroundColor: '#16241a',
   },
-  cropPill: {
-    minHeight: 48,
-    minWidth: 48,
+  cropGrid: {
     flexDirection: 'row',
+    gap: 8,
+  },
+  cropPill: {
+    flex: 1,
+    minHeight: 74,
+    minWidth: 48,
+    flexDirection: 'column',
     alignItems: 'center',
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.md,
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: SPACING.xs,
     paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.button,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
     borderColor: COLORS.leafBorder,
     backgroundColor: COLORS.surface,
   },
   cropPillSelected: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#eaf4ed',
     borderColor: COLORS.primary,
+  },
+  splitBtn: {
+    flex: 1,
+    width: undefined,
   },
   discardBtn: {
     borderColor: COLORS.error,

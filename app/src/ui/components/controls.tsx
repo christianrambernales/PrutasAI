@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { isMotionInstant, NATIVE_DRIVER, usePressScale, useReducedMotion } from '../motion';
 import {
   COLORS,
   RADIUS,
@@ -11,6 +12,8 @@ import {
 } from '../tokens';
 import { Icon, IconName } from './Icon';
 import { AppText, Row } from './primitives';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** A pill. `tone` picks the surface; `dotColor` adds a leading status dot. */
 export function Chip({
@@ -394,20 +397,81 @@ export function Toggle({
   accessibilityLabel?: string;
 }) {
   const [focused, setFocused] = useState(false);
+  const pointerRef = React.useRef(false);
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const knobOffset = useRef(new Animated.Value(on ? 22 : 0)).current;
+  const press = usePressScale(false, 0.94);
+
+  useEffect(() => {
+    if (instant) {
+      knobOffset.setValue(on ? 22 : 0);
+      return;
+    }
+    knobOffset.stopAnimation();
+    Animated.spring(knobOffset, {
+      toValue: on ? 22 : 0,
+      speed: 26,
+      bounciness: 5,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start();
+  }, [instant, knobOffset, on]);
+
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: on }}
-      onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[styles.toggleTarget, focused && styles.focused]}
+      onPressIn={() => {
+        pointerRef.current = true;
+        setFocused(false);
+        press.onPressIn();
+      }}
+      onPressOut={() => {
+        press.onPressOut();
+      }}
+      onPress={() => {
+        pointerRef.current = false;
+        setFocused(false);
+        onPress?.();
+      }}
+      onFocus={() => {
+        if (pointerRef.current) {
+          pointerRef.current = false;
+          setFocused(false);
+          return;
+        }
+        setFocused(true);
+      }}
+      onBlur={() => {
+        pointerRef.current = false;
+        setFocused(false);
+      }}
+      style={[styles.toggleTarget, focused && styles.focused, press.scaleStyle]}
     >
-      <View style={[styles.track, { backgroundColor: on ? COLORS.primary : COLORS.border }]}>
-        <View style={[styles.knob, { left: on ? 18 : 2 }]} />
+      <View
+        style={[
+          styles.track,
+          { backgroundColor: on ? COLORS.primary : '#cbd5e1' },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.knob,
+            {
+              left: 3,
+              transform: [{ translateX: instant ? (on ? 22 : 0) : knobOffset }],
+            },
+          ]}
+        >
+          {on ? (
+            <Icon name="check" size={12} color={COLORS.primary} />
+          ) : (
+            <View style={styles.knobDot} />
+          )}
+        </Animated.View>
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -515,14 +579,41 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  toggleTarget: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent', borderRadius: RADIUS.sm },
-  track: { width: 38, height: 22, borderRadius: RADIUS.full, justifyContent: 'center' },
+  toggleTarget: {
+    minWidth: 52,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+    borderRadius: RADIUS.full,
+  },
+  track: {
+    width: 52,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    position: 'relative',
+  },
   knob: {
     position: 'absolute',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0f2316',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  knobDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#94a3b8',
   },
   segment: { backgroundColor: COLORS.surfaceAlt, borderRadius: RADIUS.md, padding: 4, flexWrap: 'wrap' },
   segmentFullWidth: { alignSelf: 'stretch' },

@@ -4,6 +4,7 @@ import { FONTS } from '../../tokens';
 
 export type StatusBadgeVariant =
   | 'offline'
+  | 'forest'
   | 'sample'
   | 'healthy'
   | 'warning'
@@ -25,6 +26,10 @@ const VARIANT_STYLES: Record<
   offline: {
     bg: '#e2e8f0',
     text: '#334155',
+  },
+  forest: {
+    bg: '#154d2e',
+    text: '#ffffff',
   },
   sample: {
     bg: '#fef3c7',

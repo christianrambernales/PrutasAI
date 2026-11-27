@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   AccessibilityRole,
   AccessibilityState,
+  Animated,
+  Easing,
   Pressable,
   StyleProp,
   StyleSheet,
-  View,
   ViewStyle,
 } from 'react-native';
+import { isMotionInstant, NATIVE_DRIVER, usePressScale, useReducedMotion } from '../../motion';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type FrostedCardAccent =
   | 'forest'
@@ -44,6 +48,7 @@ const ACCENT_STYLES: Record<Exclude<FrostedCardAccent, 'none'>, ViewStyle> = {
   amber: {
     borderLeftWidth: 4,
     borderLeftColor: '#b45309',
+    backgroundColor: '#fffbeb',
   },
   healthy: {
     borderLeftWidth: 4,
@@ -52,22 +57,25 @@ const ACCENT_STYLES: Record<Exclude<FrostedCardAccent, 'none'>, ViewStyle> = {
   info: {
     borderLeftWidth: 4,
     borderLeftColor: '#0369a1',
+    backgroundColor: '#f0f9ff',
   },
   severe: {
     borderLeftWidth: 4,
     borderLeftColor: '#b91c1c',
+    backgroundColor: '#fef2f2',
   },
   'dashed-orange': {
     borderWidth: 1.5,
     borderColor: '#c2410c',
     borderStyle: 'dashed',
+    backgroundColor: '#fff7ed',
   },
 };
 
 export function FrostedCard({
   children,
   accentBorder = 'none',
-  surfaceColor = '#ffffff',
+  surfaceColor,
   onPress,
   disabled,
   style,
@@ -76,40 +84,87 @@ export function FrostedCard({
   accessibilityLabel,
   accessibilityState,
 }: FrostedCardProps) {
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const mountOpacity = useRef(new Animated.Value(instant ? 1 : 0)).current;
+  const mountTranslateY = useRef(new Animated.Value(instant ? 0 : 8)).current;
+  const mountedRef = useRef(false);
+  const press = usePressScale(Boolean(disabled), 0.98);
+
+  useEffect(() => {
+    if (mountedRef.current) return;
+    mountedRef.current = true;
+    if (instant) {
+      mountOpacity.setValue(1);
+      mountTranslateY.setValue(0);
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(mountOpacity, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+      Animated.timing(mountTranslateY, {
+        toValue: 0,
+        duration: 250,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+    ]).start();
+  }, [instant, mountOpacity, mountTranslateY]);
+
   const accentStyle = accentBorder !== 'none' ? ACCENT_STYLES[accentBorder] : null;
 
   const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
-    { backgroundColor: surfaceColor },
     accentStyle,
+    surfaceColor !== undefined ? { backgroundColor: surfaceColor } : null,
     style,
   ];
 
   if (onPress) {
     return (
-      <Pressable
+      <AnimatedPressable
         onPress={onPress}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
         disabled={disabled}
         accessibilityRole={accessibilityRole ?? 'button'}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
         testID={testID}
-        style={({ pressed }) => [cardStyle, pressed && !disabled && styles.pressed, disabled && { opacity: 0.55 }]}
+        style={[
+          cardStyle,
+          press.pressed && !disabled && styles.pressed,
+          disabled && { opacity: 0.55 },
+          !instant && {
+            opacity: disabled ? 0.55 : mountOpacity,
+            transform: [{ translateY: mountTranslateY }, { scale: press.scale }],
+          },
+        ]}
       >
         {children}
-      </Pressable>
+      </AnimatedPressable>
     );
   }
 
   return (
-    <View
+    <Animated.View
       testID={testID}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      style={cardStyle}
+      style={[
+        cardStyle,
+        !instant && {
+          opacity: mountOpacity,
+          transform: [{ translateY: mountTranslateY }],
+        },
+      ]}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -119,15 +174,16 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(21, 77, 46, 0.14)',
-    padding: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
     shadowColor: '#0f2316',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 2,
     position: 'relative',
   },
   pressed: {
-    opacity: 0.9,
+    opacity: 0.92,
   },
 });

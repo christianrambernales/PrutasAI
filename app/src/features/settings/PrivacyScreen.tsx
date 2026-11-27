@@ -36,28 +36,28 @@ export function PrivacyScreen({ onBack }: PrivacyScreenProps) {
     {
       key: 'photos',
       icon: 'camera',
-      accent: 'forest',
+      accent: 'healthy',
       title: t.privacyPhotosOnDeviceTitle,
       body: t.privacyPhotosOnDeviceBody,
     },
     {
       key: 'location',
       icon: 'pin',
-      accent: 'forest',
+      accent: 'info',
       title: t.privacyLocationCoarseTitle,
       body: t.privacyLocationCoarseBody,
     },
     {
       key: 'sync',
       icon: 'cloud',
-      accent: 'info',
+      accent: 'forest',
       title: t.privacyAccountSyncTitle,
       body: t.privacyAccountSyncBody,
     },
     {
       key: 'assistant',
       icon: 'chat',
-      accent: 'info',
+      accent: 'orange',
       title: t.privacyAssistantOnlineTitle,
       body: t.privacyAssistantOnlineBody,
     },
@@ -84,31 +84,33 @@ export function PrivacyScreen({ onBack }: PrivacyScreenProps) {
           rightAction={
             onBack ? (
               <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
                 label={t.goBack}
                 accessibilityLabel={t.goBack}
-                textColor="#ffffff"
                 onPress={onBack}
-                style={styles.backBtn}
               />
             ) : undefined
           }
         />
 
-        {items.map(item => (
-          <FrostedCard key={item.key} accentBorder={item.accent} style={styles.card}>
-            <Row gap={SPACING.md} align="flex-start">
-              <View style={styles.iconBox}>
-                <Icon name={item.icon} size={22} color="#154d2e" />
-              </View>
-              <Col style={styles.copyCol} gap={4}>
+        {items.map((item, idx) => (
+          <FrostedCard
+            key={item.key}
+            accentBorder={item.accent}
+            style={styles.card}
+          >
+            <Col style={styles.copyCol} gap={4}>
+              <Row align="center" gap={4}>
+                <Text style={styles.cardNumber}>{`${idx + 1}.`}</Text>
                 <Text accessibilityRole="header" style={styles.cardTitle}>
                   {item.title}
                 </Text>
-                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                  {item.body}
-                </AppText>
-              </Col>
-            </Row>
+              </Row>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                {item.body}
+              </AppText>
+            </Col>
           </FrostedCard>
         ))}
       </ScrollView>
@@ -119,41 +121,32 @@ export function PrivacyScreen({ onBack }: PrivacyScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f1f5f3',
+    backgroundColor: COLORS.background,
   },
   container: {
     flexGrow: 1,
-    padding: SPACING.md,
+    padding: 14,
     paddingBottom: SPACING.xl,
     gap: 12,
   },
-  backBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    minHeight: 48,
-    justifyContent: 'center',
-  },
   card: {
-    gap: 8,
-  },
-  iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#eaf4ed',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
+    gap: 4,
   },
   copyCol: {
     flex: 1,
   },
-  cardTitle: {
-    fontSize: 14,
+  cardNumber: {
+    fontSize: 13.5,
     fontWeight: '800',
     fontFamily: FONTS.extraBold,
-    color: '#154d2e',
+    color: '#0f1d14',
+  },
+  cardTitle: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#0f1d14',
   },
   justified: {
     textAlign: 'justify',

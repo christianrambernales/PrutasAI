@@ -1,5 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   Pressable,
   StyleProp,
@@ -8,7 +10,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useT } from '../i18n/LanguageContext';
-import { useReducedMotion } from '../motion';
+import { isMotionInstant, NATIVE_DRIVER, useReducedMotion } from '../motion';
 import { COLORS, RADIUS, SPACING } from '../tokens';
 import { Button, IconButton } from './controls';
 import { Icon, IconName } from './Icon';
@@ -44,6 +46,10 @@ export function Toast({
   testID,
 }: ToastProps) {
   const t = useT();
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const opacity = useRef(new Animated.Value(instant ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(instant ? 0 : 12)).current;
 
   useEffect(() => {
     if (!visible || !durationMs || !onDismiss) return;
@@ -51,36 +57,63 @@ export function Toast({
     return () => clearTimeout(timer);
   }, [visible, durationMs, onDismiss]);
 
+  useEffect(() => {
+    if (!visible) return;
+    if (instant) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      return;
+    }
+    opacity.setValue(0);
+    translateY.setValue(12);
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        speed: 24,
+        bounciness: 4,
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+    ]).start();
+  }, [instant, message, opacity, translateY, visible]);
+
   if (!visible) return null;
 
   const palette = TOAST_TONES[tone];
 
   return (
-    <Row
-      testID={testID ?? 'toast'}
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      gap={SPACING.sm}
-      style={[
-        styles.toast,
-        { backgroundColor: palette.bg, borderColor: palette.border },
-        style,
-      ]}
-    >
-      <Icon name={palette.icon} size={18} color={palette.fg} />
-      <AppText variant="secondarySemi" color={palette.fg} style={{ flex: 1 }}>
-        {message}
-      </AppText>
-      {onDismiss ? (
-        <IconButton
-          icon="close"
-          size={18}
-          color={palette.fg}
-          accessibilityLabel={t.dismiss}
-          onPress={onDismiss}
-        />
-      ) : null}
-    </Row>
+    <Animated.View style={!instant ? { opacity, transform: [{ translateY }] } : undefined}>
+      <Row
+        testID={testID ?? 'toast'}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        gap={SPACING.sm}
+        style={[
+          styles.toast,
+          { backgroundColor: palette.bg, borderColor: palette.border },
+          style,
+        ]}
+      >
+        <Icon name={palette.icon} size={18} color={palette.fg} />
+        <AppText variant="secondarySemi" color={palette.fg} style={{ flex: 1 }}>
+          {message}
+        </AppText>
+        {onDismiss ? (
+          <IconButton
+            icon="close"
+            size={18}
+            color={palette.fg}
+            accessibilityLabel={t.dismiss}
+            onPress={onDismiss}
+          />
+        ) : null}
+      </Row>
+    </Animated.View>
   );
 }
 
@@ -107,6 +140,10 @@ export function Snackbar({
   testID,
 }: SnackbarProps) {
   const t = useT();
+  const reduced = useReducedMotion();
+  const instant = isMotionInstant(reduced);
+  const opacity = useRef(new Animated.Value(instant ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(instant ? 0 : 14)).current;
 
   useEffect(() => {
     if (!visible || !durationMs || !onDismiss) return;
@@ -114,44 +151,71 @@ export function Snackbar({
     return () => clearTimeout(timer);
   }, [visible, durationMs, onDismiss]);
 
+  useEffect(() => {
+    if (!visible) return;
+    if (instant) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      return;
+    }
+    opacity.setValue(0);
+    translateY.setValue(14);
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 210,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        speed: 24,
+        bounciness: 4,
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+    ]).start();
+  }, [instant, message, opacity, translateY, visible]);
+
   if (!visible) return null;
 
   return (
-    <Row
-      testID={testID ?? 'snackbar'}
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      gap={SPACING.sm}
-      style={[styles.snackbar, style]}
-    >
-      <AppText variant="secondary" color={COLORS.surface} style={{ flex: 1 }}>
-        {message}
-      </AppText>
-      {actionLabel && onAction ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={actionLabel}
-          onPress={onAction}
-          style={({ pressed }) => [
-            styles.snackbarAction,
-            pressed && { backgroundColor: 'rgba(255, 255, 255, 0.16)' },
-          ]}
-        >
-          <AppText variant="secondarySemi" color="#FEF08A">
-            {actionLabel}
-          </AppText>
-        </Pressable>
-      ) : null}
-      {onDismiss ? (
-        <IconButton
-          icon="close"
-          size={18}
-          color={COLORS.surface}
-          accessibilityLabel={t.dismiss}
-          onPress={onDismiss}
-        />
-      ) : null}
-    </Row>
+    <Animated.View style={!instant ? { opacity, transform: [{ translateY }] } : undefined}>
+      <Row
+        testID={testID ?? 'snackbar'}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        gap={SPACING.sm}
+        style={[styles.snackbar, style]}
+      >
+        <AppText variant="secondary" color={COLORS.surface} style={{ flex: 1 }}>
+          {message}
+        </AppText>
+        {actionLabel && onAction ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={actionLabel}
+            onPress={onAction}
+            style={({ pressed }) => [
+              styles.snackbarAction,
+              pressed && { backgroundColor: 'rgba(255, 255, 255, 0.16)' },
+            ]}
+          >
+            <AppText variant="secondarySemi" color="#FEF08A">
+              {actionLabel}
+            </AppText>
+          </Pressable>
+        ) : null}
+        {onDismiss ? (
+          <IconButton
+            icon="close"
+            size={18}
+            color={COLORS.surface}
+            accessibilityLabel={t.dismiss}
+            onPress={onDismiss}
+          />
+        ) : null}
+      </Row>
+    </Animated.View>
   );
 }
 

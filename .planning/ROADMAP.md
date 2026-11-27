@@ -15,9 +15,9 @@ PrutasAI will be completed through seven layered phases. The order moves from re
 | 2 | Offline Data and Persistence | Make local knowledge, database startup, privacy, and offline behavior dependable | FLOW-03, OFFL-01–03 | ● 100% |
 | 3 | Cloud, Auth, and Sync Security | Make optional accounts and synchronization safe and recoverable | OFFL-04, SYNC-01–04 | ○ 0% |
 | 4 | Complete Product Flows | Finish navigation and end-to-end offline/future-diagnostic/cloud UI flows | FLOW-01–02, FLOW-04–06 | ○ 0% |
-| 5 | Assistant, Climate, and Safety | Verify grounded guidance, climate evidence, and guarded assistant behavior | SAFE-01–04 | ○ 0% |
+| 5 | Assistant, Climate, and Safety | Verify grounded guidance, climate evidence, and guarded assistant behavior | SAFE-01–04 | ◐ 5/5 local plans; external gates open |
 | 6 | File-Based ML Readiness | Make future `.tflite` import deterministic without requiring weights now | MLRD-01–04 | ◐ 5/5 local plans; owner/model/device gates open |
-| 7 | QA, Accessibility, and Release Preparation | Produce deployment-ready evidence, builds, accessibility, and operations handoff | QUAL-01–04, DEPL-01–05 | ○ 0% |
+| 7 | QA, Accessibility, and Release Preparation | 9/9 plans executed | Verification gaps — see 07-VERIFICATION.md | 2026-09-25 |
 
 ## Phase Details
 
@@ -100,6 +100,21 @@ PrutasAI will be completed through seven layered phases. The order moves from re
 3. Rephrasing cannot change diagnoses, severity, numerical claims, remedies, or safety advisories under adversarial/malformed inputs.
 4. Disease, mold, rot, severity, remedy, and uncertainty language consistently communicates decision-support limits.
 
+**Plans:** 5/5 local plans executed. Terra independently verified 4/4 SAFE requirements for local code and automated contracts. Browser, Android, bilingual/expert, live-provider, and deployed-QA evidence remain open; see `05-EVIDENCE.md` and `05-VERIFICATION.md`.
+
+**Wave 1**
+- [x] 05-01-PLAN.md — Persist location-matched historical climate evidence and label provisional, missing, cached, and error states.
+- [x] 05-02-PLAN.md — Enforce awareness-and-referral limits for unreviewed disease/remedy Chat questions at client and API boundaries.
+
+**Wave 2** *(after 05-02)*
+- [x] 05-03-PLAN.md — Constrain rephrasing of protected facts and show a persisted curated-answer fallback notice.
+
+**Wave 3** *(after 05-01, 05-02, and 05-03)*
+- [x] 05-04-PLAN.md — Apply bilingual per-answer and per-verdict safety wording across reachable Climate, Chat, and result states.
+
+**Wave 4** *(after implementation)*
+- [x] 05-05-PLAN.md — Record requirement-scoped automated/runtime evidence and goal-backward verification without closing external gates by inference.
+
 ### Phase 6: File-Based ML Readiness
 **Goal:** Make future `.tflite` import deterministic, validated, and automatically reflected in app capabilities.
 **Requirements:** MLRD-01, MLRD-02, MLRD-03, MLRD-04
@@ -136,6 +151,31 @@ PrutasAI will be completed through seven layered phases. The order moves from re
 2. Automated tests/typechecks and documented Android/web/offline/network/no-model/account smoke checks pass or have explicit blockers.
 3. The Vercel QA build, environment-variable matrix, COOP/COEP behavior, health/log checks, and rollback/readiness procedure are documented.
 4. A reproducible Android preview/release artifact can be validated without store publication, and the operational handoff identifies remaining production gates.
+
+**Plans:** 9/9 plans complete
+
+**Wave 1**
+- [x] 07-01-PLAN.md — Inventory every reachable route/action/state and establish the WCAG criterion sheet and evidence baseline.
+
+**Wave 2** *(after 07-01)*
+- [x] 07-02-PLAN.md — Repair shared accessibility controls and bilingual semantics.
+
+**Wave 3** *(after 07-02; source ownership is disjoint)*
+- [x] 07-03-PLAN.md — Audit and repair primary tabs.
+- [x] 07-04-PLAN.md — Audit and repair capture, result, and monitoring flows.
+- [x] 07-05-PLAN.md — Audit and repair onboarding and account flows.
+- [x] 07-06-PLAN.md — Audit and repair supporting detail routes.
+
+**Wave 4** *(after 07-03 through 07-06)*
+- [x] 07-07-PLAN.md — Review the locked package set, verify a clean checkout and environment boundaries, and prepare the conditional Android build handoff.
+
+**Wave 5** *(after 07-07)*
+- [x] 07-08-PLAN.md — Capture direct browser, physical Android where available, and human review evidence; remediate and recheck observed accessibility defects.
+
+**Wave 6** *(after 07-08)*
+- [x] 07-09-PLAN.md — Baseline existing QA, verify a fresh Preview, run authorized account checks, rehearse QA-only alias recovery, and publish the operations handoff.
+
+**Cross-cutting constraints:** No live production promotion or store publication. Preview creation is separate from QA alias ownership; only a verified QA-owned hostname can be changed and recovered. Android package/device validation is conditional on a physical phone, per the user decision. Missing direct, reviewer, or inherited Phase 3–6 evidence remains `Blocked` or `Not tested`; `QA prepared` requires direct QA evidence and never implies production readiness.
 
 ## Dependencies and Parallelization
 

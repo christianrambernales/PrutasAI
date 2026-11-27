@@ -21,28 +21,23 @@ export interface ConsentScreenProps {
 }
 
 function Item({
-  icon,
   color,
   title,
   body,
 }: {
-  icon: 'send' | 'shield';
   color: string;
   title: string;
   body: string;
 }) {
   return (
-    <Row gap={SPACING.md - 4} style={styles.item}>
-      <Icon name={icon} size={22} color={color} />
-      <Col gap={4} style={styles.flexCol}>
-        <AppText variant="bodySemi" color={color}>
-          {title}
-        </AppText>
-        <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-          {body}
-        </AppText>
-      </Col>
-    </Row>
+    <Col gap={4} style={styles.item}>
+      <AppText variant="bodySemi" color={color}>
+        {title}
+      </AppText>
+      <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+        {body}
+      </AppText>
+    </Col>
   );
 }
 
@@ -78,10 +73,9 @@ export function ConsentScreen({ onAcknowledge }: ConsentScreenProps) {
       />
 
       <FrostedCard style={styles.card}>
-        <Item icon="send" color={COLORS.text} title={t.consentSent} body={t.consentSentList} />
+        <Item color={COLORS.text} title={t.consentSent} body={t.consentSentList} />
         <View style={styles.divider} />
         <Item
-          icon="shield"
           color={COLORS.healthy}
           title={t.consentNeverSent}
           body={t.consentNeverSentList}

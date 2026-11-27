@@ -41,6 +41,8 @@ export function makeShell(over: Partial<Shell> = {}): Shell {
         email: null,
         accessToken: '',
         busy: false,
+        syncBusy: false,
+        syncFeedback: null,
         modeChangeBusy: false,
         modeChangeError: false,
         error: null,

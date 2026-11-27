@@ -148,6 +148,7 @@ test('a successful sign-in records the mode first, then uploads before restoring
   expect(h.value.account.userId).toBe('u1');
   expect(h.value.account.email).toBe('grower@example.com');
   expect(h.value.account.accessToken).toBe('tok');
+  expect(h.back).toHaveBeenCalledTimes(1);
   expect(h.value.account.busy).toBe(false);
 });
 
@@ -172,6 +173,65 @@ test('a restore failure is reported ahead of any restored count', async () => {
   const h = mount();
   await act(async () => { await h.value.signIn('grower@example.com', 'pw'); });
   expect(h.notify).toHaveBeenCalledWith(t.historyRestoreFailed);
+});
+
+test('manual syncNow notifies when already up to date', async () => {
+  session.signIn.mockResolvedValue({ status: 'authenticated', ok: true, userId: 'u1', accessToken: 'tok' });
+  restore.restoreScans.mockResolvedValue({ restored: 0, restoreFailed: false });
+  const h = mount();
+  await act(async () => { await h.value.signIn('grower@example.com', 'pw'); });
+  h.notify.mockClear();
+  await act(async () => { await h.value.syncNow(); });
+  expect(h.notify).not.toHaveBeenCalled();
+  expect(h.value.account.syncFeedback).toEqual({ kind: 'success', message: t.syncUpToDate });
+  expect(h.value.account.syncBusy).toBe(false);
+  expect(h.value.account.busy).toBe(false);
+});
+
+test('manual syncNow reports syncBusy while in flight and preserves lastSuccessfulSyncAt on failure', async () => {
+  session.signIn.mockResolvedValue({ status: 'authenticated', ok: true, userId: 'u1', accessToken: 'tok' });
+  restore.restoreScans.mockResolvedValue({ restored: 0, restoreFailed: false });
+  const h = mount();
+  await act(async () => { await h.value.signIn('grower@example.com', 'pw'); });
+  const priorTimestamp = h.value.account.lastSuccessfulSyncAt;
+  expect(priorTimestamp).toBeTruthy();
+
+  let releaseDrain!: () => void;
+  drain.drainScans.mockImplementationOnce(() => new Promise(resolve => {
+    releaseDrain = () => resolve({ attempted: 0, synced: 0, failed: 0, sessionExpired: false });
+  }));
+  restore.restoreScans.mockResolvedValueOnce({ restored: 0, restoreFailed: true });
+
+  let syncPromise!: Promise<void>;
+  act(() => { syncPromise = h.value.syncNow(); });
+  expect(h.value.account.syncBusy).toBe(true);
+  expect(h.value.account.busy).toBe(true);
+
+  await act(async () => {
+    releaseDrain();
+    await syncPromise;
+  });
+
+  expect(h.value.account.syncBusy).toBe(false);
+  expect(h.value.account.busy).toBe(false);
+  expect(h.value.account.syncFeedback).toEqual({ kind: 'error', message: t.historyRestoreFailed });
+  expect(h.value.account.lastSuccessfulSyncAt).toBe(priorTimestamp);
+});
+
+test('manual syncNow catches unexpected errors and surfaces error feedback', async () => {
+  session.signIn.mockResolvedValue({ status: 'authenticated', ok: true, userId: 'u1', accessToken: 'tok' });
+  restore.restoreScans.mockResolvedValue({ restored: 0, restoreFailed: false });
+  const h = mount();
+  await act(async () => { await h.value.signIn('grower@example.com', 'pw'); });
+  h.notify.mockClear();
+
+  drain.drainScans.mockRejectedValueOnce(new Error('network down'));
+  await act(async () => { await h.value.syncNow(); });
+
+  expect(h.notify).not.toHaveBeenCalled();
+  expect(h.value.account.syncFeedback).toEqual({ kind: 'error', message: t.syncFailed });
+  expect(h.value.account.syncBusy).toBe(false);
+  expect(h.value.account.busy).toBe(false);
 });
 
 test('signing up with immediate session pops the sign-up screen once the account exists', async () => {

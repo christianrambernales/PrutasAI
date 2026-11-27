@@ -53,9 +53,25 @@ function mutate0007(tempMigrations, mutate) {
   writeFileSync(file, mutate(baseline), 'utf8');
 }
 
-test('accepts an unmodified complete 0001-0007 migration directory', () => {
+test('accepts an unmodified complete 0001-0009 migration directory', () => {
   withTempMigrations(tempMigrations => {
     assert.equal(validateMigrations(tempMigrations), true);
+  });
+});
+
+test('rejects migration 0009 RPC without PUBLIC execute revocation', () => {
+  withTempMigrations(tempMigrations => {
+    const file = join(tempMigrations, '0009_chat_photos_and_quota.sql');
+    const original = readFileSync(file, 'utf8');
+    writeFileSync(
+      file,
+      original.replace(
+        'revoke execute on function public.upsert_conversation_message_atomic(uuid, uuid, uuid, text, text, text, jsonb, timestamptz, text, text) from public;\n',
+        '',
+      ),
+      'utf8',
+    );
+    assert.throws(() => validateMigrations(tempMigrations), /Migration 0009 missing PUBLIC execute revocation/i);
   });
 });
 

@@ -45,7 +45,7 @@ export function EmptyState({
             {title}
           </AppText>
           {description ? (
-            <AppText variant="body" color={COLORS.textSecondary} center>
+            <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
               {description}
             </AppText>
           ) : null}
@@ -105,7 +105,7 @@ export function ErrorState({
               {title}
             </AppText>
             {description ? (
-              <AppText variant="secondary" color={COLORS.textSecondary}>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
                 {description}
               </AppText>
             ) : null}
@@ -149,7 +149,7 @@ export function LoadingState({ label, detail, style, testID }: LoadingStateProps
         <Col gap={SPACING.xs} style={{ flex: 1 }}>
           <AppText variant="bodySemi">{label}</AppText>
           {detail ? (
-            <AppText variant="secondary" color={COLORS.textSecondary}>
+            <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
               {detail}
             </AppText>
           ) : null}
@@ -163,6 +163,9 @@ const styles = StyleSheet.create({
   card: {
     borderColor: COLORS.leafBorder,
     backgroundColor: COLORS.cardSurface,
+  },
+  justified: {
+    textAlign: 'justify',
   },
   iconBadge: {
     width: 48,

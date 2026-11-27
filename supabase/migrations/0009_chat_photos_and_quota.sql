@@ -1,5 +1,5 @@
 -- 0009_chat_photos_and_quota.sql
--- Adds signed-in AI Assistant photo sync columns, 7-day per-user photo quota log,
+-- Additive migration for signed-in AI Assistant photo sync columns, 7-day per-user photo quota log,
 -- and private user-scoped Supabase Storage bucket ('chat-photos').
 
 alter table public.conversation_message add column if not exists image_path text;
@@ -21,9 +21,10 @@ revoke insert, update, delete on public.chat_photo_upload from authenticated;
 
 alter table public.chat_photo_upload enable row level security;
 
-drop policy if exists chat_photo_upload_select_own on public.chat_photo_upload;
-create policy chat_photo_upload_select_own on public.chat_photo_upload
-  for select using (auth.uid() is not null and user_id = auth.uid());
+do $$ begin
+  create policy chat_photo_upload_select_own on public.chat_photo_upload
+    for select using (auth.uid() is not null and user_id = auth.uid());
+exception when duplicate_object then null; end $$;
 
 -- Private Supabase Storage bucket for signed-in AI Assistant chat photos (max 2 MB)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -39,50 +40,52 @@ on conflict (id) do update set
   file_size_limit = 2097152,
   allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
 
-drop policy if exists chat_photos_select_own on storage.objects;
-create policy chat_photos_select_own on storage.objects
-  for select to authenticated
-  using (
-    bucket_id = 'chat-photos'
-    and auth.uid() is not null
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+do $$ begin
+  create policy chat_photos_select_own on storage.objects
+    for select to authenticated
+    using (
+      bucket_id = 'chat-photos'
+      and auth.uid() is not null
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
+exception when duplicate_object then null; end $$;
 
-drop policy if exists chat_photos_insert_own on storage.objects;
-create policy chat_photos_insert_own on storage.objects
-  for insert to authenticated
-  with check (
-    bucket_id = 'chat-photos'
-    and auth.uid() is not null
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+do $$ begin
+  create policy chat_photos_insert_own on storage.objects
+    for insert to authenticated
+    with check (
+      bucket_id = 'chat-photos'
+      and auth.uid() is not null
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
+exception when duplicate_object then null; end $$;
 
-drop policy if exists chat_photos_update_own on storage.objects;
-create policy chat_photos_update_own on storage.objects
-  for update to authenticated
-  using (
-    bucket_id = 'chat-photos'
-    and auth.uid() is not null
-    and (storage.foldername(name))[1] = auth.uid()::text
-  )
-  with check (
-    bucket_id = 'chat-photos'
-    and auth.uid() is not null
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+do $$ begin
+  create policy chat_photos_update_own on storage.objects
+    for update to authenticated
+    using (
+      bucket_id = 'chat-photos'
+      and auth.uid() is not null
+      and (storage.foldername(name))[1] = auth.uid()::text
+    )
+    with check (
+      bucket_id = 'chat-photos'
+      and auth.uid() is not null
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
+exception when duplicate_object then null; end $$;
 
-drop policy if exists chat_photos_delete_own on storage.objects;
-create policy chat_photos_delete_own on storage.objects
-  for delete to authenticated
-  using (
-    bucket_id = 'chat-photos'
-    and auth.uid() is not null
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
+do $$ begin
+  create policy chat_photos_delete_own on storage.objects
+    for delete to authenticated
+    using (
+      bucket_id = 'chat-photos'
+      and auth.uid() is not null
+      and (storage.foldername(name))[1] = auth.uid()::text
+    );
+exception when duplicate_object then null; end $$;
 
 -- Extend atomic message upsert with optional image_path and scan_summary
-drop function if exists public.upsert_conversation_message_atomic(uuid, uuid, uuid, text, text, text, jsonb, timestamptz);
-
 create or replace function public.upsert_conversation_message_atomic(
   p_id uuid,
   p_conversation_id uuid,

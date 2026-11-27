@@ -63,6 +63,15 @@ async function defaultFetchRemoteScans(): Promise<RemoteScan[]> {
     .select('id, created_at, updated_at, deleted_at, fruit_key, fruit_conf, variety_key, variety_conf, bbox_json, manifest_version, lat, lon')
     .order('created_at', { ascending: false });
 
+  if (error && (error.code === '42703' || /column .* does not exist/i.test(error.message))) {
+    const fallback = await supabase
+      .from('scan')
+      .select('id, created_at, fruit_key, fruit_conf, variety_key, variety_conf, bbox_json, manifest_version, lat, lon')
+      .order('created_at', { ascending: false });
+    if (fallback.error) throw new Error(fallback.error.message);
+    return (fallback.data ?? []) as RemoteScan[];
+  }
+
   // Throw rather than return []: the caller must be able to tell "nothing to
   // restore" apart from "the fetch failed", and swallowing it here made every
   // failure look like a user with zero prior scans.

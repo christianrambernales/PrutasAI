@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AppText, Col, Icon, IconButton, Row, SPACING, useT } from '../../ui';
 import type { ConversationSummary } from '../../core/db/repositories/conversations';
 
@@ -68,37 +69,50 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
         accessibilityLabel={t.conversationsTitle}
         style={[styles.panel, { transform: [{ translateX: translate }] }]}
       >
+        <LinearGradient
+          colors={['#102418', '#0b1911']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={styles.panelGradient}
+        >
         {/* 1. Header with Past Chats title and Close button */}
         <Row justify="space-between" align="center" style={styles.header}>
-          <Row gap={SPACING.xs} align="center" style={{ flex: 1 }}>
-            <Icon name="leaf" size={18} color="#86efac" />
-            <AppText variant="bodySemi" color="#ffffff" accessibilityRole="header">
-              {t.sidebarPastChats}
-            </AppText>
-          </Row>
-          <IconButton
-            icon="close"
-            size={20}
-            color="#cbd5e1"
+          <AppText variant="bodySemi" color="#ffffff" accessibilityRole="header" style={{ flex: 1 }}>
+            {t.sidebarPastChats}
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel={t.closeConversations}
             onPress={props.onClose}
-          />
+            style={styles.closeHitTarget}
+          >
+            <View style={styles.closeCircle}>
+              <Icon name="close" size={14} color="#e2e8f0" />
+            </View>
+          </Pressable>
         </Row>
 
-        {/* 2. New Chat Action */}
+        {/* 2. New Chat Action (Prototype Orange Gradient CTA) */}
         <Pressable
           ref={newConversation}
           accessibilityRole="button"
           accessibilityLabel={t.newConversation}
           onPress={() => { props.onNew(); props.onClose(); }}
-          style={styles.newAction}
+          style={({ pressed }) => [styles.newActionWrap, pressed && { opacity: 0.9 }]}
         >
-          <Row gap={SPACING.xs} align="center">
-            <Icon name="plus" size={16} color="#ffffff" />
-            <AppText variant="secondarySemi" color="#ffffff">
-              {t.sidebarNewChat}
-            </AppText>
-          </Row>
+          <LinearGradient
+            colors={['#c2410c', '#ea580c']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.newAction}
+          >
+            <Row gap={SPACING.xs} align="center" justify="center">
+              <Icon name="plus" size={16} color="#ffffff" />
+              <AppText variant="secondarySemi" color="#ffffff">
+                {t.sidebarNewChat}
+              </AppText>
+            </Row>
+          </LinearGradient>
         </Pressable>
 
         {/* 3. Recent Conversations Section Title */}
@@ -115,10 +129,10 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
               <AppText variant="bodySemi" color="#86efac">
                 {t.conversationsTitle}
               </AppText>
-              <AppText variant="secondary" color="#cbd5e1" style={styles.justified}>
+              <AppText variant="secondary" color="#cbd5e1">
                 {t.noSavedConversationsYet}
               </AppText>
-              <AppText variant="secondary" color="#94a3b8" style={styles.justified}>
+              <AppText variant="secondary" color="#94a3b8">
                 {t.startNewConversationWhenReady}
               </AppText>
             </Col>
@@ -163,6 +177,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
             })
           )}
         </ScrollView>
+        </LinearGradient>
       </Animated.View>
     </View>
   );
@@ -171,7 +186,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
 const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(11, 25, 17, 0.62)',
   },
   panel: {
     position: 'absolute',
@@ -180,33 +195,62 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: WIDTH,
     maxWidth: '82%',
-    backgroundColor: '#0e1711',
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
     borderRightWidth: 1,
-    borderRightColor: '#1f3024',
-    paddingTop: SPACING.xl,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    borderRightColor: 'rgba(134, 239, 172, 0.16)',
+    overflow: 'hidden',
     shadowColor: '#000000',
-    shadowOffset: { width: 10, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 30,
+    shadowOffset: { width: 14, height: 0 },
+    shadowOpacity: 0.55,
+    shadowRadius: 36,
     elevation: 16,
+  },
+  panelGradient: {
+    flex: 1,
+    paddingTop: 34,
+    paddingHorizontal: 14,
+    paddingBottom: 18,
   },
   header: {
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#1f3024',
-    marginBottom: 16,
+    borderBottomColor: 'rgba(134, 239, 172, 0.14)',
+    marginBottom: 12,
+  },
+  closeHitTarget: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -8,
+  },
+  closeCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newActionWrap: {
+    borderRadius: 14,
+    marginBottom: 12,
+    shadowColor: '#c2410c',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 4,
   },
   newAction: {
-    minHeight: 48,
-    backgroundColor: '#17271c',
-    borderWidth: 1,
-    borderColor: '#1f3024',
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     justifyContent: 'center',
-    marginBottom: 16,
+    alignItems: 'center',
   },
   sectionHeading: {
     marginBottom: 6,
@@ -214,7 +258,7 @@ const styles = StyleSheet.create({
   },
   sectionHeadingText: {
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   chatHistoryItem: {
     flexDirection: 'row',
@@ -222,13 +266,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingLeft: 10,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
     minHeight: 48,
     backgroundColor: 'transparent',
   },
   chatHistoryItemActive: {
-    backgroundColor: '#17271c',
-    borderLeftWidth: 3,
+    backgroundColor: 'rgba(34, 107, 66, 0.34)',
+    borderColor: 'rgba(134, 239, 172, 0.2)',
+    borderLeftWidth: 3.5,
     borderLeftColor: '#ea580c',
   },
   chatHistoryTitlePressable: {

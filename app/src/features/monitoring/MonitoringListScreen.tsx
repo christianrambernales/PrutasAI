@@ -23,7 +23,9 @@ import {
   BtnSubtle,
   Col,
   COLORS,
+  ContentSwapView,
   Dialog,
+  ExpandableSection,
   FONTS,
   FormField,
   FrostedCard,
@@ -31,6 +33,7 @@ import {
   Icon,
   RADIUS,
   Row,
+  ScalePressable,
   Screen,
   SPACING,
   StatusBadge,
@@ -225,7 +228,7 @@ export function MonitoringListScreen({
         }}
       />
 
-      {createOpen ? (
+      <ExpandableSection expanded={createOpen}>
         <FrostedCard testID="monitoring-create-card" accentBorder="forest">
           <Col gap={SPACING.md}>
             <AppText variant="heading" accessibilityRole="header">
@@ -244,19 +247,19 @@ export function MonitoringListScreen({
                   const selected = selectedCrop === crop;
                   const focusId = `crop-${crop}`;
                   return (
-                    <Pressable
+                    <ScalePressable
                       key={crop}
+                      scaleTo={0.95}
                       accessibilityRole="button"
                       accessibilityLabel={cropLabel}
                       accessibilityState={{ selected }}
                       onPress={() => setSelectedCrop(crop)}
                       onFocus={() => setFocusedKey(focusId)}
                       onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
-                      style={({ pressed }) => [
+                      style={[
                         styles.cropChip,
                         selected && styles.cropChipSelected,
                         focusedKey === focusId && styles.focused,
-                        pressed && styles.pressed,
                       ]}
                     >
                       <AppText
@@ -265,7 +268,7 @@ export function MonitoringListScreen({
                       >
                         {cropLabel}
                       </AppText>
-                    </Pressable>
+                    </ScalePressable>
                   );
                 })}
               </Row>
@@ -291,26 +294,26 @@ export function MonitoringListScreen({
             />
           </Col>
         </FrostedCard>
-      ) : null}
+      </ExpandableSection>
 
       <View style={styles.filterBar}>
         {filterOptions.map((option) => {
           const selected = activeFilter === option.key;
           const focusId = `filter-${option.key}`;
           return (
-            <Pressable
+            <ScalePressable
               key={option.key}
+              scaleTo={0.95}
               accessibilityRole="button"
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
               onPress={() => handleSelectFilter(option.key)}
               onFocus={() => setFocusedKey(focusId)}
               onBlur={() => setFocusedKey((prev) => (prev === focusId ? null : prev))}
-              style={({ pressed }) => [
+              style={[
                 styles.filterPill,
                 selected ? styles.filterPillSelected : styles.filterPillUnselected,
                 focusedKey === focusId && styles.focused,
-                pressed && styles.pressed,
               ]}
             >
               <Text
@@ -321,7 +324,7 @@ export function MonitoringListScreen({
               >
                 {option.label}
               </Text>
-            </Pressable>
+            </ScalePressable>
           );
         })}
       </View>
@@ -370,6 +373,7 @@ export function MonitoringListScreen({
           </Col>
         </FrostedCard>
       ) : visibleRows.length > 0 ? (
+        <ContentSwapView swapKey={activeFilter}>
         <Col gap={SPACING.sm}>
           {visibleRows.map(({ row, progress, completed }) => {
             const displayTitle = getLocalizedRowTitle(row, isFil);
@@ -440,6 +444,7 @@ export function MonitoringListScreen({
             );
           })}
         </Col>
+        </ContentSwapView>
       ) : null}
     </ScrollView>
   );

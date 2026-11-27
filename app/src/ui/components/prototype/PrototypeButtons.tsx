@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import {
   Animated,
   Pressable,
@@ -10,43 +10,10 @@ import {
   ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { isMotionInstant, useReducedMotion } from '../../motion';
+import { usePressScale } from '../../motion';
 import { FONTS } from '../../tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-function usePressScale(disabled?: boolean, scaleTo = 0.97) {
-  const reduced = useReducedMotion();
-  const instant = isMotionInstant(reduced);
-  const scale = useRef(new Animated.Value(1)).current;
-  const [pressed, setPressed] = useState(false);
-
-  const animateTo = (target: number) => {
-    if (instant) {
-      scale.setValue(1);
-      return;
-    }
-    Animated.spring(scale, {
-      toValue: target,
-      speed: 28,
-      bounciness: 4,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  return {
-    pressed,
-    scaleStyle: !instant ? { transform: [{ scale }] } : undefined,
-    onPressIn: () => {
-      setPressed(true);
-      if (!disabled) animateTo(scaleTo);
-    },
-    onPressOut: () => {
-      setPressed(false);
-      animateTo(1);
-    },
-  };
-}
 
 export interface PrototypeButtonProps {
   label: string;

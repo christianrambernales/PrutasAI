@@ -9,7 +9,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { isSupportedCrop, type SupportedCrop } from '../../core/config/cropMatrix';
 import {
   AppText,
   BtnForestFull,
@@ -17,7 +16,6 @@ import {
   BtnSubtle,
   Col,
   COLORS,
-  CropCircleAvatar,
   Dialog,
   FONTS,
   FrostedCard,
@@ -26,6 +24,7 @@ import {
   IconButton,
   RADIUS,
   Row,
+  ScalePressable,
   Screen,
   Snackbar,
   SPACING,
@@ -88,11 +87,6 @@ function localizedScanDetail(scan: ScanSummary, noModelLabel: string): string {
     return noModelLabel;
   }
   return scan.detail;
-}
-
-function filterCrop(key: string): SupportedCrop | undefined {
-  const lower = key.toLowerCase();
-  return isSupportedCrop(lower) ? lower : undefined;
 }
 
 function scanStatusBadge(
@@ -189,11 +183,11 @@ export function HistoryScreen(props: HistoryScreenProps) {
           rightAction={
             backTarget ? (
               <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
                 label={t.goBack}
                 accessibilityLabel={t.goBack}
-                textColor="#ffffff"
                 onPress={backTarget}
-                style={styles.topBackBtn}
               />
             ) : undefined
           }
@@ -211,14 +205,14 @@ export function HistoryScreen(props: HistoryScreenProps) {
         </FrostedCard>
       ) : null}
 
-      {/* Search bar */}
+      {/* Search bar (prototype rounded white input with search icon) */}
       <View
         style={[
           styles.searchContainer,
           searchFocused && styles.searchContainerFocused,
         ]}
       >
-        <Icon name="search" size={18} color={COLORS.textSecondary} />
+        <Icon name="search" size={16} color={COLORS.textSecondary} />
         <TextInput
           value={query ?? ''}
           onChangeText={props.onChangeQuery}
@@ -241,52 +235,48 @@ export function HistoryScreen(props: HistoryScreenProps) {
         ) : null}
       </View>
 
-      {/* Filter chips (zero emojis) */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
+      {/* Filter chips (wrapped pills inside 48dp accessible hit targets so nothing clips horizontally) */}
+      <View
+        style={styles.filterRow}
         accessibilityRole="tablist"
       >
         {effectiveFilters.map(f => {
           const isSelected = activeFilterKey.toLowerCase() === f.key.toLowerCase();
           const isFocused = focusedFilterKey === f.key;
-          const crop = filterCrop(f.key);
           return (
-            <Pressable
+            <ScalePressable
               key={f.key}
+              scaleTo={0.95}
               accessibilityRole="tab"
               accessibilityLabel={f.label}
               accessibilityState={{ selected: isSelected }}
               onPress={() => props.onFilter(f.key)}
               onFocus={() => setFocusedFilterKey(f.key)}
               onBlur={() => setFocusedFilterKey(cur => (cur === f.key ? null : cur))}
-              style={({ pressed }) => [
+              style={[
                 styles.filterChip,
-                isSelected ? styles.filterChipSelected : styles.filterChipDefault,
-                pressed && !isSelected && styles.filterChipPressed,
                 isFocused && styles.filterChipFocused,
               ]}
             >
-              {crop ? (
-                <CropCircleAvatar
-                  crop={crop}
-                  size={22}
-                  backgroundColor={isSelected ? '#ffffff' : '#eaf4ed'}
-                />
-              ) : null}
-              <Text
+              <View
                 style={[
-                  styles.filterChipText,
-                  isSelected ? styles.filterChipTextSelected : styles.filterChipTextDefault,
+                  styles.filterPillInner,
+                  isSelected ? styles.filterChipSelected : styles.filterChipDefault,
                 ]}
               >
-                {f.label}
-              </Text>
-            </Pressable>
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    isSelected ? styles.filterChipTextSelected : styles.filterChipTextDefault,
+                  ]}
+                >
+                  {f.label}
+                </Text>
+              </View>
+            </ScalePressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       {props.totalLabel ? (
         <AppText variant="secondary" color={COLORS.textSecondary}>
@@ -330,12 +320,9 @@ export function HistoryScreen(props: HistoryScreenProps) {
 
       {!props.loading && !props.error && empty ? (
         <FrostedCard testID="empty-state">
-          <Col gap={SPACING.md} align="center">
-            <View style={styles.emptyIconCircle}>
-              <Icon name={filtered ? 'search' : 'camera'} size={24} color="#154d2e" />
-            </View>
-            <Col gap={SPACING.xs} align="center" style={styles.emptyTextCol}>
-              <AppText variant="heading" center accessibilityRole="header">
+          <Col gap={SPACING.md}>
+            <Col gap={SPACING.xs}>
+              <AppText variant="heading" accessibilityRole="header">
                 {filtered ? t.noScansMatch : t.noScansYet}
               </AppText>
               <AppText variant="body" color={COLORS.textSecondary} style={styles.justified}>
@@ -353,7 +340,6 @@ export function HistoryScreen(props: HistoryScreenProps) {
             ) : props.onScan ? (
               <BtnForestFull
                 label={t.openCamera}
-                icon={<Icon name="camera" size={18} color="#ffffff" />}
                 onPress={props.onScan}
               />
             ) : null}
@@ -373,8 +359,6 @@ export function HistoryScreen(props: HistoryScreenProps) {
                 {group.scans.map(scan => {
                   const title = localizedScanTitle(scan, isFil, t.unknownFruit);
                   const detail = localizedScanDetail(scan, t.scanNoDiseaseModel);
-                  const crop =
-                    scan.fruitKey && isSupportedCrop(scan.fruitKey) ? scan.fruitKey : 'unknown';
                   const hasPhoto = Boolean(scan.imageUri) && !imageErrors[scan.id];
                   const isFocused = focusedRowId === scan.id;
                   const badge = scanStatusBadge(scan.status, t);
@@ -407,13 +391,7 @@ export function HistoryScreen(props: HistoryScreenProps) {
                                 {t.localPhotoUnavailable}
                               </AppText>
                             </View>
-                          ) : (
-                            <CropCircleAvatar
-                              crop={crop}
-                              size={44}
-                              backgroundColor="#eaf4ed"
-                            />
-                          )}
+                          ) : null}
 
                           <Col style={styles.rowBody} gap={4}>
                             <Row gap={SPACING.xs} align="center" wrap>
@@ -422,7 +400,7 @@ export function HistoryScreen(props: HistoryScreenProps) {
                               </Text>
                               <StatusBadge variant={badge.variant} label={badge.label} />
                             </Row>
-                            <Text style={[styles.findingText, styles.justified]} numberOfLines={2}>
+                            <Text style={styles.findingText} numberOfLines={2}>
                               {detail}
                             </Text>
                             <Text style={styles.recordMeta}>{scan.timeLabel}</Text>
@@ -546,37 +524,44 @@ const styles = StyleSheet.create({
   },
   filterRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 2,
+    flexWrap: 'wrap',
+    gap: 6,
     alignItems: 'center',
   },
   filterChip: {
     minHeight: 48,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    minWidth: 48,
+    justifyContent: 'center',
     borderRadius: 999,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  filterPillInner: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1,
-    borderColor: 'transparent',
   },
   filterChipDefault: {
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    borderColor: 'rgba(21, 77, 46, 0.18)',
   },
   filterChipSelected: {
     backgroundColor: '#154d2e',
+    borderColor: '#154d2e',
   },
   filterChipPressed: {
-    backgroundColor: COLORS.primarySurface,
+    opacity: 0.8,
   },
   filterChipFocused: {
     borderColor: COLORS.focus,
-    borderWidth: 2,
   },
   filterChipText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
     fontFamily: FONTS.bold,
   },

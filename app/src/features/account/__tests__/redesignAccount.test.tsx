@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import renderer, { act, ReactTestRenderer } from 'react-test-renderer';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
@@ -272,7 +273,7 @@ describe('AccountScreen', () => {
 
     expect(textOf(tree.root)).toContain('Guest Farmer');
     expect(textOf(tree.root)).toContain('Operating offline on this device');
-    expect(textOf(tree.root)).toContain('Fruit photos are saved only on your device.');
+    expect(textOf(tree.root)).toContain('Orchard scan and Day 1/5/10 monitoring photos stay on this phone and are never uploaded during scan sync.');
 
     press(tree, 'Log In');
     expect(onOpenLogin).toHaveBeenCalledTimes(1);
@@ -305,7 +306,7 @@ describe('AccountScreen', () => {
     expect(text).not.toContain('Sync now');
     expect(text).not.toContain('Remove this device copy');
 
-    press(tree, 'Sign Out (Photos remain on device)');
+    press(tree, 'Sign out');
     expect(onSignOut).toHaveBeenCalledTimes(1);
 
     press(tree, 'Use offline');
@@ -476,7 +477,7 @@ describe('Screen 12-16 Redesign Alignment', () => {
     expect(screen.getByText(/Log In/i)).toBeTruthy();
     expect(screen.getByText(/Create account/i)).toBeTruthy();
     expect(screen.getByText(/Cloud Synchronization \(Optional\)/i)).toBeTruthy();
-    expect(screen.getByText(/AI assistant/i)).toBeTruthy();
+    expect(screen.getByText(/^AI assistant$/i)).toBeTruthy();
     expect(screen.getByText(/Trash \(15-Day Retention\)/i)).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText(/AI assistant/i));
@@ -496,7 +497,12 @@ describe('Screen 12-16 Redesign Alignment', () => {
     );
     expect(screen.getByText('juan@magsasaka.ph')).toBeTruthy();
     expect(screen.getByText(/Signed in for optional sync/i)).toBeTruthy();
-    expect(screen.getByText(/Sign Out \(Photos remain on device\)/i)).toBeTruthy();
+    expect(screen.getByText(/^Sign out$/i)).toBeTruthy();
+    expect(
+      StyleSheet.flatten(
+        screen.getByText(/Orchard scan and Day 1\/5\/10 monitoring photos stay on this phone/i).props.style,
+      ).textAlign,
+    ).toBe('justify');
   });
 
   it('renders LoginScreen matching redesign', async () => {
@@ -532,7 +538,7 @@ describe('Screen 12-16 Redesign Alignment', () => {
       />,
     );
     expect(screen.getAllByText(/Create account/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Fruit photos are saved only on your device\./i)).toBeTruthy();
+    expect(screen.getByText(/Orchard scan and Day 1\/5\/10 monitoring photos stay on this phone/i)).toBeTruthy();
     expect(screen.getByText(/^Email$/i)).toBeTruthy();
     expect(screen.getByText(/We will send a confirmation link/i)).toBeTruthy();
     expect(screen.getByText(/At least 8 characters/i)).toBeTruthy();
@@ -634,5 +640,52 @@ describe('Screen 12-16 Redesign Alignment', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: /About PrutasAI:/i }));
     expect(screen.getByText(/offline-first decision-support tool/i)).toBeTruthy();
+  });
+
+  test('sync now button shows loading indicator when syncBusy and renders success or error confirmation', async () => {
+    await render(
+      <AccountScreen
+        email="farmer@prutas.ph"
+        busy={true}
+        syncBusy={true}
+        error={null}
+        resetMessage={null}
+        syncMode="account"
+        onSyncNow={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('sync-loading-indicator')).toBeTruthy();
+    expect(screen.getByText('Syncing…')).toBeTruthy();
+    expect(screen.getByTestId('sync-now-button').props.accessibilityState?.disabled).toBe(true);
+
+    await render(
+      <AccountScreen
+        email="farmer@prutas.ph"
+        busy={false}
+        syncBusy={false}
+        syncFeedback={{ kind: 'success', message: 'Sync complete. Everything is up to date.' }}
+        error={null}
+        resetMessage={null}
+        syncMode="account"
+        onSyncNow={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('sync-feedback-banner')).toBeTruthy();
+    expect(screen.getByText('Sync complete. Everything is up to date.')).toBeTruthy();
+
+    await render(
+      <AccountScreen
+        email="farmer@prutas.ph"
+        busy={false}
+        syncBusy={false}
+        syncFeedback={{ kind: 'error', message: 'Sync failed. Please check your connection and try again.' }}
+        error={null}
+        resetMessage={null}
+        syncMode="account"
+        onSyncNow={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('sync-feedback-banner')).toBeTruthy();
+    expect(screen.getByText('Sync failed. Please check your connection and try again.')).toBeTruthy();
   });
 });

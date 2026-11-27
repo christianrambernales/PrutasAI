@@ -41,6 +41,11 @@ describe('the expo-sqlite patch is applied', () => {
     expect(source).toContain('i > 100_000_000');
     expect(source).not.toContain('i > 1_000_000)');
   });
+
+  test('the synchronous result buffer is raised above the 1 MiB default', () => {
+    expect(source).toContain('SYNC_RESULT_BUFFER_BYTES = 32 * 1024 * 1024');
+    expect(source).not.toContain('new SharedArrayBuffer(1024 * 1024)');
+  });
 });
 
 /**

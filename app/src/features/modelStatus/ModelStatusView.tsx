@@ -98,11 +98,11 @@ export function ModelStatusView({
           rightAction={
             onBack ? (
               <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
                 label={t.goBack}
                 accessibilityLabel={t.goBack}
-                textColor="#ffffff"
                 onPress={onBack}
-                style={styles.backBtn}
               />
             ) : undefined
           }

@@ -116,9 +116,7 @@ describe.each<Language>(['EN', 'FIL'])('dashboard in %s', language => {
 
     await fireEvent.press(screen.getByRole('button', { name: t.openCamera }));
     expect(props.onScan).toHaveBeenCalledTimes(1);
-
-    await fireEvent.press(screen.getByRole('button', { name: t.prototypeGalleryAction }));
-    expect(props.onScan).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: t.prototypeGalleryAction })).toBeNull();
   });
 
   it('keeps history, climate, monitoring, and fruit guidance destinations connected', async () => {
@@ -310,9 +308,10 @@ it('renders HistoryScreen with Header, search, filter chips, and real scan rows'
   expect(onBackHome).toHaveBeenCalledTimes(1);
 });
 
-it('renders ScanRow with monochrome CropCircleAvatar fallback and zero emojis', async () => {
+it('renders plain-text ScanRow fallback with zero crop vectors or emojis', async () => {
   await render(<ScanRow scan={saved} onPress={jest.fn()} />);
-  expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
+  expect(screen.getByText('Mango')).toBeTruthy();
+  expect(screen.queryByTestId('crop-vector-mango')).toBeNull();
   expect(EMOJI_PATTERN.test(JSON.stringify(screen.toJSON()))).toBe(false);
 });
 

@@ -46,20 +46,15 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
         <GreenTopCell
           centered
           testID="email-confirmation-top-cell"
-          headerIcon={
-            <View style={styles.topIconCircle}>
-              <Icon name="mail" size={28} color="#ffffff" />
-            </View>
-          }
           title={title}
           rightAction={
             props.onBackToSignIn ? (
               <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
                 label={t.goBack}
                 accessibilityLabel={t.goBack}
-                textColor="#ffffff"
                 onPress={props.onBackToSignIn}
-                style={styles.backBtn}
               />
             ) : undefined
           }
@@ -81,12 +76,14 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
 
         {props.message ? (
           <FrostedCard accentBorder="info" style={styles.infoBanner}>
-            <Row gap={SPACING.xs} align="center" accessibilityLiveRegion="polite">
-              <Icon name="info" size={16} color={COLORS.info} />
-              <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
-                {props.message}
-              </AppText>
-            </Row>
+            <AppText
+              variant="secondary"
+              color={COLORS.text}
+              style={styles.justified}
+              accessibilityLiveRegion="polite"
+            >
+              {props.message}
+            </AppText>
           </FrostedCard>
         ) : null}
 
@@ -95,7 +92,6 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
         <BtnForestFull
           label={resendLabel}
           accessibilityLabel={resendLabel}
-          icon={<Icon name="refresh" size={18} color="#ffffff" />}
           disabled={props.busy}
           onPress={() => {
             if (!props.busy) props.onResend();
@@ -127,7 +123,7 @@ export function EmailConfirmationScreen(props: EmailConfirmationScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f1f5f3',
+    backgroundColor: COLORS.background,
   },
   container: {
     flexGrow: 1,

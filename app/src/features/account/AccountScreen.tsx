@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AppText,
   BtnForestFull,
+  BtnOrangeFull,
   BtnOutline,
   BtnSubtle,
   Col,
@@ -56,6 +57,8 @@ export interface AccountScreenProps {
   modeChangeError?: boolean;
   syncCounts?: { pending: number; needsAttention: number; conflicts: number };
   lastSuccessfulSyncAt?: string | null;
+  syncBusy?: boolean;
+  syncFeedback?: { kind: 'success' | 'error'; message: string } | null;
   onSyncNow?: () => void;
   onRemoveLocalDeviceCopy?: () => void;
 
@@ -134,6 +137,7 @@ export function AccountScreen(props: AccountScreenProps) {
 
   const isOfflineMode =
     props.syncMode === 'offline' || props.syncMode === null || props.syncMode === undefined;
+  const isSyncing = Boolean(props.syncBusy);
 
   return (
     <Screen testID="account-screen">
@@ -145,71 +149,32 @@ export function AccountScreen(props: AccountScreenProps) {
       >
         <GreenTopCell
           testID="account-top-cell"
-          title={t.accountAndSettings}
-          subtitle={
-            isFil
-              ? 'Lokal na imbakan, wika, at cloud sync'
-              : 'Offline storage, language & optional sync'
-          }
-          rightAction={<Icon name="gear" size={22} color="#ffffff" />}
-        />
-
-        {/* Profile Card */}
-        <FrostedCard style={styles.card}>
-          <Row gap={SPACING.sm} align="center">
-            <View style={styles.avatarCircle}>
-              <Icon
-                name={isUserLoggedIn ? 'user' : 'shield'}
-                size={22}
-                color="#ffffff"
+          badge={{
+            label: isUserLoggedIn ? (isFil ? 'Naka-sign in' : 'Signed In') : t.guestFarmer,
+            variant: isUserLoggedIn ? 'healthy' : 'offline',
+          }}
+          title={isUserLoggedIn ? (effectiveEmail ?? t.accountAndSettings) : t.accountAndSettings}
+          subtitle={isUserLoggedIn ? t.signedInOptionalSync : t.operatingOfflineDetail}
+          rightAction={
+            isUserLoggedIn && props.onSignOut ? (
+              <BtnSubtle
+                onDark
+                label={t.signOut}
+                accessibilityLabel={t.signOut}
+                disabled={props.busy}
+                onPress={props.onSignOut}
               />
-            </View>
-            <Col style={styles.flexText} gap={2}>
-              <Text style={styles.profileName} numberOfLines={1}>
-                {isUserLoggedIn ? effectiveEmail : t.guestFarmer}
-              </Text>
-              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                {isUserLoggedIn ? t.signedInOptionalSync : t.operatingOfflineDetail}
-              </AppText>
-            </Col>
-          </Row>
-
-          {!isUserLoggedIn ? (
-            <View style={styles.dualButtonsRow}>
-              {handleLogin ? (
-                <View style={styles.flexBtn}>
-                  <BtnOutline
-                    label={t.logInTitle}
-                    accessibilityLabel="Sign in"
-                    disabled={props.busy}
-                    onPress={handleLogin}
-                    style={styles.actionBtn}
-                  />
-                </View>
-              ) : null}
-              {props.onCreateAccount ? (
-                <View style={styles.flexBtn}>
-                  <BtnForestFull
-                    label={t.signUp}
-                    accessibilityLabel={t.createAccountPrompt}
-                    disabled={props.busy}
-                    onPress={props.onCreateAccount}
-                    style={styles.actionBtn}
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : (
-            <BtnSubtle
-              label={t.signOutPhotosStay}
-              accessibilityLabel={t.signOutPhotosStay}
-              textColor="#dc2626"
-              disabled={props.busy}
-              onPress={props.onSignOut}
-              style={styles.signOutBtn}
-            />
-          )}
-        </FrostedCard>
+            ) : !isUserLoggedIn && handleLogin ? (
+              <BtnSubtle
+                onDark
+                label={t.logInTitle}
+                accessibilityLabel="Sign in"
+                disabled={props.busy}
+                onPress={handleLogin}
+              />
+            ) : undefined
+          }
+        />
 
         {/* Unowned Local Records Claim Prompt */}
         {props.unownedClaimPending &&
@@ -247,13 +212,10 @@ export function AccountScreen(props: AccountScreenProps) {
         ) : null}
 
         {/* Cloud Sync Preferences */}
-        <FrostedCard style={styles.card}>
-          <Row gap={SPACING.xs} align="center">
-            <Icon name="cloud" size={20} color="#0369a1" />
-            <Text accessibilityRole="header" style={styles.cardTitle}>
-              {t.cloudSyncOptionalTitle}
-            </Text>
-          </Row>
+        <FrostedCard accentBorder="forest" style={styles.card}>
+          <Text accessibilityRole="header" style={styles.cardTitle}>
+            {t.cloudSyncOptionalTitle}
+          </Text>
 
           <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
             {t.privacyPhotosOnDeviceBody}
@@ -300,9 +262,18 @@ export function AccountScreen(props: AccountScreenProps) {
             </View>
           </View>
 
+          {!isUserLoggedIn && props.onCreateAccount ? (
+            <BtnOrangeFull
+              label={t.signUp}
+              accessibilityLabel={t.createAccountPrompt}
+              disabled={props.busy}
+              onPress={props.onCreateAccount}
+              style={styles.actionBtn}
+            />
+          ) : null}
+
           {props.modeChangeError ? (
             <View style={styles.warningBanner}>
-              <Icon name="warning" size={16} color={COLORS.warningText} />
               <AppText
                 variant="secondary"
                 color={COLORS.warningText}
@@ -321,16 +292,41 @@ export function AccountScreen(props: AccountScreenProps) {
                 </AppText>
               ) : null}
               <BtnOutline
-                label={t.syncNow}
-                icon={<Icon name="refresh" size={16} color="#154d2e" />}
-                disabled={props.busy}
+                testID="sync-now-button"
+                label={isSyncing ? t.syncingNow : t.syncNow}
+                accessibilityLabel={isSyncing ? t.syncingNow : t.syncNow}
+                icon={isSyncing ? <ActivityIndicator size="small" color={COLORS.primary} testID="sync-loading-indicator" /> : undefined}
+                disabled={props.busy || isSyncing}
                 onPress={props.onSyncNow}
               />
+              {props.syncFeedback && !isSyncing ? (
+                <View
+                  testID="sync-feedback-banner"
+                  accessibilityRole="alert"
+                  style={props.syncFeedback.kind === 'success' ? styles.syncSuccessBanner : styles.syncErrorBanner}
+                >
+                  <Icon
+                    name={props.syncFeedback.kind === 'success' ? 'check' : 'warning'}
+                    size={16}
+                    color={props.syncFeedback.kind === 'success' ? COLORS.success : COLORS.error}
+                  />
+                  <AppText
+                    variant="secondary"
+                    color={props.syncFeedback.kind === 'success' ? COLORS.success : COLORS.error}
+                    style={styles.flexText}
+                  >
+                    {props.syncFeedback.message}
+                  </AppText>
+                </View>
+              ) : null}
             </Col>
           ) : null}
         </FrostedCard>
 
         {/* Preferences Order: Language -> Scan History -> Crop Location -> AI Assistant -> Trash -> Privacy and Data -> About PrutasAI */}
+        <Text style={styles.sectionCaps}>
+          {isFil ? 'MGA PREPERENSIYA AT GAMIT' : 'PREFERENCES & TOOLS'}
+        </Text>
         <FrostedCard style={styles.prefsCard}>
           {/* 1. Language */}
           <Pressable
@@ -345,18 +341,15 @@ export function AccountScreen(props: AccountScreenProps) {
               focusedKey === 'lang' && styles.focused,
             ]}
           >
-            <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-              <Icon name="globe" size={20} color="#154d2e" />
-              <Col style={styles.flexText} gap={2}>
-                <Text style={styles.prefRowTitle}>{t.languageLabel}</Text>
-                <AppText variant="secondary" color={COLORS.textSecondary}>
-                  {effectiveLanguage === 'FIL'
-                    ? t.filipinoLanguageName
-                    : t.englishLanguageName}
-                </AppText>
-              </Col>
-            </Row>
-            <StatusBadge variant="sample" label={effectiveLanguage} />
+            <Col style={styles.flexText} gap={2}>
+              <Text style={styles.prefRowTitle}>{t.languageLabel}</Text>
+              <AppText variant="secondary" color={COLORS.textSecondary}>
+                {effectiveLanguage === 'FIL'
+                  ? t.filipinoLanguageName
+                  : t.englishLanguageName}
+              </AppText>
+            </Col>
+            <StatusBadge variant="forest" label={effectiveLanguage} />
           </Pressable>
 
           {/* 2. Scan History */}
@@ -373,17 +366,14 @@ export function AccountScreen(props: AccountScreenProps) {
                 focusedKey === 'history' && styles.focused,
               ]}
             >
-              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                <Icon name="history" size={20} color="#154d2e" />
-                <Col style={styles.flexText} gap={2}>
-                  <Text style={styles.prefRowTitle}>{t.scanHistory}</Text>
-                  {props.historyLabel ? (
-                    <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1}>
-                      {props.historyLabel}
-                    </AppText>
-                  ) : null}
-                </Col>
-              </Row>
+              <Col style={styles.flexText} gap={2}>
+                <Text style={styles.prefRowTitle}>{t.scanHistory}</Text>
+                {props.historyLabel ? (
+                  <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1}>
+                    {props.historyLabel}
+                  </AppText>
+                ) : null}
+              </Col>
               <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
             </Pressable>
           ) : null}
@@ -402,31 +392,25 @@ export function AccountScreen(props: AccountScreenProps) {
                 focusedKey === 'location' && styles.focused,
               ]}
             >
-              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                <Icon name="pin" size={20} color="#154d2e" />
-                <Col style={styles.flexText} gap={2}>
-                  <Text style={styles.prefRowTitle}>{t.cropLocationLabel}</Text>
-                  <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1}>
-                    {effectiveLocation || t.noLocationSet}
-                  </AppText>
-                </Col>
-              </Row>
+              <Col style={styles.flexText} gap={2}>
+                <Text style={styles.prefRowTitle}>{t.cropLocationLabel}</Text>
+                <AppText variant="secondary" color={COLORS.textSecondary} numberOfLines={1}>
+                  {effectiveLocation || t.noLocationSet}
+                </AppText>
+              </Col>
               <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
             </Pressable>
           ) : null}
 
           {/* 4. AI Assistant Toggle */}
           <View style={styles.prefRow}>
-            <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-              <Icon name="sparkle" size={20} color="#154d2e" />
-              <Col style={styles.flexText} gap={2}>
-                <Text style={styles.prefRowTitle}>{t.aiAssistant}</Text>
-                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                  {props.aiAssistantDetail ||
-                    (props.aiAssistant ? t.aiAssistantOn : t.aiAssistantOff)}
-                </AppText>
-              </Col>
-            </Row>
+            <Col style={styles.flexText} gap={2}>
+              <Text style={styles.prefRowTitle}>{t.aiAssistant}</Text>
+              <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+                {props.aiAssistantDetail ||
+                  (props.aiAssistant ? t.aiAssistantOn : t.aiAssistantOff)}
+              </AppText>
+            </Col>
             <Toggle
               on={Boolean(props.aiAssistant)}
               onPress={props.onToggleAiAssistant}
@@ -448,20 +432,17 @@ export function AccountScreen(props: AccountScreenProps) {
                 focusedKey === 'trash' && styles.focused,
               ]}
             >
-              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                <Icon name="trash" size={20} color={COLORS.error} />
-                <Col style={styles.flexText} gap={2}>
-                  <Text style={[styles.prefRowTitle, { color: COLORS.error }]}>
-                    {t.titleTrash}
-                  </Text>
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {props.trashedCount !== undefined
-                      ? `${props.trashedCount} · ${t.trashRetention15Days}`
-                      : t.trashRetention15Days}
-                  </AppText>
-                </Col>
-              </Row>
-              <Icon name="chevronRight" size={18} color={COLORS.error} />
+              <Col style={styles.flexText} gap={2}>
+                <Text style={styles.prefRowTitle}>
+                  {t.titleTrash}
+                </Text>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {props.trashedCount !== undefined
+                    ? `${props.trashedCount} · ${t.trashRetention15Days}`
+                    : t.trashRetention15Days}
+                </AppText>
+              </Col>
+              <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
             </Pressable>
           ) : null}
 
@@ -479,15 +460,12 @@ export function AccountScreen(props: AccountScreenProps) {
                 focusedKey === 'privacy' && styles.focused,
               ]}
             >
-              <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                <Icon name="shield" size={20} color="#154d2e" />
-                <Col style={styles.flexText} gap={2}>
-                  <Text style={styles.prefRowTitle}>{t.privacyScreenTitle}</Text>
-                  <AppText variant="secondary" color={COLORS.textSecondary}>
-                    {t.privacyPhotosOnDeviceTitle}
-                  </AppText>
-                </Col>
-              </Row>
+              <Col style={styles.flexText} gap={2}>
+                <Text style={styles.prefRowTitle}>{t.privacyScreenTitle}</Text>
+                <AppText variant="secondary" color={COLORS.textSecondary}>
+                  {t.privacyPhotosOnDeviceTitle}
+                </AppText>
+              </Col>
               <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
             </Pressable>
           ) : null}
@@ -507,15 +485,12 @@ export function AccountScreen(props: AccountScreenProps) {
                   focusedKey === 'about' && styles.focused,
                 ]}
               >
-                <Row gap={SPACING.sm} align="center" style={styles.flexText}>
-                  <Icon name="info" size={20} color="#154d2e" />
-                  <Col style={styles.flexText} gap={2}>
-                    <Text style={styles.prefRowTitle}>{t.aboutTitle}</Text>
-                    <AppText variant="secondary" color={COLORS.textSecondary}>
-                      {t.aboutHowItWorksTitle}
-                    </AppText>
-                  </Col>
-                </Row>
+                <Col style={styles.flexText} gap={2}>
+                  <Text style={styles.prefRowTitle}>{t.aboutTitle}</Text>
+                  <AppText variant="secondary" color={COLORS.textSecondary}>
+                    {t.aboutHowItWorksTitle}
+                  </AppText>
+                </Col>
                 <Icon name="chevronRight" size={18} color={COLORS.textSecondary} />
               </Pressable>
               <IconButton
@@ -556,9 +531,26 @@ const styles = StyleSheet.create({
   card: {
     gap: 10,
   },
+  topActionBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    minHeight: 48,
+    justifyContent: 'center',
+  },
   prefsCard: {
     padding: 6,
     gap: 2,
+  },
+  sectionCaps: {
+    fontSize: 12,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#3f5246',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    paddingHorizontal: 2,
+    marginTop: 2,
   },
   avatarCircle: {
     width: 48,
@@ -648,6 +640,26 @@ const styles = StyleSheet.create({
     padding: SPACING.sm,
     borderWidth: 1,
     borderColor: COLORS.warning,
+  },
+  syncSuccessBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    backgroundColor: COLORS.healthySurface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.success,
+  },
+  syncErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    backgroundColor: COLORS.errorSurface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.error,
   },
   focused: {
     borderColor: COLORS.focus,

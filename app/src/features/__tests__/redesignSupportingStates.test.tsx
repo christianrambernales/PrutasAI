@@ -295,9 +295,11 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
+      expect(text).toContain('PrutasAI PH');
+      expect(text).toContain('EN');
+      expect(text).toContain('FIL');
       expect(text).toContain('Welcome to PrutasAI');
       expect(text).toContain('Decision-support tool for Mango, Banana, and Papaya growers');
-      expect(text).toContain('Select Language');
       expect(text).toContain('Continue Fully Offline (Recommended)');
       expect(text).toContain('No registration needed. Photographs and records remain completely on-device.');
       expect(text).toContain('Create Account (Optional Sync)');
@@ -325,9 +327,11 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       );
 
       const text = textOf(tree.root);
+      expect(text).toContain('PrutasAI PH');
+      expect(text).toContain('EN');
+      expect(text).toContain('FIL');
       expect(text).toContain('Maligayang Pagdating sa PrutasAI');
       expect(text).toContain('Pangsuporta sa desisyon sa pananim na Mangga, Saging, at Papaya');
-      expect(text).toContain('Piliin ang Wika');
       expect(text).toContain('Magpatuloy nang Ganap na Offline (Rekomendado)');
       expect(text).toContain('Walang account o internet na kailangan');
       expect(text).toContain('Gumawa ng Account (Opsyonal na Cloud Sync)');

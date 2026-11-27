@@ -90,14 +90,23 @@ export type {
   CropType,
 } from './components/prototype';
 export {
+  NATIVE_DRIVER,
+  setReducedMotionOverride,
   useReducedMotion,
   isMotionInstant,
+  usePressScale,
   ScalePressable,
   RouteTransitionView,
+  StaggeredItem,
+  ContentSwapView,
+  ExpandableSection,
   AnimatedProgressBar,
 } from './motion';
 export type {
   ScalePressableProps,
   RouteTransitionViewProps,
+  StaggeredItemProps,
+  ContentSwapViewProps,
+  ExpandableSectionProps,
   AnimatedProgressBarProps,
 } from './motion';

@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { isSupportedCrop } from '../../core/config/cropMatrix';
 import {
   AppText,
   Col,
   COLORS,
-  CropCircleAvatar,
   FrostedCard,
   Icon,
   RADIUS,
@@ -40,7 +38,6 @@ export function ScanRow({ scan, onPress }: { scan: ScanSummary; onPress?: () => 
   // generic severity-token label for an undetermined row.
   const badgeLabel =
     scan.status === 'undetermined' ? t.resultNotAnalyzed : SEVERITY_LABEL[scan.status];
-  const crop = scan.fruitKey && isSupportedCrop(scan.fruitKey) ? scan.fruitKey : 'unknown';
 
   return (
     <FrostedCard
@@ -63,9 +60,7 @@ export function ScanRow({ scan, onPress }: { scan: ScanSummary; onPress?: () => 
               {t.localPhotoUnavailable}
             </AppText>
           </View>
-        ) : (
-          <CropCircleAvatar crop={crop} size={44} backgroundColor="#eaf4ed" />
-        )}
+        ) : null}
         <Col gap={SPACING.xs} style={styles.body}>
           <AppText variant="bodySemi" color="#154d2e">
             {scan.title}

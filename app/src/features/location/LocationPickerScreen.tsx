@@ -273,28 +273,23 @@ export function LocationPickerScreen({
           rightAction={
             cancelHandler ? (
               <BtnSubtle
+                onDark
                 label={t.cancel}
                 accessibilityLabel={t.goBack}
-                textColor="#ffffff"
                 onPress={cancelHandler}
-                style={styles.cancelBtn}
               />
             ) : undefined
           }
         />
 
         <FrostedCard accentBorder="forest" style={styles.infoBanner}>
-          <Row gap={SPACING.xs} align="center">
-            <Icon name="pin" size={16} color="#154d2e" />
-            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
-              {t.privacyLocationCoarseBody}
-            </AppText>
-          </Row>
+          <AppText variant="secondary" color={COLORS.text} style={styles.justified}>
+            {t.privacyLocationCoarseBody}
+          </AppText>
         </FrostedCard>
 
         <BtnForestFull
           label={isLocating ? t.locating : t.useMyLocation2}
-          icon={<Icon name="pin" size={18} color="#ffffff" />}
           disabled={isLocating}
           onPress={handleUseGps}
           testID="location-gps-button"
@@ -304,12 +299,11 @@ export function LocationPickerScreen({
         device.status === 'blocked' ||
         device.status === 'error' ? (
           <FrostedCard accentBorder="amber" style={styles.warningBanner}>
-            <Row gap={SPACING.xs} align="center" accessibilityLiveRegion="polite">
-              <Icon name="warning" size={16} color={COLORS.warningText} />
+            <View accessibilityLiveRegion="polite">
               <AppText
                 variant="secondary"
                 color={COLORS.warningText}
-                style={[styles.flexText, styles.justified]}
+                style={styles.justified}
               >
                 {device.status === 'blocked'
                   ? t.locationBlocked
@@ -317,7 +311,7 @@ export function LocationPickerScreen({
                     ? t.locationDenied
                     : t.locationFailed}
               </AppText>
-            </Row>
+            </View>
           </FrostedCard>
         ) : null}
 

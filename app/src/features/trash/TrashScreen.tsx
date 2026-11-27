@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { isSupportedCrop } from '../../core/config/cropMatrix';
 import type { ConversationSummary } from '../../core/db/repositories/conversations';
 import { RETENTION_DAYS } from '../../core/sync/purgeTrash';
 import {
@@ -9,7 +8,6 @@ import {
   BtnSubtle,
   Col,
   COLORS,
-  CropCircleAvatar,
   Dialog,
   FONTS,
   FrostedCard,
@@ -176,49 +174,33 @@ export function TrashScreen({
             const hasFailed = failedId === row.id;
             const canDelete =
               row.kind === 'scan' ? Boolean(onDeleteScanForever) : Boolean(onDeleteForever);
-            const crop =
-              row.fruitKey && isSupportedCrop(row.fruitKey) ? row.fruitKey : 'unknown';
 
             return (
               <FrostedCard key={`${row.kind}-${row.id}`} style={styles.itemCard}>
                 <Col gap={SPACING.sm}>
-                  <Row gap={SPACING.sm} align="center">
-                    {row.kind === 'scan' ? (
-                      <CropCircleAvatar
-                        crop={crop}
-                        size={44}
-                        backgroundColor="#eaf4ed"
-                      />
-                    ) : (
-                      <View style={styles.chatThumb}>
-                        <Icon name="chat" size={20} color="#154d2e" />
-                      </View>
-                    )}
-                    <Col style={styles.rowInfo} gap={4}>
-                      <Text style={styles.itemTitle} numberOfLines={2}>
-                        {row.title}
-                      </Text>
-                      <StatusBadge variant="warning" label={row.retentionLabel} />
-                    </Col>
-                  </Row>
+                  <Col style={styles.rowInfo} gap={4}>
+                    <Text style={styles.itemTitle} numberOfLines={2}>
+                      {row.title}
+                    </Text>
+                    <StatusBadge variant="sample" label={row.retentionLabel} />
+                  </Col>
 
-                  <Row gap={SPACING.sm} wrap align="center">
+                  <Row gap={SPACING.sm} align="center">
                     <BtnOutline
                       label={hasFailed ? t.retry : t.restore}
-                      icon={<Icon name="refresh" size={18} color="#154d2e" />}
                       disabled={busy}
                       accessibilityLabel={hasFailed ? t.retry : `${t.restore} ${row.title}`}
                       onPress={() => void handleRestoreRow(row)}
                       style={styles.restoreBtn}
                     />
                     {canDelete ? (
-                      <BtnSubtle
+                      <BtnOutline
                         label={t.deleteForever}
-                        textColor={COLORS.error}
                         disabled={busy}
                         accessibilityLabel={`${t.deleteForever} ${row.title}`}
                         onPress={() => setPendingDelete(row)}
                         style={styles.deleteBtn}
+                        textStyle={styles.deleteBtnText}
                       />
                     ) : null}
                   </Row>
@@ -244,31 +226,30 @@ export function TrashScreen({
           rightAction={
             onBack ? (
               <BtnSubtle
+                onDark
+                icon={<Icon name="chevronLeft" size={14} color="#ffffff" />}
                 label={t.goBack}
-                textColor="#ffffff"
                 onPress={onBack}
                 accessibilityLabel={t.goBack}
-                style={styles.backBtn}
               />
             ) : undefined
           }
         />
 
         <FrostedCard
-          surfaceColor={COLORS.warningSurface}
           accentBorder="amber"
           style={styles.noticeCard}
         >
-          <Row gap={SPACING.sm} align="center">
-            <Icon name="calendar" size={20} color={COLORS.warning} />
-            <AppText
-              variant="secondary"
-              color={COLORS.text}
-              style={[styles.flexText, styles.justified]}
-            >
-              {t.trashRetentionNotice}
-            </AppText>
-          </Row>
+          <Text style={styles.noticeHeading}>
+            {isFil ? '15-Araw na Patakaran sa Pagbura' : 'Shared 15-Day Retention Policy'}
+          </Text>
+          <AppText
+            variant="secondary"
+            color="#78350f"
+            style={styles.justified}
+          >
+            {t.trashRetentionNotice}
+          </AppText>
         </FrostedCard>
 
         {failedId ? (
@@ -277,38 +258,30 @@ export function TrashScreen({
             accentBorder="severe"
           >
             <View accessibilityRole="alert" accessibilityLiveRegion="assertive">
-              <Row gap={SPACING.sm} align="center">
-                <Icon name="warning" size={20} color={COLORS.error} />
-                <AppText
-                  variant="secondarySemi"
-                  color={COLORS.error}
-                  style={[styles.flexText, styles.justified]}
-                >
-                  {t.localErrorGeneric}
-                </AppText>
-              </Row>
+              <AppText
+                variant="secondarySemi"
+                color={COLORS.error}
+                style={styles.justified}
+              >
+                {t.localErrorGeneric}
+              </AppText>
             </View>
           </FrostedCard>
         ) : null}
 
         {totalCount === 0 ? (
           <FrostedCard testID="empty-state" style={styles.emptyCard}>
-            <Col gap={SPACING.md} align="center">
-              <View style={styles.emptyIconCircle}>
-                <Icon name="trash" size={24} color="#154d2e" />
-              </View>
-              <Col gap={SPACING.xs} align="center" style={styles.emptyTextCol}>
-                <AppText variant="heading" center accessibilityRole="header">
-                  {t.trashEmpty}
-                </AppText>
-                <AppText
-                  variant="body"
-                  color={COLORS.textSecondary}
-                  style={styles.justified}
-                >
-                  {t.trashRetentionNotice}
-                </AppText>
-              </Col>
+            <Col gap={SPACING.xs} style={styles.emptyTextCol}>
+              <AppText variant="heading" accessibilityRole="header">
+                {t.trashEmpty}
+              </AppText>
+              <AppText
+                variant="body"
+                color={COLORS.textSecondary}
+                style={styles.justified}
+              >
+                {t.trashRetentionNotice}
+              </AppText>
             </Col>
           </FrostedCard>
         ) : (
@@ -357,8 +330,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   noticeCard: {
-    borderColor: COLORS.warning,
     padding: 14,
+    gap: 4,
+  },
+  noticeHeading: {
+    fontSize: 13,
+    fontWeight: '800',
+    fontFamily: FONTS.extraBold,
+    color: '#92400e',
   },
   emptyCard: {
     padding: SPACING.lg,
@@ -397,14 +376,17 @@ const styles = StyleSheet.create({
   },
   restoreBtn: {
     flex: 1,
-    flexBasis: 130,
     width: undefined,
     minHeight: 48,
   },
   deleteBtn: {
+    flex: 1,
+    width: undefined,
     minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: 12,
+    borderColor: '#b91c1c',
+  },
+  deleteBtnText: {
+    color: '#b91c1c',
   },
   flexText: {
     flex: 1,

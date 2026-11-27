@@ -68,11 +68,6 @@ export function ResetPasswordScreen(props: ResetPasswordScreenProps) {
         >
           <GreenTopCell
             centered
-            headerIcon={
-              <View style={styles.topIconCircle}>
-                <Icon name="check" size={28} color="#ffffff" />
-              </View>
-            }
             title={t.passwordResetSuccessTitle}
           />
 
@@ -118,11 +113,10 @@ export function ResetPasswordScreen(props: ResetPasswordScreenProps) {
           rightAction={
             props.onCancel ? (
               <BtnSubtle
+                onDark
                 label={t.cancel}
                 accessibilityLabel={t.cancel}
-                textColor="#ffffff"
                 onPress={props.onCancel}
-                style={styles.cancelBtn}
               />
             ) : undefined
           }

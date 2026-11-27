@@ -21,14 +21,17 @@ import {
   COLORS,
   Divider,
   type EvidenceStatus,
+  ExpandableSection,
   FONTS,
   FrostedCard,
   GreenTopCell,
   Icon,
   RADIUS,
   Row,
+  ScalePressable,
   Screen,
   SPACING,
+  StaggeredItem,
   StatusBadge,
   type StatusBadgeVariant,
   useT,
@@ -322,23 +325,23 @@ export function ChatScreen(props: ChatScreenProps) {
                   {suggestions.length > 0 ? (
                     <Row gap={SPACING.xs} wrap>
                       {suggestions.map(item => (
-                        <Pressable
+                        <ScalePressable
                           key={item}
+                          scaleTo={0.95}
                           accessibilityRole="button"
                           accessibilityLabel={item}
                           onPress={() => onSuggestion(item)}
                           onFocus={() => setFocusedChip(item)}
                           onBlur={() => setFocusedChip(cur => (cur === item ? null : cur))}
-                          style={({ pressed }) => [
+                          style={[
                             styles.suggestionChip,
-                            pressed && styles.pressed,
                             focusedChip === item && styles.focused,
                           ]}
                         >
                           <AppText variant="secondarySemi" color="#154d2e">
                             {item}
                           </AppText>
-                        </Pressable>
+                        </ScalePressable>
                       ))}
                     </Row>
                   ) : null}
@@ -347,26 +350,28 @@ export function ChatScreen(props: ChatScreenProps) {
                 messages.map((msg, index) => {
                   if (msg.role === 'user') {
                     return (
-                      <View key={msg.id} style={styles.userBubble}>
-                        <Col gap={SPACING.xs}>
-                          {msg.imageUri ? (
-                            <Image
-                              source={{ uri: msg.imageUri }}
-                              resizeMode="cover"
-                              accessibilityLabel={msg.scanSummary ?? msg.text}
-                              style={styles.messageImage}
-                            />
-                          ) : null}
-                          {msg.scanSummary ? (
-                            <AppText variant="xs" color="#d1fae5">
-                              {msg.scanSummary}
+                      <StaggeredItem key={msg.id} index={0} distance={8}>
+                        <View style={styles.userBubble}>
+                          <Col gap={SPACING.xs}>
+                            {msg.imageUri ? (
+                              <Image
+                                source={{ uri: msg.imageUri }}
+                                resizeMode="cover"
+                                accessibilityLabel={msg.scanSummary ?? msg.text}
+                                style={styles.messageImage}
+                              />
+                            ) : null}
+                            {msg.scanSummary ? (
+                              <AppText variant="xs" color="#d1fae5">
+                                {msg.scanSummary}
+                              </AppText>
+                            ) : null}
+                            <AppText variant="body" color="#ffffff">
+                              {msg.text}
                             </AppText>
-                          ) : null}
-                          <AppText variant="body" color="#ffffff">
-                            {msg.text}
-                          </AppText>
-                        </Col>
-                      </View>
+                          </Col>
+                        </View>
+                      </StaggeredItem>
                     );
                   }
 
@@ -476,58 +481,60 @@ export function ChatScreen(props: ChatScreenProps) {
           </ScrollView>
 
           {/* 4. Staged photo / scan summary / gate hint */}
-          {stagedPhoto ? (
-            <View testID="staged-photo-preview" style={styles.stagedChip}>
-              <Image
-                source={{ uri: stagedPhoto.uri }}
-                resizeMode="cover"
-                accessibilityLabel={stagedPhoto.label}
-                style={styles.stagedThumb}
-              />
-              <AppText
-                variant="secondarySemi"
-                color={COLORS.text}
-                numberOfLines={1}
-                style={styles.flexText}
-              >
-                {stagedPhoto.label}
-              </AppText>
-              {onClearAttachment ? (
-                <Pressable
-                  testID="clear-staged-attachment"
-                  accessibilityRole="button"
-                  accessibilityLabel={t.chatRemoveAttachment}
-                  onPress={onClearAttachment}
-                  style={styles.clearAttachmentBtn}
+          <ExpandableSection expanded={Boolean(stagedPhoto || stagedScanSummary)}>
+            {stagedPhoto ? (
+              <View testID="staged-photo-preview" style={styles.stagedChip}>
+                <Image
+                  source={{ uri: stagedPhoto.uri }}
+                  resizeMode="cover"
+                  accessibilityLabel={stagedPhoto.label}
+                  style={styles.stagedThumb}
+                />
+                <AppText
+                  variant="secondarySemi"
+                  color={COLORS.text}
+                  numberOfLines={1}
+                  style={styles.flexText}
                 >
-                  <Icon name="close" size={16} color={COLORS.textSecondary} />
-                </Pressable>
-              ) : null}
-            </View>
-          ) : stagedScanSummary ? (
-            <View testID="staged-scan-summary" style={styles.stagedChip}>
-              <Icon name="records" size={16} color="#154d2e" />
-              <AppText
-                variant="secondarySemi"
-                color="#154d2e"
-                numberOfLines={1}
-                style={styles.flexText}
-              >
-                {stagedScanSummary}
-              </AppText>
-              {onClearAttachment ? (
-                <Pressable
-                  testID="clear-staged-attachment"
-                  accessibilityRole="button"
-                  accessibilityLabel={t.chatRemoveAttachment}
-                  onPress={onClearAttachment}
-                  style={styles.clearAttachmentBtn}
+                  {stagedPhoto.label}
+                </AppText>
+                {onClearAttachment ? (
+                  <Pressable
+                    testID="clear-staged-attachment"
+                    accessibilityRole="button"
+                    accessibilityLabel={t.chatRemoveAttachment}
+                    onPress={onClearAttachment}
+                    style={styles.clearAttachmentBtn}
+                  >
+                    <Icon name="close" size={16} color={COLORS.textSecondary} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : stagedScanSummary ? (
+              <View testID="staged-scan-summary" style={styles.stagedChip}>
+                <Icon name="records" size={16} color="#154d2e" />
+                <AppText
+                  variant="secondarySemi"
+                  color="#154d2e"
+                  numberOfLines={1}
+                  style={styles.flexText}
                 >
-                  <Icon name="close" size={16} color={COLORS.textSecondary} />
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
+                  {stagedScanSummary}
+                </AppText>
+                {onClearAttachment ? (
+                  <Pressable
+                    testID="clear-staged-attachment"
+                    accessibilityRole="button"
+                    accessibilityLabel={t.chatRemoveAttachment}
+                    onPress={onClearAttachment}
+                    style={styles.clearAttachmentBtn}
+                  >
+                    <Icon name="close" size={16} color={COLORS.textSecondary} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+          </ExpandableSection>
 
           {gateHint ? (
             <View testID="chat-photo-gate-hint" style={styles.gateHintRow}>
@@ -585,7 +592,8 @@ export function ChatScreen(props: ChatScreenProps) {
                 style={styles.field}
               />
             </View>
-            <Pressable
+            <ScalePressable
+              scaleTo={0.9}
               accessibilityRole="button"
               accessibilityLabel={t.send}
               accessibilityState={{ disabled: !canSend }}
@@ -593,10 +601,7 @@ export function ChatScreen(props: ChatScreenProps) {
               onPress={() => {
                 if (canSend) onSend();
               }}
-              style={({ pressed }) => [
-                styles.sendTarget,
-                pressed && canSend && styles.pressed,
-              ]}
+              style={styles.sendTarget}
             >
               <LinearGradient
                 colors={['#c2410c', '#ea580c']}
@@ -606,7 +611,7 @@ export function ChatScreen(props: ChatScreenProps) {
               >
                 <Icon name="send" size={18} color="#ffffff" />
               </LinearGradient>
-            </Pressable>
+            </ScalePressable>
           </View>
 
           {/* 6. Camera / Gallery Picker Sheet */}
@@ -618,7 +623,7 @@ export function ChatScreen(props: ChatScreenProps) {
                 style={styles.pickerBackdrop}
                 onPress={() => setPickerOpen(false)}
               />
-              <View style={styles.pickerSheet}>
+              <StaggeredItem index={0} distance={14} style={styles.pickerSheet}>
                 <Col gap={SPACING.sm}>
                   <AppText variant="bodySemi" color={COLORS.text}>
                     {t.chatAttachPhoto}
@@ -661,7 +666,7 @@ export function ChatScreen(props: ChatScreenProps) {
                     onPress={() => setPickerOpen(false)}
                   />
                 </Col>
-              </View>
+              </StaggeredItem>
             </View>
           ) : null}
         </View>

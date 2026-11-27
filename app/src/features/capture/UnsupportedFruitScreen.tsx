@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getCropScientificName,
@@ -8,16 +8,13 @@ import {
 } from '../../core/config/cropMatrix';
 import {
   AppText,
-  BtnForestFull,
+  BtnOrangeFull,
   BtnOutline,
   Col,
   COLORS,
-  CropCircleAvatar,
-  FONTS,
   FrostedCard,
   GreenTopCell,
   RADIUS,
-  Row,
   SPACING,
   StatusBadge,
   useT,
@@ -71,17 +68,6 @@ export function UnsupportedFruitScreen({
           title={t.titleCapture}
           subtitle={t.cropEncyclopediaNoVarietiesNotice}
           badge={{ label: t.resultAnalysisUnavailable, variant: 'warning' }}
-          leftAction={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.a11yBack}
-              onPress={onBack ?? onRetake}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={({ pressed }) => [styles.topCellBackBtn, pressed && { opacity: 0.75 }]}
-            >
-              <Text style={styles.topCellBackText}>{t.a11yBack}</Text>
-            </Pressable>
-          }
         />
 
         <FrostedCard accentBorder="amber" surfaceColor="#fffbeb">
@@ -111,7 +97,7 @@ export function UnsupportedFruitScreen({
             ) : null}
 
             <Col gap={SPACING.sm}>
-              <BtnForestFull
+              <BtnOrangeFull
                 label={t.retakePhoto}
                 onPress={onRetake}
                 testID="unsupported-retake-button"
@@ -134,7 +120,7 @@ export function UnsupportedFruitScreen({
             <AppText variant="heading" accessibilityRole="header" allowFontScaling>
               {t.unsupportedFruitChooseManually}
             </AppText>
-            <Col gap={SPACING.sm}>
+            <View style={styles.cropGrid}>
               {SUPPORTED_CROPS.map((crop) => {
                 const label = cropLabel(crop);
                 return (
@@ -149,22 +135,17 @@ export function UnsupportedFruitScreen({
                       pressed && styles.cropOptionPressed,
                     ]}
                   >
-                    <Row gap={SPACING.md} align="center" style={styles.cropOptionRow}>
-                      <CropCircleAvatar crop={crop} size={42} />
-                      <Col gap={2} style={styles.flexText}>
-                        <AppText variant="bodySemi" allowFontScaling>
-                          {label}
-                        </AppText>
-                        <AppText variant="secondary" color={COLORS.textSecondary} style={styles.italic} allowFontScaling>
-                          {getCropScientificName(crop)}
-                        </AppText>
-                      </Col>
-                      <StatusBadge variant="healthy" label={t.selectFruitLabel} />
-                    </Row>
+                    <AppText variant="secondarySemi" center allowFontScaling>
+                      {label}
+                    </AppText>
+                    <AppText variant="badge" color={COLORS.textSecondary} center style={styles.italic} numberOfLines={1} allowFontScaling>
+                      {getCropScientificName(crop)}
+                    </AppText>
+                    <StatusBadge variant="healthy" label={t.selectFruitLabel} />
                   </Pressable>
                 );
               })}
-            </Col>
+            </View>
           </Col>
         </FrostedCard>
       </ScrollView>
@@ -180,23 +161,6 @@ const styles = StyleSheet.create({
   content: {
     padding: SPACING.md,
     gap: 12,
-  },
-  topCellBackBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topCellBackText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: FONTS.bold,
   },
   flexText: {
     flex: 1,
@@ -220,16 +184,23 @@ const styles = StyleSheet.create({
   discardBtnText: {
     color: COLORS.error,
   },
+  cropGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   cropOption: {
-    minHeight: 56,
+    flex: 1,
+    minHeight: 82,
     minWidth: 48,
     backgroundColor: COLORS.cardSurface,
     borderWidth: 1,
     borderColor: COLORS.leafBorder,
-    borderRadius: RADIUS.card,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2,
+    borderRadius: 14,
+    paddingHorizontal: SPACING.xs + 2,
+    paddingVertical: SPACING.sm,
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
   },
   cropOptionPressed: {
     backgroundColor: COLORS.primarySurface,

@@ -108,8 +108,8 @@ describe('MonitoringListScreen', () => {
     await render(<MonitoringListScreen {...p} />);
 
     expect(screen.getByText('Plot A Mango')).toBeTruthy();
-    expect(screen.getByTestId('crop-vector-mango')).toBeTruthy();
-    expect(screen.getByTestId('crop-vector-banana')).toBeTruthy();
+    expect(screen.queryByTestId('crop-vector-mango')).toBeNull();
+    expect(screen.queryByTestId('crop-vector-banana')).toBeNull();
     expect(EMOJI_PATTERN.test(JSON.stringify(screen.toJSON()))).toBe(false);
     expect(screen.getByText('2 / 3 (67%)')).toBeTruthy();
     expect(screen.getByText('Plot B Banana')).toBeTruthy();

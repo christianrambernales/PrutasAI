@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -19,10 +19,12 @@ import {
   FrostedCard,
   Icon,
   isMotionInstant,
+  NATIVE_DRIVER,
   RADIUS,
   Row,
   SPACING,
   useLanguage,
+  usePressScale,
   useReducedMotion,
   useT,
 } from '../../ui';
@@ -84,7 +86,23 @@ export function CaptureScreen(props: CaptureScreenProps) {
   const flashOpacity = useRef(new Animated.Value(0)).current;
   const focusOpacity = useRef(new Animated.Value(0)).current;
   const focusScale = useRef(new Animated.Value(1)).current;
+  const reticleShakeX = useRef(new Animated.Value(0)).current;
+  const shutterPress = usePressScale(!canCapture, 0.9);
   const [focusPoint, setFocusPoint] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (instant || distanceAllowsCapture) {
+      reticleShakeX.setValue(0);
+      return;
+    }
+    reticleShakeX.stopAnimation();
+    Animated.sequence([
+      Animated.timing(reticleShakeX, { toValue: -7, duration: 55, useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(reticleShakeX, { toValue: 7, duration: 55, useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(reticleShakeX, { toValue: -4, duration: 55, useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(reticleShakeX, { toValue: 0, duration: 55, useNativeDriver: NATIVE_DRIVER }),
+    ]).start();
+  }, [distanceAllowsCapture, distanceStatus, instant, reticleShakeX]);
 
   const triggerShutterFlash = () => {
     if (instant) {
@@ -98,13 +116,13 @@ export function CaptureScreen(props: CaptureScreenProps) {
         toValue: 0.65,
         duration: 60,
         easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
+        useNativeDriver: NATIVE_DRIVER,
       }),
       Animated.timing(flashOpacity, {
         toValue: 0,
         duration: 130,
         easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: NATIVE_DRIVER,
       }),
     ]).start();
   };
@@ -136,14 +154,14 @@ export function CaptureScreen(props: CaptureScreenProps) {
         toValue: 1,
         speed: 24,
         bounciness: 5,
-        useNativeDriver: true,
+        useNativeDriver: NATIVE_DRIVER,
       }),
       Animated.timing(focusOpacity, {
         toValue: 0,
         duration: 380,
         delay: 260,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: NATIVE_DRIVER,
       }),
     ]).start();
   };
@@ -379,10 +397,11 @@ export function CaptureScreen(props: CaptureScreenProps) {
             </FrostedCard>
           </View>
         ) : props.canCapture !== false ? (
-          <View
+          <Animated.View
             style={[
               styles.targetFrame,
               !distanceAllowsCapture && styles.targetFrameWarn,
+              !instant && { transform: [{ translateX: reticleShakeX }] },
             ]}
             testID="camera-target-frame"
             pointerEvents="none"
@@ -415,15 +434,19 @@ export function CaptureScreen(props: CaptureScreenProps) {
           accessibilityLabel={t.captureTakePhoto}
           accessibilityState={{ disabled: !canCapture }}
           disabled={!canCapture}
+          onPressIn={shutterPress.onPressIn}
+          onPressOut={shutterPress.onPressOut}
           onPress={handleCapturePress}
           style={[styles.shutterOuter, !canCapture && styles.controlDisabled]}
         >
-          <LinearGradient
-            colors={['#c2410c', '#ea580c']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.shutterInner}
-          />
+          <Animated.View style={shutterPress.scaleStyle}>
+            <LinearGradient
+              colors={['#c2410c', '#ea580c']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.shutterInner}
+            />
+          </Animated.View>
         </Pressable>
 
         <Pressable

@@ -289,6 +289,10 @@ describe('Shared accessible components (Deliverable 4)', () => {
     const loading = screen.getByTestId('loading-state');
     expect(loading.props.accessibilityRole).toBe('progressbar');
     expect(loading.props.accessibilityState).toMatchObject({ busy: true });
+
+    expect(StyleSheet.flatten(screen.getByText('Scan a fruit to start.').props.style).textAlign).toBe('justify');
+    expect(StyleSheet.flatten(screen.getByText('Local records remain safe.').props.style).textAlign).toBe('justify');
+    expect(StyleSheet.flatten(screen.getByText('Reading local database').props.style).textAlign).toBe('justify');
   });
 
   it('renders FruitChip without percentage when confidence is null and allows changing crop', async () => {

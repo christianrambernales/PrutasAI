@@ -10,8 +10,6 @@ import {
   FormField,
   FrostedCard,
   GreenTopCell,
-  Icon,
-  Row,
   Screen,
   SPACING,
   useT,
@@ -86,23 +84,19 @@ export function SignUpScreen(props: SignUpScreenProps) {
           rightAction={
             props.onCancel ? (
               <BtnSubtle
+                onDark
                 label={t.cancel}
                 accessibilityLabel={t.cancel}
-                textColor="#ffffff"
                 onPress={props.onCancel}
-                style={styles.cancelBtn}
               />
             ) : undefined
           }
         />
 
         <FrostedCard accentBorder="forest" style={styles.infoBanner}>
-          <Row gap={SPACING.xs} align="center">
-            <Icon name="shield" size={16} color="#154d2e" />
-            <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
-              {t.privacyPhotosOnDeviceBody}
-            </AppText>
-          </Row>
+          <AppText variant="secondary" color={COLORS.text} style={styles.justified}>
+            {t.privacyPhotosOnDeviceBody}
+          </AppText>
         </FrostedCard>
 
         <FrostedCard style={styles.formCard}>

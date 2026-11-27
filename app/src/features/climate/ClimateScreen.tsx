@@ -20,6 +20,7 @@ import {
   BtnSubtle,
   Col,
   COLORS,
+  ContentSwapView,
   FONTS,
   FrostedCard,
   type FrostedCardAccent,
@@ -27,6 +28,7 @@ import {
   RADIUS,
   RainfallChartWithTable,
   Row,
+  ScalePressable,
   Screen,
   SPACING,
   StatusBadge,
@@ -328,18 +330,18 @@ export function ClimateScreen(props: ClimateScreenProps) {
                   const label = isFil ? crop.nameFil : crop.nameEn;
                   const focusId = `crop-${key}`;
                   return (
-                    <Pressable
+                    <ScalePressable
                       key={key}
+                      scaleTo={0.95}
                       accessibilityRole="tab"
                       accessibilityLabel={label}
                       accessibilityState={{ selected }}
                       onPress={() => onSelectFruit(crop.key)}
                       onFocus={() => setFocusedKey(focusId)}
                       onBlur={() => setFocusedKey(cur => (cur === focusId ? null : cur))}
-                      style={({ pressed }) => [
+                      style={[
                         styles.cropChip,
                         selected && styles.cropChipSelected,
-                        pressed && !selected && styles.pressed,
                         focusedKey === focusId && styles.focused,
                       ]}
                     >
@@ -349,7 +351,7 @@ export function ClimateScreen(props: ClimateScreenProps) {
                       >
                         {label}
                       </AppText>
-                    </Pressable>
+                    </ScalePressable>
                   );
                 })}
               </Row>
@@ -357,6 +359,7 @@ export function ClimateScreen(props: ClimateScreenProps) {
 
             {/* 3. Suitability Assessment */}
             {suitability || props.suitabilityHeadline ? (
+              <ContentSwapView swapKey={activeCrop}>
               <FrostedCard accentBorder={verdictBadge.accent} style={styles.card}>
                 <Row justify="space-between" align="center" wrap gap={SPACING.xs}>
                   <AppText variant="heading" color="#154d2e" style={styles.flexText}>
@@ -419,6 +422,7 @@ export function ClimateScreen(props: ClimateScreenProps) {
                   </AppText>
                 ) : null}
               </FrostedCard>
+              </ContentSwapView>
             ) : null}
 
             {/* 4. Current Conditions */}

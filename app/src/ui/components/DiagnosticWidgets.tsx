@@ -16,7 +16,13 @@ import {
   SupportedCrop,
 } from '../../core/config/cropMatrix';
 import { useLanguage, useT } from '../i18n/LanguageContext';
-import { isMotionInstant, useReducedMotion } from '../motion';
+import {
+  ContentSwapView,
+  ExpandableSection,
+  isMotionInstant,
+  NATIVE_DRIVER,
+  useReducedMotion,
+} from '../motion';
 import {
   COLORS,
   FONTS,
@@ -106,49 +112,51 @@ export function FruitChip({
           ) : null}
         </Row>
 
-        {switcherOpen && onChangeCrop ? (
-          <Col gap={SPACING.xs} style={styles.switcherBox}>
-            <AppText variant="badge" color={COLORS.textSecondary}>
-              {t.selectFruitLabel}
-            </AppText>
-            <Row gap={SPACING.sm} wrap>
-              {SUPPORTED_CROPS.map(option => {
-                const optionLabel =
-                  language === 'FIL'
-                    ? CROP_METADATA[option].nameFil
-                    : CROP_METADATA[option].nameEn;
-                const selected = option === validCrop;
-                return (
-                  <Pressable
-                    key={option}
-                    accessibilityRole="button"
-                    accessibilityLabel={optionLabel}
-                    accessibilityState={{ selected }}
-                    onPress={() => {
-                      onChangeCrop(option);
-                      setSwitcherOpen(false);
-                    }}
-                    onFocus={() => setFocusedOption(option)}
-                    onBlur={() => setFocusedOption(cur => (cur === option ? null : cur))}
-                    style={({ pressed }) => [
-                      styles.cropOption,
-                      selected && styles.cropOptionSelected,
-                      pressed && !selected && { backgroundColor: COLORS.primarySurface },
-                      focusedOption === option && styles.focusedControl,
-                    ]}
-                  >
-                    <CropIllustration crop={option} size={28} />
-                    <AppText
-                      variant="secondarySemi"
-                      color={selected ? COLORS.primary : COLORS.text}
+        {onChangeCrop ? (
+          <ExpandableSection expanded={switcherOpen}>
+            <Col gap={SPACING.xs} style={styles.switcherBox}>
+              <AppText variant="badge" color={COLORS.textSecondary}>
+                {t.selectFruitLabel}
+              </AppText>
+              <Row gap={SPACING.sm} wrap>
+                {SUPPORTED_CROPS.map(option => {
+                  const optionLabel =
+                    language === 'FIL'
+                      ? CROP_METADATA[option].nameFil
+                      : CROP_METADATA[option].nameEn;
+                  const selected = option === validCrop;
+                  return (
+                    <Pressable
+                      key={option}
+                      accessibilityRole="button"
+                      accessibilityLabel={optionLabel}
+                      accessibilityState={{ selected }}
+                      onPress={() => {
+                        onChangeCrop(option);
+                        setSwitcherOpen(false);
+                      }}
+                      onFocus={() => setFocusedOption(option)}
+                      onBlur={() => setFocusedOption(cur => (cur === option ? null : cur))}
+                      style={({ pressed }) => [
+                        styles.cropOption,
+                        selected && styles.cropOptionSelected,
+                        pressed && !selected && { backgroundColor: COLORS.primarySurface },
+                        focusedOption === option && styles.focusedControl,
+                      ]}
                     >
-                      {optionLabel}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </Row>
-          </Col>
+                      <CropIllustration crop={option} size={28} />
+                      <AppText
+                        variant="secondarySemi"
+                        color={selected ? COLORS.primary : COLORS.text}
+                      >
+                        {optionLabel}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </Row>
+            </Col>
+          </ExpandableSection>
         ) : null}
       </Col>
     </Card>
@@ -373,7 +381,7 @@ export function HeatmapOverlay({
       toValue: heatmapVisible ? 16 : 0,
       speed: 22,
       bounciness: 4,
-      useNativeDriver: true,
+      useNativeDriver: NATIVE_DRIVER,
     }).start();
 
     layerOpacity.stopAnimation();
@@ -383,14 +391,14 @@ export function HeatmapOverlay({
         toValue: 0.55,
         duration: 220,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: NATIVE_DRIVER,
       }).start();
     } else {
       Animated.timing(layerOpacity, {
         toValue: 0,
         duration: 180,
         easing: Easing.in(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: NATIVE_DRIVER,
       }).start(({ finished }) => {
         if (finished) setLayerMounted(false);
       });
@@ -524,13 +532,13 @@ export function RainfallChartWithTable({
     if (entranceRanRef.current) return;
     entranceRanRef.current = true;
     Animated.stagger(
-      20,
+      25,
       barAnims.map(anim =>
         Animated.timing(anim, {
           toValue: 1,
-          duration: 280,
+          duration: 340,
           easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver: NATIVE_DRIVER,
         }),
       ),
     ).start();

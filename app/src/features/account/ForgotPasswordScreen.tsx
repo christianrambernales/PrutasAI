@@ -9,8 +9,6 @@ import {
   FormField,
   FrostedCard,
   GreenTopCell,
-  Icon,
-  Row,
   Screen,
   SPACING,
   useT,
@@ -49,11 +47,10 @@ export function ForgotPasswordScreen(props: ForgotPasswordScreenProps) {
           subtitle={t.forgotPasswordSubtitle}
           rightAction={
             <BtnSubtle
+              onDark
               label={t.cancel}
               accessibilityLabel={t.cancel}
-              textColor="#ffffff"
               onPress={props.onBack}
-              style={styles.cancelBtn}
             />
           }
         />
@@ -74,12 +71,9 @@ export function ForgotPasswordScreen(props: ForgotPasswordScreenProps) {
           />
 
           {props.message ? (
-            <Row gap={SPACING.xs} align="center" style={styles.infoBanner}>
-              <Icon name="info" size={16} color={COLORS.info} />
-              <AppText variant="secondary" color={COLORS.text} style={[styles.flexText, styles.justified]}>
-                {props.message}
-              </AppText>
-            </Row>
+            <AppText variant="secondary" color={COLORS.text} style={[styles.infoBanner, styles.justified]}>
+              {props.message}
+            </AppText>
           ) : null}
 
           {props.error ? <ErrorSummary errors={[props.error]} /> : null}
@@ -108,7 +102,7 @@ export function ForgotPasswordScreen(props: ForgotPasswordScreenProps) {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: '#f1f5f3',
+    backgroundColor: COLORS.background,
   },
   container: {
     flexGrow: 1,

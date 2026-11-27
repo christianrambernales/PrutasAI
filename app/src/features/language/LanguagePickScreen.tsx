@@ -52,68 +52,48 @@ export function LanguagePickScreen({ onPick }: LanguagePickScreenProps) {
 
       <FrostedCard
         accentBorder={selected === 'EN' ? 'forest' : 'none'}
-        surfaceColor={selected === 'EN' ? '#eaf4ed' : '#ffffff'}
+        surfaceColor="#ffffff"
         accessibilityRole="button"
         accessibilityLabel={t.languageEnglish}
         accessibilityState={{ selected: selected === 'EN', disabled: busy }}
         disabled={busy}
         onPress={() => setSelected('EN')}
-        style={styles.option}
+        style={[styles.option, selected === 'EN' && styles.optionSelected]}
       >
-        <Row gap={SPACING.sm + 2} align="center" style={styles.flexRow}>
-          <View style={[styles.iconBox, selected === 'EN' && styles.iconBoxSelected]}>
-            <Icon
-              name="globe"
-              size={20}
-              color={selected === 'EN' ? '#154d2e' : COLORS.textSecondary}
-            />
-          </View>
-          <Col gap={2} style={styles.flexRow}>
-            <AppText
-              variant="bodySemi"
-              color={selected === 'EN' ? '#154d2e' : COLORS.text}
-            >
-              {t.languageEnglish}
-            </AppText>
-            <AppText variant="secondary" color={COLORS.textSecondary}>
-              English
-            </AppText>
-          </Col>
-          {selected === 'EN' ? <Icon name="check" size={20} color="#154d2e" /> : null}
-        </Row>
+        <Col gap={2} style={styles.flexRow}>
+          <AppText
+            variant="bodySemi"
+            color={selected === 'EN' ? '#154d2e' : COLORS.text}
+          >
+            {t.languageEnglish}
+          </AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            Clear agricultural terms & metrics
+          </AppText>
+        </Col>
       </FrostedCard>
 
       <FrostedCard
         accentBorder={selected === 'FIL' ? 'forest' : 'none'}
-        surfaceColor={selected === 'FIL' ? '#eaf4ed' : '#ffffff'}
+        surfaceColor="#ffffff"
         accessibilityRole="button"
         accessibilityLabel={t.languageFilipino}
         accessibilityState={{ selected: selected === 'FIL', disabled: busy }}
         disabled={busy}
         onPress={() => setSelected('FIL')}
-        style={styles.option}
+        style={[styles.option, selected === 'FIL' && styles.optionSelected]}
       >
-        <Row gap={SPACING.sm + 2} align="center" style={styles.flexRow}>
-          <View style={[styles.iconBox, selected === 'FIL' && styles.iconBoxSelected]}>
-            <Icon
-              name="globe"
-              size={20}
-              color={selected === 'FIL' ? '#154d2e' : COLORS.textSecondary}
-            />
-          </View>
-          <Col gap={2} style={styles.flexRow}>
-            <AppText
-              variant="bodySemi"
-              color={selected === 'FIL' ? '#154d2e' : COLORS.text}
-            >
-              {t.languageFilipino}
-            </AppText>
-            <AppText variant="secondary" color={COLORS.textSecondary}>
-              Filipino (Tagalog)
-            </AppText>
-          </Col>
-          {selected === 'FIL' ? <Icon name="check" size={20} color="#154d2e" /> : null}
-        </Row>
+        <Col gap={2} style={styles.flexRow}>
+          <AppText
+            variant="bodySemi"
+            color={selected === 'FIL' ? '#154d2e' : COLORS.text}
+          >
+            {t.languageFilipino}
+          </AppText>
+          <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
+            Malinaw na gabay sa wikang Filipino
+          </AppText>
+        </Col>
       </FrostedCard>
 
       {error ? (
@@ -148,18 +128,11 @@ const styles = StyleSheet.create({
   },
   option: {
     minHeight: 56,
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.md,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
   },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#f1f5f3',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconBoxSelected: {
-    backgroundColor: '#ffffff',
+  optionSelected: {
+    borderWidth: 2,
+    borderColor: '#154d2e',
   },
 });

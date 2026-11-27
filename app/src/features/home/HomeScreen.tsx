@@ -27,6 +27,7 @@ import {
   GreenTopCell,
   RADIUS,
   Row,
+  ScalePressable,
   Screen,
   SPACING,
   StatusBadge,
@@ -187,16 +188,16 @@ export function HomeScreen(props: HomeScreenProps) {
               const focusId = `crop-${cropKey}`;
 
               return (
-                <Pressable
+                <ScalePressable
                   key={cropKey}
+                  scaleTo={0.94}
                   accessibilityRole="button"
                   accessibilityLabel={`${displayName} (${meta.scientificName})`}
                   onPress={() => props.onOpenFruit(cropKey)}
                   onFocus={() => setFocusedKey(focusId)}
                   onBlur={() => setFocusedKey(cur => (cur === focusId ? null : cur))}
-                  style={({ pressed }) => [
+                  style={[
                     styles.fruitCard,
-                    pressed && styles.pressed,
                     focusedKey === focusId && styles.focused,
                   ]}
                 >
@@ -209,7 +210,7 @@ export function HomeScreen(props: HomeScreenProps) {
                   <Text style={styles.fruitSubtitle} numberOfLines={1}>
                     {meta.scientificName}
                   </Text>
-                </Pressable>
+                </ScalePressable>
               );
             })}
           </View>
