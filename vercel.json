@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run compile:knowledge && npm run sync:models && npm --prefix app run build:web",
   "outputDirectory": "app/dist",
-  "installCommand": "npm install && npm --prefix app install && npm --prefix api install",
+  "installCommand": "npm install && rm -rf app/node_modules/expo-sqlite && npm --prefix app install && npm --prefix api install",
   "headers": [
     {
       "source": "/(.*)",
