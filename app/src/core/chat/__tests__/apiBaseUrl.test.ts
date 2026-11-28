@@ -74,3 +74,37 @@ describe('under React Native\'s lenient, non-throwing URL polyfill', () => {
     expect(apiBaseUrl('ftp://example.com')).toBe('');
   });
 });
+
+describe('on Vercel web deployments', () => {
+  const originalWindow = (globalThis as { window?: unknown }).window;
+
+  afterEach(() => {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  });
+
+  test('uses the current .vercel.app origin instead of a cross-origin production URL', () => {
+    (globalThis as { window?: unknown }).window = {
+      location: {
+        origin: 'https://prutasai-git-thesis2-ram-5e5a.vercel.app',
+        hostname: 'prutasai-git-thesis2-ram-5e5a.vercel.app',
+      },
+    };
+    expect(apiBaseUrl('https://prutasai.vercel.app/api')).toBe(
+      'https://prutasai-git-thesis2-ram-5e5a.vercel.app/api',
+    );
+  });
+
+  test('keeps the configured URL on localhost web dev', () => {
+    (globalThis as { window?: unknown }).window = {
+      location: {
+        origin: 'http://localhost:8081',
+        hostname: 'localhost',
+      },
+    };
+    expect(apiBaseUrl('https://prutasai.vercel.app/api')).toBe('https://prutasai.vercel.app/api');
+  });
+});

@@ -37,5 +37,17 @@ export function apiBaseUrl(env: string | undefined = process.env.EXPO_PUBLIC_API
     return '';
   }
 
+  // On Vercel web deployments (including branch/preview URLs), route API calls
+  // to the deployment's own origin so preview builds hit their matching /api
+  // functions without cross-origin CORS preflight failures.
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.location?.origin === 'string' &&
+    typeof window.location?.hostname === 'string' &&
+    window.location.hostname.endsWith('.vercel.app')
+  ) {
+    return `${window.location.origin}/api`;
+  }
+
   return value;
 }
