@@ -20,7 +20,7 @@ index 7fba380..c381d73 100644
 +    // The result buffer is a fixed SharedArrayBuffer with a 4-byte length
 +    // header. Without this check an oversized payload makes the `set` below
 +    // throw *inside the worker*, so RESOLVED is never stored and the main
-+    // thread busy-waits until it reports "Sync operation timeout" — which
++    // thread busy-waits until it reports "Sync operation timeout" â€” which
 +    // blames the wrong thing. Report the real problem instead.
 +    const maxBytes = resultBuffer.byteLength - 4;
 +    if (length > maxBytes) {
@@ -65,10 +65,148 @@ index 7fba380..c381d73 100644
 -      if (i > 1_000_000) {
 +      // 1_000_000 Atomics.pause() calls measure ~38ms in Chromium, which is not
 +      // enough for a synchronous open of an OPFS-backed database on a loaded
-+      // machine — about 1 page load in 12 failed here. Still bounded, so a dead
++      // machine â€” about 1 page load in 12 failed here. Still bounded, so a dead
 +      // worker cannot hang the main thread forever; just not tuned so tight that
 +      // a slow-but-healthy open is reported as a timeout.
 +      if (i > 100_000_000) {
          throw new Error('Sync operation timeout');
        }
        // @ts-expect-error: Remove this when TypeScript supports Atomics.pause
+diff --git a/node_modules/expo-sqlite/web/worker.ts b/node_modules/expo-sqlite/web/worker.ts
+index deaf721..7f3c80b 100644
+--- a/node_modules/expo-sqlite/web/worker.ts
++++ b/node_modules/expo-sqlite/web/worker.ts
+@@ -54,6 +54,11 @@ const MIN_INT32 = -0x80000000;
+ let _sqlite3: SQLiteAPI | null = null;
+ let _vfs: AccessHandlePoolVFS | null = null;
+ let _vfsMemory: MemoryVFS | null = null;
++let _initPromise: Promise<{
++  sqlite3: SQLiteAPI;
++  vfs: AccessHandlePoolVFS | null;
++  vfsMemory: MemoryVFS;
++}> | null = null;
+ 
+ const databaseIdMap = new Map<number, DatabaseEntity>();
+ const statementIdMap = new Map<number, StatementEntity>();
+@@ -264,7 +269,7 @@ async function closeDatabase(nativeDatabaseId: number) {
+ 
+ async function deleteDatabase(databasePath: string): Promise<void> {
+   const { vfs } = await maybeInitAsync();
+-  if (databasePath !== ':memory:') {
++  if (databasePath !== ':memory:' && vfs != null) {
+     vfs.jDelete(databasePath, 0 /* unused arg for AccessHandlePoolVFS */);
+   }
+ }
+@@ -344,7 +349,7 @@ async function importAssetDatabase(
+   forceOverwrite: boolean
+ ): Promise<void> {
+   const { sqlite3, vfs } = await maybeInitAsync();
+-  if (!forceOverwrite) {
++  if (!forceOverwrite && vfs != null) {
+     const buffer = new DataView(new ArrayBuffer(4));
+     await vfs.jAccess(databasePath, 0 /* unused arg for AccessHandlePoolVFS */, buffer);
+     if (buffer.getUint8(0) === 1) {
+@@ -361,7 +366,7 @@ async function importAssetDatabase(
+   const srcDb = await sqlite3.open_v2(
+     databasePath,
+     SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
+-    VFS_NAME_PERSISTENT
++    vfs ? VFS_NAME_PERSISTENT : VFS_NAME_MEMORY
+   );
+   await sqlite3.deserialize(srcDb, 'main', serializedData);
+   const destDb = await sqlite3.open_v2(databasePath);
+@@ -383,7 +388,7 @@ async function openDatabase(
+   options: SQLiteOptions,
+   serializedData?: Uint8Array
+ ) {
+-  const { sqlite3 } = await maybeInitAsync();
++  const { sqlite3, vfs } = await maybeInitAsync();
+   let pointer: DatabasePointer;
+ 
+   if (serializedData) {
+@@ -402,7 +407,7 @@ async function openDatabase(
+     }
+ 
+     const flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
+-    const vfsName = databasePath === ':memory:' ? VFS_NAME_MEMORY : VFS_NAME_PERSISTENT;
++    const vfsName = databasePath === ':memory:' || vfs == null ? VFS_NAME_MEMORY : VFS_NAME_PERSISTENT;
+     pointer = await sqlite3.open_v2(databasePath, flags, vfsName);
+   }
+ 
+@@ -774,38 +779,57 @@ async function maybeFinalizeAllStatements(nativeDatabaseId: number) {
+ 
+ async function maybeInitAsync(): Promise<{
+   sqlite3: SQLiteAPI;
+-  vfs: AccessHandlePoolVFS;
++  vfs: AccessHandlePoolVFS | null;
+   vfsMemory: MemoryVFS;
+ }> {
+-  if (!_sqlite3) {
++  if (_sqlite3 && _vfsMemory) {
++    return { sqlite3: _sqlite3, vfs: _vfs, vfsMemory: _vfsMemory };
++  }
++  if (_initPromise) {
++    return _initPromise;
++  }
++
++  _initPromise = (async () => {
+     const module = await WaSQLiteFactory({
+       locateFile: () => wasmModule,
+     });
+-    _sqlite3 = SQLite.Factory(module) as SQLiteAPI;
+-    if (!_sqlite3) {
++    const sqlite3 = SQLite.Factory(module) as SQLiteAPI;
++    if (!sqlite3) {
+       throw new Error('Failed to initialize wa-sqlite');
+     }
+ 
+-    if (_vfs == null) {
+-      _vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
+-      if (_vfs == null) {
+-        throw new Error('Failed to initialize AccessHandlePoolVFS');
++    let vfs: AccessHandlePoolVFS | null = null;
++    try {
++      vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
++      if (vfs != null) {
++        sqlite3.vfs_register(vfs, true);
+       }
++    } catch (error) {
++      console.warn('AccessHandlePoolVFS unavailable, falling back to MemoryVFS:', error);
++      vfs = null;
+     }
+-    _sqlite3.vfs_register(_vfs, true);
+ 
+-    if (_vfsMemory == null) {
+-      _vfsMemory = await MemoryVFS.create(VFS_NAME_MEMORY, module);
+-      if (_vfsMemory == null) {
+-        throw new Error('Failed to initialize MemoryVFS');
+-      }
++    const vfsMemory = await MemoryVFS.create(VFS_NAME_MEMORY, module);
++    if (vfsMemory == null) {
++      throw new Error('Failed to initialize MemoryVFS');
+     }
+-    _sqlite3.vfs_register(_vfsMemory, false);
+-  }
+-  if (_vfs == null || _vfsMemory == null) {
+-    throw new Error('Invalid VFS state');
++    sqlite3.vfs_register(vfsMemory, vfs == null);
++
++    _sqlite3 = sqlite3;
++    _vfs = vfs;
++    _vfsMemory = vfsMemory;
++    return { sqlite3, vfs, vfsMemory };
++  })();
++
++  try {
++    return await _initPromise;
++  } catch (error) {
++    _sqlite3 = null;
++    _vfs = null;
++    _vfsMemory = null;
++    _initPromise = null;
++    throw error;
+   }
+-  return { sqlite3: _sqlite3, vfs: _vfs, vfsMemory: _vfsMemory };
+ }
+ 
+ //#endregion Internal helpers
