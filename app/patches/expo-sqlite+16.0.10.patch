@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-sqlite/web/WorkerChannel.ts b/node_modules/expo-sqlite/web/WorkerChannel.ts
-index 7fba380..c381d73 100644
+index 7fba380..1963015 100644
 --- a/node_modules/expo-sqlite/web/WorkerChannel.ts
 +++ b/node_modules/expo-sqlite/web/WorkerChannel.ts
 @@ -15,6 +15,9 @@ const PENDING = 1;
@@ -58,7 +58,14 @@ index 7fba380..c381d73 100644
    const resultArray = new Uint8Array(resultBuffer);
  
    Atomics.store(lock, 0, PENDING);
-@@ -123,7 +151,12 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
+@@ -117,21 +145,27 @@ export function invokeWorkerSync<T extends SQLiteWorkerMessageType & keyof Resul
+   });
+ 
+   let i = 0;
++  const startTime = Date.now();
+   // @ts-expect-error: Remove this when TypeScript supports Atomics.pause
+   const useAtomicsPause = typeof Atomics.pause === 'function';
+   while (Atomics.load(lock, 0) === PENDING) {
      ++i;
  
      if (useAtomicsPause) {
@@ -72,6 +79,17 @@ index 7fba380..c381d73 100644
          throw new Error('Sync operation timeout');
        }
        // @ts-expect-error: Remove this when TypeScript supports Atomics.pause
+       Atomics.pause();
+     } else {
+-      // NOTE(kudo): Unfortunate for the busy loop,
+-      // because we don't have a way for main thread to yield its execution to other callbacks.
+-      if (i > 1000_000_000) {
++      // Use a wall-clock timeout on engines without Atomics.pause (such as iOS
++      // WebKit) where a fixed iteration count expires too quickly on fast CPUs.
++      if ((i & 0x3fff) === 0 && Date.now() - startTime > 15000) {
+         throw new Error('Sync operation timeout');
+       }
+     }
 diff --git a/node_modules/expo-sqlite/web/worker.ts b/node_modules/expo-sqlite/web/worker.ts
 index deaf721..7f3c80b 100644
 --- a/node_modules/expo-sqlite/web/worker.ts
