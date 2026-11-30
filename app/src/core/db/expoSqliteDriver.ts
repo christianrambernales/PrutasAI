@@ -3,6 +3,11 @@ import * as SQLite from 'expo-sqlite';
 import type { SqlDriver } from './driver';
 
 const DEFAULT_NAME = 'prutasai.db';
+let activeDbName = DEFAULT_NAME;
+
+function isNotADatabaseError(error: unknown): boolean {
+  return error instanceof Error && /not a database/i.test(error.message);
+}
 
 /**
  * Boots the SQLite worker before anything calls into it synchronously.
@@ -28,9 +33,33 @@ const DEFAULT_NAME = 'prutasai.db';
  * Android and iOS have no worker and no busy loop, so this is a no-op there.
  */
 export async function prepareDatabase(name = DEFAULT_NAME): Promise<void> {
+  activeDbName = name;
   if (Platform.OS !== 'web') return;
   const warmUp = await SQLite.openDatabaseAsync(name);
-  await warmUp.closeAsync();
+  try {
+    // Force SQLite to read the database header; if a previous web session left
+    // a corrupt OPFS file, delete and recreate it before synchronous startup.
+    await warmUp.getFirstAsync('SELECT 1');
+    await warmUp.closeAsync();
+  } catch (error) {
+    await warmUp.closeAsync().catch(() => {});
+    if (!isNotADatabaseError(error)) {
+      throw error;
+    }
+    await SQLite.deleteDatabaseAsync(name).catch(() => {});
+    const fresh = await SQLite.openDatabaseAsync(name);
+    try {
+      await fresh.getFirstAsync('SELECT 1');
+      await fresh.closeAsync();
+    } catch (reopenError) {
+      await fresh.closeAsync().catch(() => {});
+      if (!isNotADatabaseError(reopenError)) {
+        throw reopenError;
+      }
+      // Fall back to in-memory VFS if this browser's OPFS cannot store a valid SQLite file.
+      activeDbName = ':memory:';
+    }
+  }
 }
 
 /**
@@ -42,7 +71,7 @@ export async function prepareDatabase(name = DEFAULT_NAME): Promise<void> {
  * sync calls run against a local file, which is fast enough for the row counts
  * this app deals in and keeps a screen from rendering half a list.
  */
-export function openDatabase(name = DEFAULT_NAME): SqlDriver {
+export function openDatabase(name = activeDbName): SqlDriver {
   const db = SQLite.openDatabaseSync(name);
 
   return {
