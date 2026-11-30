@@ -11,12 +11,22 @@ export type CaptureTarget =
   | { type: 'checkpoint'; sessionId: string; dayNumber: 5 | 10 }
   | { type: 'chatPhoto' };
 
+export interface SavedResultAnalysis {
+  photoUri: string;
+  cropKey: 'banana' | 'mango' | 'papaya' | null;
+  cropConfidencePct: number | null;
+  diseaseKey: string | null;
+  lesionPercent: number | null;
+  bbox: { x: number; y: number; width: number; height: number } | null;
+  boxes?: Array<{ x: number; y: number; width: number; height: number }>;
+  gradCamUri: string | null;
+}
+
 export type Route =
   | { name: 'capture'; target?: CaptureTarget }
   /** A photo the user just took, before any pipeline has run on it. */
   | { name: 'captureResult'; scanId: string; photoUri: string; view?: 'summary' | 'photo' }
-  | { name: 'result'; scanId: string }
-  | { name: 'varietyInfo'; fruitKey: string }
+  | { name: 'result'; scanId: string; analysis?: SavedResultAnalysis }
   | { name: 'monitoring'; sessionId: string; dayNumber?: 5 | 10; stagedPhotoUri?: string }
   | { name: 'settings' }
   | { name: 'privacy' }

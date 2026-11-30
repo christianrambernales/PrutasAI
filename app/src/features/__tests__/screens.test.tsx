@@ -17,7 +17,6 @@ import { MonitoringScreen } from '../monitoring/MonitoringScreen';
 import { ResultScreen } from '../result/ResultScreen';
 import { SettingsScreen } from '../settings/SettingsScreen';
 import { TrashScreen } from '../trash/TrashScreen';
-import { VarietyInfoScreen } from '../varietyInfo/VarietyInfoScreen';
 import { ResetPasswordScreen } from '../account/ResetPasswordScreen';
 import { routeTitle, RouteBody } from '../../navigation/render/routes';
 import { makeShell } from '../../testing/shellFixture';
@@ -164,62 +163,6 @@ test('Result renders action to start monitoring from a disease result', () => {
   expect(onStartMonitoring).toHaveBeenCalledTimes(1);
 });
 
-test('Variety info renders agronomic thresholds and key vulnerabilities', () => {
-  const content = texts(
-    render(
-      <VarietyInfoScreen
-        fruit={preview.FRUITS[1]}
-        modelVarieties={preview.MANGO_VARIETIES}
-        informationOnly={preview.MANGO_STRAINS}
-        diseases={[]}
-        requirementsVerified={false}
-        requirements={[{ label: 'Temperature', value: '24–30 °C', icon: 'thermometer' }]}
-        sources={preview.MANGO_SOURCES}
-        expandedVarietyKey={null}
-        onOpenVariety={noop}
-      />,
-    ),
-  );
-  expect(content).toContain('Mango');
-  expect(content).toContain('Mangifera indica');
-  expect(content).toContain('Growing conditions');
-  expect(content).toContain('Diseases');
-  expect(content).not.toContain('Carabao');
-});
-
-test('Variety info uses Filipino as primary and keeps linked disease citations visible', () => {
-  const content = texts(render(
-    <LanguageProvider language="FIL">
-      <VarietyInfoScreen
-        fruit={preview.FRUITS[0]}
-        modelVarieties={preview.VARIETIES_BY_FRUIT.banana}
-        informationOnly={[]}
-        diseases={[{
-          key: 'anthracnose',
-          nameEn: 'Anthracnose',
-          nameFil: 'Antraknos',
-          descriptionEn: 'English detail',
-          descriptionFil: 'Detalye sa Filipino',
-          source: { citation: 'DA source', detail: 'Mango disease guide', retrievedLabel: 'retrieved 2026-09-17' },
-          remedies: [],
-        }]}
-        requirementsVerified={false}
-        requirements={[]}
-        sources={[]}
-        expandedVarietyKey="anthracnose"
-        onOpenVariety={noop}
-      />
-    </LanguageProvider>,
-  ));
-
-  expect(content).toContain('Saging');
-  expect(content).not.toContain('Banana');
-  expect(content).toContain('Antraknos');
-  expect(content).toContain('Detalye sa Filipino');
-  expect(content).toContain('DA source');
-  expect(content).toContain('Mango disease guide');
-});
-
 it('renders LocationPickerScreen matching prototype presets', () => {
   render(
     <LocationPickerScreen
@@ -260,46 +203,6 @@ it('LocationPickerScreen invokes onSelectLocation, onChoose, onUseDeviceGps, and
   expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ label: 'Tagum City, Davao del Norte' }));
   expect(onUseDeviceGps).toHaveBeenCalledTimes(1);
   expect(onCancel).toHaveBeenCalledTimes(1);
-});
-
-it('renders VarietyInfoScreen matching variety-free threshold grid', () => {
-  render(
-    <VarietyInfoScreen
-      selectedCrop="mango"
-      onSelectCrop={jest.fn()}
-      onScanCrop={jest.fn()}
-      onBackHome={jest.fn()}
-    />,
-  );
-  expect(screen.getByText(/Mangifera indica/i)).toBeTruthy();
-  expect(screen.getByText(/Growing conditions/i)).toBeTruthy();
-  expect(screen.getByText(/Diseases/i)).toBeTruthy();
-  expect(screen.getByText(/Scan a fruit/i)).toBeTruthy();
-});
-
-it('VarietyInfoScreen tab switching and action buttons invoke callbacks', () => {
-  const onSelectCrop = jest.fn();
-  const onScanCrop = jest.fn();
-  const onBackHome = jest.fn();
-
-  const tree = render(
-    <VarietyInfoScreen
-      selectedCrop="mango"
-      onSelectCrop={onSelectCrop}
-      onScanCrop={onScanCrop}
-      onBackHome={onBackHome}
-    />,
-  );
-
-  act(() => {
-    findPressable(tree, 'Banana').props.onPress();
-    findPressable(tree, 'Scan a fruit').props.onPress();
-    findPressable(tree, 'Go back').props.onPress();
-  });
-
-  expect(onSelectCrop).toHaveBeenCalledWith('banana');
-  expect(onScanCrop).toHaveBeenCalledTimes(1);
-  expect(onBackHome).toHaveBeenCalledTimes(1);
 });
 
 test('Climate shows suitability summary, climate metrics, and 12-month normals', () => {
@@ -554,7 +457,7 @@ test('Model status reports truthful thesis phase disclosure without import contr
   const content = texts(render(<ModelStatusScreen language="EN" />));
   expect(content).toContain('About PrutasAI');
   expect(content).toContain('How Checks Work');
-  expect(content).toContain('Not installed');
+  expect(content).toContain('Ready');
   expect(content).not.toContain('Import a model file');
 });
 
@@ -562,7 +465,7 @@ test('Model status screen renders Filipino copy', () => {
   const content = texts(render(<ModelStatusScreen language="FIL" />));
   expect(content).toContain('Tungkol sa PrutasAI');
   expect(content).toContain('Paano Gumagana ang Pagsusuri');
-  expect(content).toContain('Hindi naka-install');
+  expect(content).toContain('Handa');
 });
 
 test('the navigator mounts on the home tab', () => {

@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@litertjs/core": "^2.6.0",
     "@supabase/supabase-js": "^2.112.3",
     "expo": "~54.0.36",
     "expo-camera": "~17.0.10",
@@ -51,6 +52,7 @@
     ],
     "transform": {
       "\\.sql$": "<rootDir>/src/core/db/testing/sqlTransform.js",
+      "\\.tflite$": "<rootDir>/src/core/ml/testing/tfliteTransform.js",
       "\\.[jt]sx?$": "babel-jest"
     }
   }

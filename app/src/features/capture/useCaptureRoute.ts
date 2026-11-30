@@ -9,11 +9,14 @@ import {
 import type { PhotoStore } from '../../core/files/photoStore';
 import { roundCoordinate } from '../../core/geo/geocoding';
 import manifest from '../../core/ml/manifest.json';
+import { getModelMinConfidence, type Manifest } from '../../core/ml/manifest';
+import type { OnDeviceInferenceRunner } from '../../core/ml/runner';
 import type { CaptureTarget, Route } from '../../navigation/navState';
 import type { AppState } from '../../state/appState';
 import {
   type BlurStatus,
   type DistanceStatus,
+  getInferenceLesionPercent,
   initialScanMachineState,
   type LightingStatus,
   type ScanMachineAction,
@@ -35,6 +38,8 @@ export interface CaptureRouteInput {
   target?: CaptureTarget;
   /** Whether on-device inference weights can execute. Defaults to false. */
   canRunInference?: boolean;
+  /** Optional platform inference runner when `canRunInference` is true. */
+  inferenceRunner?: OnDeviceInferenceRunner;
   /** Invoked when a capture was initiated from Chat for 1-photo assistant staging. */
   onChatPhotoCaptured?: (ownedUri: string) => void;
 }
@@ -78,6 +83,7 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
     accountId = null,
     target,
     canRunInference = false,
+    inferenceRunner,
     onChatPhotoCaptured,
   } = input;
 
@@ -90,6 +96,70 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
     setScanState(next);
     return next;
   }, []);
+
+  const runDiseaseForCrop = useCallback(async (
+    uri: string,
+    fruit: SupportedCrop,
+    fruitConfidence: number,
+  ): Promise<void> => {
+    if (!inferenceRunner?.available) return;
+    const diseaseEntry = (manifest as Manifest).models.find(m => m.id === 'disease_detector');
+    if (diseaseEntry?.fruits && !diseaseEntry.fruits.includes(fruit)) {
+      applyAction({ type: 'SELECT_MANUAL_FRUIT', fruit });
+      return;
+    }
+    try {
+      const diseaseRes = await inferenceRunner.predictDisease(uri, fruit);
+      const fruitThreshold = getModelMinConfidence(manifest as Manifest, 'fruit_detector');
+      const diseaseThreshold = getModelMinConfidence(manifest as Manifest, 'disease_detector');
+      if (scanStateRef.current.stagedUri !== uri) return;
+      applyAction({
+        type: 'DETECTION_COMPLETE',
+        fruit,
+        fruitConfidence,
+        confidenceThreshold: fruitThreshold,
+        diseaseClass: diseaseRes.diseaseClass,
+        diseaseConfidence: diseaseRes.confidence,
+        diseaseConfidenceThreshold: diseaseThreshold,
+        bbox: diseaseRes.bbox,
+        boxes: diseaseRes.boxes,
+        gradCamUri: diseaseRes.gradCamUri,
+      });
+    } catch (error) {
+      if (scanStateRef.current.stagedUri !== uri) return;
+      applyAction({
+        type: 'DETECTION_FAILED',
+        error: error instanceof Error ? error.message : 'On-device detection failed.',
+      });
+    }
+  }, [applyAction, inferenceRunner]);
+
+  const runFullInference = useCallback(async (uri: string): Promise<void> => {
+    if (!inferenceRunner?.available) return;
+    try {
+      const fruitThreshold = getModelMinConfidence(manifest as Manifest, 'fruit_detector');
+      const fruitRes = await inferenceRunner.predictFruit(uri);
+      if (scanStateRef.current.stagedUri !== uri) return;
+
+      if (!fruitRes.fruit || fruitRes.confidence < fruitThreshold) {
+        applyAction({
+          type: 'DETECTION_COMPLETE',
+          fruit: fruitRes.fruit,
+          fruitConfidence: fruitRes.confidence,
+          confidenceThreshold: fruitThreshold,
+        });
+        return;
+      }
+
+      await runDiseaseForCrop(uri, fruitRes.fruit, fruitRes.confidence);
+    } catch (error) {
+      if (scanStateRef.current.stagedUri !== uri) return;
+      applyAction({
+        type: 'DETECTION_FAILED',
+        error: error instanceof Error ? error.message : 'On-device detection failed.',
+      });
+    }
+  }, [applyAction, inferenceRunner, runDiseaseForCrop]);
 
   const stageCapture = useCallback(async (uri: string): Promise<string | void> => {
     let ownedUri: string | null = null;
@@ -126,6 +196,11 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
       applyAction({ type: 'RUN_DETECTION', canRunInference });
       if (target?.type === 'baseline' && target.crop) {
         applyAction({ type: 'SELECT_MANUAL_FRUIT', fruit: target.crop });
+        if (canRunInference && inferenceRunner?.available) {
+          void runDiseaseForCrop(ownedUri, target.crop, 1);
+        }
+      } else if (canRunInference && inferenceRunner?.available) {
+        void runFullInference(ownedUri);
       }
       return ownedUri;
     } catch {
@@ -138,7 +213,7 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
       }
       throw new Error('Failed to save the captured photo.');
     }
-  }, [applyAction, back, canRunInference, onChatPhotoCaptured, photoStore, replace, target]);
+  }, [applyAction, back, canRunInference, inferenceRunner, onChatPhotoCaptured, photoStore, replace, runDiseaseForCrop, runFullInference, target]);
 
   const onCaptured = useCallback(async (uri: string): Promise<void> => {
     await stageCapture(uri);
@@ -199,7 +274,32 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
 
       bumpData();
       applyAction({ type: 'SAVE_SCAN', scanId });
+      const inf = current.inference;
       applyAction({ type: 'RESET' });
+      if (inf?.diseaseKey) {
+        replace({
+          name: 'result',
+          scanId,
+          analysis: {
+            photoUri: stagedUri,
+            cropKey: inf.fruitKey,
+            cropConfidencePct: inf.fruitConf !== null ? Math.round(inf.fruitConf * 100) : null,
+            diseaseKey: inf.diseaseKey,
+            lesionPercent: getInferenceLesionPercent(inf),
+            bbox: inf.bbox
+              ? {
+                  x: inf.bbox.x ?? 0.2,
+                  y: inf.bbox.y ?? 0.2,
+                  width: inf.bbox.width,
+                  height: inf.bbox.height,
+                }
+              : null,
+            boxes: inf.boxes,
+            gradCamUri: inf.gradCamUri,
+          },
+        });
+        return scanId;
+      }
       replace({ name: 'captureResult', scanId, photoUri: stagedUri, view: 'summary' });
       return scanId;
     } catch {
@@ -233,8 +333,16 @@ export function useCaptureRoute(input: CaptureRouteInput): CaptureRoute {
   }, [applyAction, photoStore]);
 
   const selectManualFruit = useCallback((fruit: SupportedCrop) => {
+    const staged = scanStateRef.current.stagedUri;
     applyAction({ type: 'SELECT_MANUAL_FRUIT', fruit });
-  }, [applyAction]);
+    if (canRunInference && inferenceRunner?.available && staged) {
+      const diseaseEntry = (manifest as Manifest).models.find(m => m.id === 'disease_detector');
+      if (!diseaseEntry?.fruits || diseaseEntry.fruits.includes(fruit)) {
+        applyAction({ type: 'RUN_DETECTION', canRunInference: true });
+        void runDiseaseForCrop(staged, fruit, 1);
+      }
+    }
+  }, [applyAction, canRunInference, inferenceRunner, runDiseaseForCrop]);
 
   const setDistance = useCallback((distance: DistanceStatus) => {
     applyAction({ type: 'SET_DISTANCE', distance });

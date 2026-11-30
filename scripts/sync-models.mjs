@@ -432,7 +432,6 @@ async function runSync(options) {
 
       verifiedModels.push({
         id: model.id,
-        stage: model.stage,
         file: model.file,
         version: model.version,
         sha256: computedSha256,

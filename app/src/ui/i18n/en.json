@@ -159,7 +159,7 @@
   "pipelineStage1Title": "Stage 1: Fruit Detection",
   "pipelineStage1Sub": "Checks for Banana, Mango, or Papaya",
   "pipelineStage2Title": "Stage 2: Confidence Check",
-  "pipelineStage2Sub": "Confirms the fruit meets the 85% threshold",
+  "pipelineStage2Sub": "Confirms the fruit meets the 90% threshold",
   "pipelineStage3Title": "Stage 3: Disease & Affected Area",
   "pipelineStage3Sub": "Anthracnose, Scab, Black Spot, Ring Spot",
   "modelNoWeights": "Not installed",

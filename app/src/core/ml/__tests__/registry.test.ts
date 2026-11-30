@@ -4,16 +4,10 @@ import type { ModelRoleId, SupportedFruit, Manifest, VerifiedModels } from '../m
 const FRUITS: SupportedFruit[] = ['banana', 'mango', 'papaya'];
 const STAGES: Record<ModelRoleId, number> = {
   fruit_detector: 1,
-  variety_banana: 2,
-  variety_mango: 2,
-  variety_papaya: 2,
-  disease_detector: 3,
+  disease_detector: 2,
 };
 const ROLE_FRUITS: Record<ModelRoleId, SupportedFruit[]> = {
   fruit_detector: FRUITS,
-  variety_banana: ['banana'],
-  variety_mango: ['mango'],
-  variety_papaya: ['papaya'],
   disease_detector: FRUITS,
 };
 
@@ -74,32 +68,7 @@ test('a fruit detector alone establishes only the first validated role for each 
   expect(registry.canRunInference).toBe(false);
 });
 
-test('a banana variety head does not imply mango or papaya coverage or bypass fruit detection', () => {
-  const { manifest, bundled, verifiedModels } = inputs(['variety_banana']);
-  const registry = resolveModelRegistry(manifest, bundled, verifiedModels);
-
-  expect(registry.fruits.banana.validatedRoles).toEqual(['variety_banana']);
-  expect(registry.fruits.banana.prerequisiteValidatedRoles).toEqual([]);
-  expect(registry.fruits.mango.validatedRoles).toEqual([]);
-  expect(registry.fruits.papaya.validatedRoles).toEqual([]);
-});
-
-test.each([
-  ['banana', 'variety_banana'],
-  ['mango', 'variety_mango'],
-  ['papaya', 'variety_papaya'],
-] as const)('all three variety heads remain fruit-specific (%s)', (fruit, role) => {
-  const { manifest, bundled, verifiedModels } = inputs(['fruit_detector', 'variety_banana', 'variety_mango', 'variety_papaya']);
-  const registry = resolveModelRegistry(manifest, bundled, verifiedModels);
-
-  expect(registry.fruits[fruit].prerequisiteValidatedRoles).toEqual(['fruit_detector', role]);
-  for (const otherFruit of FRUITS.filter(candidate => candidate !== fruit)) {
-    expect(registry.fruits[otherFruit].prerequisiteValidatedRoles).toHaveLength(2);
-    expect(registry.fruits[otherFruit].prerequisiteValidatedRoles).not.toContain(role);
-  }
-});
-
-test('a disease model without its fruit and variety prerequisites is not in any validated chain', () => {
+test('a disease model without its fruit detector prerequisite is not in any validated chain', () => {
   const { manifest, bundled, verifiedModels } = inputs(['disease_detector']);
   const registry = resolveModelRegistry(manifest, bundled, verifiedModels);
 
@@ -134,7 +103,7 @@ test.each([
   ['generated checksum mismatch', (verifiedModels: any) => ({ ...verifiedModels, models: verifiedModels.models.map((model: any) => ({ ...model, sha256: 'wrong-hash' })) })],
   ['generated filename mismatch', (verifiedModels: any) => ({ ...verifiedModels, models: verifiedModels.models.map((model: any) => ({ ...model, file: 'other.tflite' })) })],
   ['generated version mismatch', (verifiedModels: any) => ({ ...verifiedModels, models: verifiedModels.models.map((model: any) => ({ ...model, version: '2.0.0' })) })],
-  ['generated role mismatch', (verifiedModels: any) => ({ ...verifiedModels, models: verifiedModels.models.map((model: any) => ({ ...model, id: 'variety_mango' })) })],
+  ['generated role mismatch', (verifiedModels: any) => ({ ...verifiedModels, models: verifiedModels.models.map((model: any) => ({ ...model, id: 'disease_detector' })) })],
   ['unvalidated build metadata', (verifiedModels: any) => ({ ...verifiedModels, validation_status: 'invalid' })],
 ] as const)('%s cannot expose a ready model or role', (_name, mutate) => {
   const { manifest, bundled, verifiedModels } = inputs(['fruit_detector']);
@@ -156,13 +125,13 @@ test('a mismatched source manifest version makes every generated model unavailab
 
 test('matching build-validated roles form each fruit chain but never claim inference', () => {
   const { manifest, bundled, verifiedModels } = inputs([
-    'fruit_detector', 'variety_banana', 'variety_mango', 'variety_papaya', 'disease_detector',
+    'fruit_detector', 'disease_detector',
   ]);
   const registry = resolveModelRegistry(manifest, bundled, verifiedModels);
 
   for (const fruit of FRUITS) {
     expect(registry.fruits[fruit].prerequisiteValidatedRoles).toEqual([
-      'fruit_detector', `variety_${fruit}`, 'disease_detector',
+      'fruit_detector', 'disease_detector',
     ]);
   }
   expect(registry.inferenceVerified).toBe(false);

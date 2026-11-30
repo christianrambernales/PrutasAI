@@ -12,13 +12,13 @@ import { press } from '../../../testing/interaction';
 type StatusFixture = 'empty' | 'banana-partial' | 'invalid' | 'full';
 
 const ROLES: Record<SupportedFruit, ModelRoleId[]> = {
-  banana: ['fruit_detector', 'variety_banana', 'disease_detector'],
-  mango: ['fruit_detector', 'variety_mango', 'disease_detector'],
-  papaya: ['fruit_detector', 'variety_papaya', 'disease_detector'],
+  banana: ['fruit_detector', 'disease_detector'],
+  mango: ['fruit_detector', 'disease_detector'],
+  papaya: ['fruit_detector', 'disease_detector'],
 };
 
 function modelRow(id: ModelRoleId, fruits: SupportedFruit[], state: ModelRow['state'] = 'ready'): ModelRow {
-  const stage = id.startsWith('fruit_') ? 1 : id.startsWith('variety_') ? 2 : 3;
+  const stage = id === 'fruit_detector' ? 1 : 2;
   return {
     id,
     stage,
@@ -43,9 +43,9 @@ function fixture(kind: StatusFixture): { models: ModelRow[]; fruits: ModelRegist
   }
 
   if (kind === 'banana-partial') {
-    const validatedRoles: ModelRoleId[] = ['fruit_detector', 'variety_banana'];
+    const validatedRoles: ModelRoleId[] = ['fruit_detector'];
     return {
-      models: [modelRow('fruit_detector', ['banana']), modelRow('variety_banana', ['banana'])],
+      models: [modelRow('fruit_detector', ['banana'])],
       fruits: {
         banana: { validatedRoles, prerequisiteValidatedRoles: validatedRoles },
         mango: { validatedRoles: [], prerequisiteValidatedRoles: [] },
@@ -67,9 +67,6 @@ function fixture(kind: StatusFixture): { models: ModelRow[]; fruits: ModelRegist
 
   const models = [
     modelRow('fruit_detector', ['banana', 'mango', 'papaya']),
-    modelRow('variety_banana', ['banana']),
-    modelRow('variety_mango', ['mango']),
-    modelRow('variety_papaya', ['papaya']),
     modelRow('disease_detector', ['banana', 'mango', 'papaya']),
   ];
   return {
@@ -124,7 +121,6 @@ describe.each<Language>(['EN', 'FIL'])('ModelStatusView (%s)', language => {
       expect(content).toContain(t.aboutTitle);
       expect(content).toContain(t.aboutHowItWorksTitle);
       expect(content).toContain(t.pipelineStage1Title);
-      expect(content).toContain(t.pipelineStage2Title);
       expect(content).toContain(t.pipelineStage3Title);
 
       expect(content).not.toMatch(/\b(YOLO|ONNX|TFLite|SQLite|MobileNet|manifest|weights)\b/i);
@@ -135,12 +131,12 @@ describe.each<Language>(['EN', 'FIL'])('ModelStatusView (%s)', language => {
 
       if (kind === 'empty' || kind === 'invalid') {
         expect(content).toContain(t.aboutNoModelsReadyPlain);
-        expect(content.match(new RegExp(notInstalledLabel, 'g'))).toHaveLength(3);
+        expect(content.match(new RegExp(notInstalledLabel, 'g'))).toHaveLength(2);
       } else if (kind === 'banana-partial') {
-        expect(content.match(new RegExp(readyLabel, 'g'))).toHaveLength(2);
+        expect(content.match(new RegExp(readyLabel, 'g'))).toHaveLength(1);
         expect(content.match(new RegExp(notInstalledLabel, 'g'))).toHaveLength(1);
       } else {
-        expect(content.match(new RegExp(readyLabel, 'g'))).toHaveLength(3);
+        expect(content.match(new RegExp(readyLabel, 'g'))).toHaveLength(2);
       }
     },
   );

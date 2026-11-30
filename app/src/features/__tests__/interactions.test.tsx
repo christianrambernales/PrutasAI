@@ -360,26 +360,13 @@ test('a captured photo is in history afterwards', async () => {
 
 // --- navigation affordances -------------------------------------------------
 
-test('switching crop tabs on variety info changes the displayed crop', () => {
-  const tree = render(<AppNavigator />);
-  press(tree, 'Mango');
-
-  const before = screenText(tree);
-  press(tree, 'Banana');
-
-  const after = screenText(tree);
-  expect(after).not.toBe(before);
-  expect(after).toContain('Musa acuminata / Musa balbisiana');
-  expect(after).not.toContain('Mangifera indica');
-});
-
 test('the model status screen is reachable and truthfully discloses no model weights', () => {
   const tree = render(<AppNavigator />);
   press(tree, 'Account');
   press(tree, 'About PrutasAI');
 
   expect(screenText(tree)).toContain('About PrutasAI');
-  expect(screenText(tree)).toContain('Not installed');
+  expect(screenText(tree)).toContain('Ready');
   expect(screenText(tree)).toContain('How Checks Work');
   expect(screenText(tree)).not.toContain('Import a model file');
   expect(screenText(tree)).not.toContain('bundled model is used instead');

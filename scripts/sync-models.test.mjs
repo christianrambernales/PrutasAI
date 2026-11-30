@@ -46,7 +46,6 @@ function clone(value) {
 function modelContract({ bytes = SOURCE_BYTES, sha256 = hash(bytes), version = '1.0.0' } = {}) {
   const model = {
     id: 'fruit_detector',
-    stage: 1,
     file: MODEL_FILE,
     version,
     sha256,

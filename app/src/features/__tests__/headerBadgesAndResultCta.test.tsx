@@ -8,7 +8,6 @@ import { ChatScreen } from '../chat/ChatScreen';
 import { CaptureScreen } from '../capture/CaptureScreen';
 import { ResultScreen } from '../result/ResultScreen';
 import { CaptureResultScreen } from '../result/CaptureResultScreen';
-import { VarietyInfoScreen } from '../varietyInfo/VarietyInfoScreen';
 import { ClimateScreen } from '../climate/ClimateScreen';
 
 const wrap = (ui: React.ReactElement) => (
@@ -57,9 +56,6 @@ describe('Header badge cleanup & exact Result CTA wording', () => {
 
     const cam = await render(wrap(<CaptureScreen onClose={jest.fn()} onCapture={jest.fn()} />));
     expect(cam.queryByTestId('camera-on-device-pill')).toBeNull();
-
-    const enc = await render(wrap(<VarietyInfoScreen selectedCrop="mango" />));
-    expect(within(enc.getByTestId('variety-info-top-cell')).queryByText(/Curated Local DB/i)).toBeNull();
 
     const clim = await render(
       wrap(

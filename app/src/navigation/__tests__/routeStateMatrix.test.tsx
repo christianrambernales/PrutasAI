@@ -19,7 +19,6 @@ const LIVE_ROUTES: ExhaustiveRouteName = {
   capture: true,
   captureResult: true,
   result: true,
-  varietyInfo: true,
   monitoring: true,
   settings: true,
   privacy: true,
@@ -40,7 +39,7 @@ test('Exhaustive tab matrix', () => {
 });
 
 test('Exhaustive route matrix', () => {
-  expect(Object.keys(LIVE_ROUTES)).toHaveLength(17);
+  expect(Object.keys(LIVE_ROUTES)).toHaveLength(16);
 });
 
 describe('Climate route states', () => {
@@ -122,53 +121,4 @@ describe('Climate route states', () => {
   });
 });
 
-describe('VarietyInfo route states', () => {
-  function renderVarietyInfo(
-    fruitKey: string,
-    customize: (shell: ReturnType<typeof makeShell>) => void,
-  ) {
-    let tree!: ReactTestRenderer;
-    const shell = makeShell();
-    customize(shell);
-    act(() => {
-      tree = renderer.create(<RouteBody shell={shell} route={{ name: 'varietyInfo', fruitKey }} />);
-    });
-    return { tree, text: textOf(tree.root), shell };
-  }
 
-  test('unknown/missing compiled content with safe Back action', () => {
-    const { text, tree, shell } = renderVarietyInfo('missing', s => {
-      s.data.fruits = [];
-      s.nav.back = jest.fn();
-    });
-    expect(text).toContain('Unknown fruit');
-    
-    act(() => {
-      findPressable(tree, 'Go back').props.onPress();
-    });
-    expect(shell.nav.back).toHaveBeenCalled();
-  });
-
-  test('known crop route wires selectedCrop, onSelectCrop, onScanCrop, and back', () => {
-    const { text, tree, shell } = renderVarietyInfo('papaya', s => {
-      s.data.fruits = [
-        { key: 'papaya', emoji: '🍈', nameEn: 'Papaya', nameFil: 'Papaya', varietyCount: 2 },
-      ];
-      s.nav.replace = jest.fn();
-      s.nav.push = jest.fn();
-      s.nav.back = jest.fn();
-    });
-    expect(text).toContain('Papaya');
-    expect(text).toContain('Growing conditions');
-    expect(text).not.toContain('Red Lady');
-
-    act(() => {
-      findPressable(tree, 'Banana').props.onPress();
-      findPressable(tree, 'Scan a fruit').props.onPress();
-      findPressable(tree, 'Go back').props.onPress();
-    });
-    expect(shell.nav.replace).toHaveBeenCalledWith({ name: 'varietyInfo', fruitKey: 'banana' });
-    expect(shell.nav.push).toHaveBeenCalledWith({ name: 'capture' });
-    expect(shell.nav.back).toHaveBeenCalled();
-  });
-});

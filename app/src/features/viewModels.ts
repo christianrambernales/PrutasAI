@@ -200,7 +200,7 @@ export type ModelState = 'ready' | 'missing' | 'checksum_mismatch';
 export interface ModelRow {
   id: string;
   /** Pipeline stage, as declared in models/manifest.json. */
-  stage: number;
+  stage?: number;
   /** Fruits explicitly covered by the source manifest entry. */
   fruits?: SupportedFruit[];
   state: ModelState;

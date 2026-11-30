@@ -76,7 +76,7 @@ import { CaptureResultScreen } from '../features/result/CaptureResultScreen';
 import { ResultScreen } from '../features/result/ResultScreen';
 import { PrivacyScreen } from '../features/settings/PrivacyScreen';
 import { TrashScreen } from '../features/trash/TrashScreen';
-import { VarietyInfoScreen } from '../features/varietyInfo/VarietyInfoScreen';
+
 import type { ScanGroup, ScanSummary } from '../features/viewModels';
 
 const noop = () => {};
@@ -287,10 +287,10 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
     });
   });
 
-  // 3. Unsupported fruit flow at 0.85 threshold & distance gating
-  describe('Test 3: Unsupported fruit flow (0.85 threshold) & distance gating', () => {
-    it('routes below 0.85 confidence or unsupported crop to unsupported-fruit with banana/mango/papaya only', async () => {
-      expect(FRUIT_CONFIDENCE_THRESHOLD).toBe(0.85);
+  // 3. Unsupported fruit flow at 0.90 threshold & distance gating
+  describe('Test 3: Unsupported fruit flow (0.90 threshold) & distance gating', () => {
+    it('routes below 0.90 confidence or unsupported crop to unsupported-fruit with banana/mango/papaya only', async () => {
+      expect(FRUIT_CONFIDENCE_THRESHOLD).toBe(0.9);
 
       const detecting = {
         ...initialScanMachineState(),
@@ -301,7 +301,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
       const lowConf = transitionScanState(detecting, {
         type: 'DETECTION_COMPLETE',
         fruit: 'mango',
-        fruitConfidence: 0.84,
+        fruitConfidence: 0.89,
         confidenceThreshold: FRUIT_CONFIDENCE_THRESHOLD,
         diseaseClass: 'anthracnose',
       });
@@ -318,7 +318,7 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
       const accepted = transitionScanState(detecting, {
         type: 'DETECTION_COMPLETE',
         fruit: 'mango',
-        fruitConfidence: 0.85,
+        fruitConfidence: 0.9,
         confidenceThreshold: FRUIT_CONFIDENCE_THRESHOLD,
         diseaseClass: 'anthracnose',
       });
@@ -1151,20 +1151,6 @@ describe('Section 10 Acceptance Suite (Tests 1-12)', () => {
       expect(screen.getByText('Anthracnose help')).toBeTruthy();
       expect(screen.getAllByText(/15 days left/i).length).toBeGreaterThanOrEqual(2);
       expect(EMOJI_RX.test(JSON.stringify(screen.toJSON()))).toBe(false);
-
-      // VarietyInfoScreen without varieties
-      await render(
-        <LanguageProvider language="EN">
-          <View style={{ width: 360 }}>
-            <VarietyInfoScreen selectedCrop="mango" onSelectCrop={noop} onBack={noop} />
-          </View>
-        </LanguageProvider>,
-      );
-      expect(screen.getByTestId('crop-encyclopedia-screen')).toBeTruthy();
-      const encyclopediaJson = JSON.stringify(screen.toJSON());
-      for (const variety of ['Carabao', 'Pico', 'Lakatan', 'Saba', 'Red Lady', 'Solo']) {
-        expect(encyclopediaJson).not.toContain(variety);
-      }
 
       // PrivacyScreen (5 cards) & plain-language About (ModelStatusView) without developer jargon
       await render(

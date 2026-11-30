@@ -1,4 +1,5 @@
 import {
+  DISEASE_CONFIDENCE_THRESHOLD,
   type DiseaseClassKey,
   FRUIT_CONFIDENCE_THRESHOLD,
   getTemplateForClass,
@@ -6,15 +7,29 @@ import {
   isValidClassForCrop,
   type SupportedCrop,
 } from '../../core/config/cropMatrix';
+import { computeLesionPercent } from '../../core/severity';
 
 export interface InferenceOutput {
   fruitKey: SupportedCrop | null;
   fruitConf: number | null;
   diseaseKey: DiseaseClassKey | null;
   diseaseConf: number | null;
-  bbox: { width: number; height: number } | null;
-  fruitBbox: { width: number; height: number } | null;
+  diseaseUncertain?: boolean;
+  bbox: { x?: number; y?: number; width: number; height: number } | null;
+  boxes?: Array<{ x: number; y: number; width: number; height: number }>;
+  fruitBbox: { x?: number; y?: number; width: number; height: number } | null;
   gradCamUri: string | null;
+}
+
+export function getInferenceLesionPercent(inf: InferenceOutput | null | undefined): number | null {
+  if (!inf) return null;
+  const boxes =
+    inf.boxes && inf.boxes.length > 0
+      ? inf.boxes
+      : inf.bbox
+        ? [{ x: inf.bbox.x ?? 0, y: inf.bbox.y ?? 0, width: inf.bbox.width, height: inf.bbox.height }]
+        : [];
+  return computeLesionPercent(boxes, inf.fruitBbox);
 }
 
 export type ScanPhase =
@@ -58,8 +73,10 @@ export type ScanMachineAction =
       confidenceThreshold?: number;
       diseaseClass?: DiseaseClassKey | string | null;
       diseaseConfidence?: number | null;
-      bbox?: { width: number; height: number } | null;
-      fruitBbox?: { width: number; height: number } | null;
+      diseaseConfidenceThreshold?: number;
+      bbox?: { x?: number; y?: number; width: number; height: number } | null;
+      boxes?: Array<{ x: number; y: number; width: number; height: number }>;
+      fruitBbox?: { x?: number; y?: number; width: number; height: number } | null;
       gradCamUri?: string | null;
     }
   | { type: 'DETECTION_FAILED'; error?: string }
@@ -153,6 +170,10 @@ function routeDetectionComplete(
           ? 'result-healthy'
           : 'error';
 
+  const diseaseConf = action.diseaseConfidence ?? null;
+  const diseaseThreshold = action.diseaseConfidenceThreshold ?? DISEASE_CONFIDENCE_THRESHOLD;
+  const diseaseUncertain = diseaseConf !== null && diseaseConf < diseaseThreshold;
+
   return {
     ...state,
     phase: nextPhase,
@@ -163,8 +184,10 @@ function routeDetectionComplete(
       fruitKey: fruit,
       fruitConf: conf,
       diseaseKey: diseaseClass,
-      diseaseConf: action.diseaseConfidence ?? null,
+      diseaseConf,
+      ...(diseaseUncertain ? { diseaseUncertain: true } : {}),
       bbox: action.bbox ?? null,
+      ...(action.boxes ? { boxes: action.boxes } : {}),
       fruitBbox: action.fruitBbox ?? null,
       gradCamUri: action.gradCamUri ?? null,
     },
@@ -255,14 +278,27 @@ export function transitionScanState(
           errorMessage: 'Unsupported fruit selection.',
         };
       }
+      const overridesResult =
+        state.phase === 'result-disease'
+        || state.phase === 'result-awareness'
+        || state.phase === 'result-healthy';
       const nextPhase: ScanPhase =
-        state.phase === 'unsupported-fruit' || state.phase === 'reviewing'
+        state.phase === 'unsupported-fruit' || state.phase === 'reviewing' || overridesResult
           ? 'no-model'
           : state.phase;
       return {
         ...state,
         phase: nextPhase,
         selectedFruit: action.fruit,
+        inference: overridesResult && state.inference
+          ? {
+              ...state.inference,
+              fruitKey: action.fruit,
+              diseaseKey: null,
+              diseaseConf: null,
+              diseaseUncertain: false,
+            }
+          : state.inference,
         errorMessage: null,
       };
     }
@@ -298,9 +334,9 @@ const PHASE_ACTIONS: Record<ScanPhase, AvailablePhaseActions> = {
   reviewing: { next: ['RUN_DETECTION', 'SAVE_SCAN'], back: 'DISCARD_SCAN' },
   detecting: { next: ['DETECTION_COMPLETE', 'DETECTION_FAILED'], back: 'DISCARD_SCAN' },
   'unsupported-fruit': { next: ['SELECT_MANUAL_FRUIT', 'RETAKE'], back: 'RETAKE' },
-  'result-disease': { next: ['SAVE_SCAN'], back: 'DISCARD_SCAN' },
-  'result-awareness': { next: ['SAVE_SCAN'], back: 'DISCARD_SCAN' },
-  'result-healthy': { next: ['SAVE_SCAN'], back: 'DISCARD_SCAN' },
+  'result-disease': { next: ['SAVE_SCAN', 'SELECT_MANUAL_FRUIT'], back: 'DISCARD_SCAN' },
+  'result-awareness': { next: ['SAVE_SCAN', 'SELECT_MANUAL_FRUIT'], back: 'DISCARD_SCAN' },
+  'result-healthy': { next: ['SAVE_SCAN', 'SELECT_MANUAL_FRUIT'], back: 'DISCARD_SCAN' },
   'no-model': { next: ['SAVE_SCAN', 'SELECT_MANUAL_FRUIT'], back: 'DISCARD_SCAN' },
   error: { next: ['RETAKE', 'RUN_DETECTION'], back: 'BACK' },
 };

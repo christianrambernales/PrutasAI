@@ -29,7 +29,7 @@ export interface UnsupportedFruitScreenProps {
 }
 
 /**
- * Recovery screen shown when fruit confidence is below 85% or the crop is not
+ * Recovery screen shown when fruit confidence is below 90% or the crop is not
  * Banana, Mango, or Papaya. Restores `GreenTopCell` / `FrostedCard` / `BtnForestFull` /
  * `BtnOutline` chrome while keeping Banana/Mango/Papaya-only selection (zero varieties,
  * zero emojis, justified body copy).

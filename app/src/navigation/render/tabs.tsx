@@ -90,7 +90,7 @@ export function TabBody({ shell, tab }: { shell: Shell; tab: TabKey }) {
             dispatchApp({ type: 'setLanguage', language: app.language === 'EN' ? 'FIL' : 'EN' })
           }
           onScan={() => push({ name: 'capture' })}
-          onOpenFruit={fruitKey => push({ name: 'varietyInfo', fruitKey })}
+          onOpenFruit={() => push({ name: 'capture' })}
           onOpenScan={scanId =>
             scanId === 'demo-sample'
               ? push({ name: 'result', scanId: 'demo-sample' })

@@ -40,17 +40,18 @@ describe('Scan state machine (P0-1, P0-2, P0-5)', () => {
     expect(next.phase).toBe('detecting');
   });
 
-  it('transitions to unsupported-fruit when fruit confidence is below 85% or fruit is unsupported', () => {
+  it('transitions to unsupported-fruit when fruit confidence is below 90% or fruit is unsupported', () => {
     const detecting = { ...initialScanMachineState(), phase: 'detecting' as const, stagedUri: 'file:///test.jpg' };
     const belowThreshold = transitionScanState(detecting, {
       type: 'DETECTION_COMPLETE',
       fruit: 'mango',
-      fruitConfidence: 0.84,
+      fruitConfidence: 0.89,
       confidenceThreshold: FRUIT_CONFIDENCE_THRESHOLD,
       diseaseClass: 'anthracnose',
     });
     expect(belowThreshold.phase).toBe('unsupported-fruit');
     expect(belowThreshold.selectedFruit).toBeNull();
+    expect(belowThreshold.inference?.fruitConf).toBe(0.89);
 
     const unsupportedCrop = transitionScanState(detecting, {
       type: 'DETECTION_COMPLETE',
@@ -70,7 +71,7 @@ describe('Scan state machine (P0-1, P0-2, P0-5)', () => {
     expect(nullFruit.phase).toBe('unsupported-fruit');
   });
 
-  it('routes supported detections (>= 85%) to result-disease, result-awareness, or result-healthy per matrix', () => {
+  it('routes supported detections (>= 90%) to result-disease, result-awareness, or result-healthy per matrix', () => {
     const detecting = { ...initialScanMachineState(), phase: 'detecting' as const, stagedUri: 'file:///test.jpg' };
 
     const awareness = transitionScanState(detecting, {
@@ -87,22 +88,43 @@ describe('Scan state machine (P0-1, P0-2, P0-5)', () => {
     const disease = transitionScanState(detecting, {
       type: 'DETECTION_COMPLETE',
       fruit: 'papaya',
-      fruitConfidence: 0.85,
+      fruitConfidence: 0.9,
       confidenceThreshold: FRUIT_CONFIDENCE_THRESHOLD,
       diseaseClass: 'ring_spot',
       diseaseConfidence: 0.91,
     });
     expect(disease.phase).toBe('result-disease');
     expect(disease.inference?.diseaseConf).toBe(0.91);
+    expect(disease.inference?.diseaseUncertain).toBeUndefined();
+
+    const uncertainDisease = transitionScanState(detecting, {
+      type: 'DETECTION_COMPLETE',
+      fruit: 'papaya',
+      fruitConfidence: 0.95,
+      confidenceThreshold: FRUIT_CONFIDENCE_THRESHOLD,
+      diseaseClass: 'ring_spot',
+      diseaseConfidence: 0.79,
+    });
+    expect(uncertainDisease.phase).toBe('result-disease');
+    expect(uncertainDisease.inference?.diseaseUncertain).toBe(true);
 
     const healthy = transitionScanState(detecting, {
       type: 'DETECTION_COMPLETE',
       fruit: 'banana',
-      fruitConfidence: 0.88,
+      fruitConfidence: 0.93,
       confidenceThreshold: FRUIT_CONFIDENCE_THRESHOLD,
       diseaseClass: 'healthy',
     });
     expect(healthy.phase).toBe('result-healthy');
+
+    const overridden = transitionScanState(healthy, {
+      type: 'SELECT_MANUAL_FRUIT',
+      fruit: 'mango',
+    });
+    expect(overridden.phase).toBe('no-model');
+    expect(overridden.selectedFruit).toBe('mango');
+    expect(overridden.inference?.fruitKey).toBe('mango');
+    expect(overridden.inference?.diseaseKey).toBeNull();
   });
 
   it('transitions to error when disease class is invalid for the detected crop or missing', () => {

@@ -21,8 +21,11 @@ export type DiseaseClassKey =
 
 export type ResultTemplateKind = 'disease' | 'awareness' | 'healthy';
 
-/** Minimum Stage-1 fruit verifier confidence required before disease analysis proceeds. */
-export const FRUIT_CONFIDENCE_THRESHOLD = 0.85;
+/** Minimum fruit detector confidence required before disease analysis proceeds. */
+export const FRUIT_CONFIDENCE_THRESHOLD = 0.9;
+
+/** Minimum disease detector confidence required before presenting a disease result. */
+export const DISEASE_CONFIDENCE_THRESHOLD = 0.8;
 
 /** Exact per-crop disease class scope from Thesis Table 3.3.6. */
 export const CROP_DISEASE_MATRIX: Record<SupportedCrop, readonly DiseaseClassKey[]> = {

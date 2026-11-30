@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { CameraType, CameraView, FlashMode, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,13 +26,15 @@ import {
   useT,
 } from '../../ui';
 import { CaptureScreen } from './CaptureScreen';
-import type {
-  BlurStatus,
-  DistanceStatus,
-  LightingStatus,
-  ScanMachineState,
+import {
+  type BlurStatus,
+  type DistanceStatus,
+  getInferenceLesionPercent,
+  type LightingStatus,
+  type ScanMachineState,
 } from './scanStateMachine';
 import { UnsupportedFruitScreen } from './UnsupportedFruitScreen';
+import { ResultScreen } from '../result/ResultScreen';
 
 export interface CameraCaptureProps {
   onClose: () => void;
@@ -216,6 +218,107 @@ export function CameraCapture({
         return t.fruitPapaya;
     }
   };
+
+  if (scanState?.phase === 'detecting') {
+    return (
+      <View
+        testID="scan-detecting-screen"
+        style={[styles.reviewRoot, { paddingTop: insets.top + SPACING.sm }]}
+      >
+        <ScrollView
+          contentContainerStyle={[
+            styles.reviewContent,
+            { paddingBottom: insets.bottom + SPACING.lg },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <GreenTopCell
+            title={t.titleCapture}
+            subtitle={t.photoStaysHere}
+            badge={{ label: t.captureOnDeviceBadge, variant: 'offline' }}
+          />
+          <FrostedCard accentBorder="forest">
+            <Col gap={SPACING.md} align="center">
+              <ActivityIndicator size="large" color={COLORS.primary} />
+              <AppText variant="heading" center allowFontScaling>
+                Analyzing photo on device...
+              </AppText>
+              <AppText variant="secondary" color={COLORS.textSecondary} center allowFontScaling>
+                {t.photoStaysHere}
+              </AppText>
+            </Col>
+          </FrostedCard>
+          <BtnOutline label={t.retakePhoto} onPress={handleRetake} />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (
+    scanState &&
+    (scanState.phase === 'result-disease' ||
+      scanState.phase === 'result-awareness' ||
+      scanState.phase === 'result-healthy') &&
+    scanState.inference
+  ) {
+    const inf = scanState.inference;
+    return (
+      <View testID="scan-result-live-screen" style={styles.reviewRoot}>
+        <ResultScreen
+          cropKey={inf.fruitKey}
+          diseaseKey={inf.diseaseKey}
+          cropConfidencePct={inf.fruitConf !== null ? Math.round(inf.fruitConf * 100) : null}
+          lesionPercent={getInferenceLesionPercent(inf)}
+          photoUri={scanState.stagedUri}
+          gradCamUri={inf.gradCamUri}
+          bbox={
+            inf.bbox
+              ? {
+                  x: inf.bbox.x ?? 0.2,
+                  y: inf.bbox.y ?? 0.2,
+                  width: inf.bbox.width,
+                  height: inf.bbox.height,
+                }
+              : null
+          }
+          boxes={inf.boxes ?? null}
+          onSave={onSaveScan && !scanState.savedScanId ? () => void handleSave() : undefined}
+          onDiscard={onDiscardScan ? () => void handleDiscard() : undefined}
+          onRetake={handleRetake}
+          onBack={handleRetake}
+        />
+        {onSelectManualFruit ? (
+          <View style={[styles.overrideBar, { paddingBottom: insets.bottom + SPACING.sm }]}>
+            <AppText variant="badge" color={COLORS.textSecondary}>
+              {t.selectFruitLabel}:
+            </AppText>
+            <Row gap={SPACING.xs}>
+              {SUPPORTED_CROPS.map((crop) => {
+                const active = inf.fruitKey === crop;
+                return (
+                  <Pressable
+                    key={crop}
+                    testID={`result-override-${crop}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => onSelectManualFruit(crop)}
+                    style={[styles.overrideChip, active && styles.overrideChipActive]}
+                  >
+                    <AppText
+                      variant="badge"
+                      color={active ? COLORS.primary : COLORS.text}
+                    >
+                      {cropLabel(crop)}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </Row>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   if (scanState?.phase === 'unsupported-fruit') {
     return (
@@ -638,5 +741,27 @@ const styles = StyleSheet.create({
   },
   justifiedText: {
     textAlign: 'justify',
+  },
+  overrideBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.leafBorder,
+    backgroundColor: COLORS.cardSurface,
+  },
+  overrideChip: {
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.leafBorder,
+    backgroundColor: COLORS.background,
+  },
+  overrideChipActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primarySurface,
   },
 });

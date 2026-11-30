@@ -5,17 +5,7 @@ import { parseModelContract } from './model-contract.mjs';
 const FRUITS = ['banana', 'mango', 'papaya'];
 const ROLE_FRUITS = {
   fruit_detector: FRUITS,
-  variety_banana: ['banana'],
-  variety_mango: ['mango'],
-  variety_papaya: ['papaya'],
   disease_detector: FRUITS,
-};
-const ROLE_STAGES = {
-  fruit_detector: 1,
-  variety_banana: 2,
-  variety_mango: 2,
-  variety_papaya: 2,
-  disease_detector: 3,
 };
 
 // These deliberately synthetic values exist only to exercise the contract.
@@ -24,7 +14,6 @@ const ROLE_STAGES = {
 function entryFor(id, suffix = 'test-fixture') {
   return {
     id,
-    stage: ROLE_STAGES[id],
     file: `${id}_${suffix}.tflite`,
     version: 'fixture-version-1',
     sha256: 'a'.repeat(64),
@@ -81,7 +70,7 @@ test('accepts the empty model-free source manifest and empty approval registry',
   assert.deepEqual(result, { manifest_version: 1, models: [] });
 });
 
-test('accepts each of the five explicit role IDs with its fruit applicability', () => {
+test('accepts the two explicit role IDs with their fruit applicability', () => {
   const entries = Object.keys(ROLE_FRUITS).map(id => entryFor(id));
   const { manifest, approvals } = contractFor(entries);
 
@@ -105,12 +94,12 @@ test('rejects an unknown role ID and unknown fruit with named errors', () => {
   assertCode('UNKNOWN_FRUIT', unknownFruitContract.manifest, unknownFruitContract.approvals);
 });
 
-test('requires fruit-specific variety roles to declare only their supported fruit', () => {
-  const entry = entryFor('variety_banana');
-  entry.fruits = ['mango'];
+test('rejects legacy variety_* role IDs as unknown roles', () => {
+  const entry = entryFor('fruit_detector');
+  entry.id = 'variety_banana';
   const { manifest, approvals } = contractFor([entry]);
 
-  assertCode('ROLE_FRUIT_MISMATCH', manifest, approvals);
+  assertCode('UNKNOWN_ROLE', manifest, approvals);
 });
 
 test('rejects unsafe filenames and non-tflite basenames before any file access', () => {

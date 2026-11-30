@@ -41,12 +41,10 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       const text = textOf(tree.root);
       expect(text).toContain(t.aboutTitle);
       expect(text).toContain(t.aboutPlainSummary);
-      expect(text).toContain(t.aboutNoModelsReadyPlain);
       expect(text).toContain(t.aboutHowItWorksTitle);
       expect(text).toContain(t.pipelineStage1Title);
-      expect(text).toContain(t.pipelineStage2Title);
       expect(text).toContain(t.pipelineStage3Title);
-      expect(text).toContain(t.modelNoWeights);
+      expect(text).toContain(t.modelWeightsReady);
       expect(text).not.toContain('Ready to diagnose');
       expect(text).not.toMatch(/\b(YOLO|ONNX|TFLite|SQLite|MobileNet|manifest|weights)\b/i);
 
@@ -66,7 +64,7 @@ describe('Redesign Supporting States (Stage 11 & Prototype v2 1:1 Alignment)', (
       expect(text).toContain(t.aboutTitle);
       expect(text).toContain(t.aboutPlainSummary);
       expect(text).toContain(t.aboutHowItWorksTitle);
-      expect(text).toContain(t.modelNoWeights);
+      expect(text).toContain(t.modelWeightsReady);
     });
 
     it('renders empty declared models truthfully in ModelStatusView fixture', () => {

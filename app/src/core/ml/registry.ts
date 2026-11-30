@@ -13,7 +13,7 @@ export type ModelState = 'ready' | 'missing' | 'checksum_mismatch';
 
 export interface ModelStatus {
   id: string;
-  stage: number;
+  stage?: number;
   state: ModelState;
   source: 'bundled' | 'device' | null;
   version: string | null;
@@ -40,18 +40,12 @@ export interface ModelRegistry {
 
 const FRUITS: SupportedFruit[] = ['banana', 'mango', 'papaya'];
 const ROLE_IDS: ModelRoleId[] = [
-  'fruit_detector', 'variety_banana', 'variety_mango', 'variety_papaya', 'disease_detector',
+  'fruit_detector', 'disease_detector',
 ];
 
-function varietyRoleForFruit(fruit: SupportedFruit): ModelRoleId {
-  return `variety_${fruit}` as ModelRoleId;
-}
-
 function roleAppliesToFruit(entry: ModelEntry, fruit: SupportedFruit): boolean {
-  if (entry.id === 'fruit_detector' || entry.id === 'disease_detector') {
-    return entry.fruits?.includes(fruit) === true;
-  }
-  return entry.id === varietyRoleForFruit(fruit) && entry.fruits?.includes(fruit) === true;
+  return (entry.id === 'fruit_detector' || entry.id === 'disease_detector')
+    && entry.fruits?.includes(fruit) === true;
 }
 
 function hasSameFruits(source: ModelEntry, generated: VerifiedModels['models'][number]): boolean {
@@ -106,7 +100,7 @@ function resolveOne(
   if (!generated) {
     return invalidStatus(entry, 'missing', 'Generated verification metadata has no record for this role.');
   }
-  if (!isKnownRole(entry.id) || generated.id !== entry.id || generated.stage !== entry.stage) {
+  if (!isKnownRole(entry.id) || generated.id !== entry.id) {
     return invalidStatus(entry, 'checksum_mismatch', 'Generated role metadata does not match the source manifest.');
   }
   if (generated.file !== entry.file || generated.version !== entry.version || !hasSameFruits(entry, generated)) {
@@ -150,7 +144,7 @@ function projectFruit(
   manifest: Manifest,
   statuses: ModelStatus[],
 ): FruitModelProjection {
-  const roleChain: ModelRoleId[] = ['fruit_detector', varietyRoleForFruit(fruit), 'disease_detector'];
+  const roleChain: ModelRoleId[] = ['fruit_detector', 'disease_detector'];
   const isValidated = (role: ModelRoleId) => manifest.models.some((entry, index) =>
     entry.id === role && roleAppliesToFruit(entry, fruit) && statuses[index]?.state === 'ready',
   );
@@ -195,7 +189,7 @@ export function pipelineDepth(_statuses: ModelStatus[]): 0 {
  * contract in `scripts/model-contract.mjs` and existing status tests.
  */
 export const THESIS_MODEL_STAGE_IDS: readonly ThesisPipelineStageId[] = [
-  'fruit_verifier',
+  'fruit_detector',
   'disease_detector',
 ];
 

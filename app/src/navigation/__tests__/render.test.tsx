@@ -106,18 +106,6 @@ test('the chat tab passes localized in-scope EN and FIL suggestions without vari
   }
 });
 
-test('a route title names the fruit for a variety-info route', () => {
-  const t = strings('EN');
-  const fruits = [{
-    key: 'mango', nameEn: 'Mango', nameFil: 'Mangga', emoji: '🥭',
-    varietyCount: 3, scanCount: 0,
-  }];
-  expect(routeTitle({ name: 'varietyInfo', fruitKey: 'mango' }, t, fruits as never))
-    .toContain('Mango');
-  expect(routeTitle({ name: 'varietyInfo', fruitKey: 'mango' }, strings('FIL'), fruits as never, 'FIL'))
-    .toBe('Mangga');
-});
-
 test('the settings route renders without mounting the navigator', () => {
   expect(renderRoute({ name: 'settings' })).toContain('AI assistant');
 });
@@ -189,7 +177,7 @@ test('home renders empty recent scans state when no scans exist', () => {
 test('fresh truthful result adapters browse crop knowledge and start monitoring', () => {
   let tree!: ReactTestRenderer;
   const shell = makeShell();
-  shell.nav.push = jest.fn();
+  shell.nav.selectTab = jest.fn();
   shell.nav.replace = jest.fn();
   act(() => {
     tree = renderer.create(
@@ -201,9 +189,7 @@ test('fresh truthful result adapters browse crop knowledge and start monitoring'
     findPressable(tree, 'Browse Crop Knowledge').props.onPress();
     findPressable(tree, 'Start observation monitoring').props.onPress();
   });
-  expect(shell.nav.push).toHaveBeenCalledWith({
-    name: 'varietyInfo', fruitKey: 'mango',
-  });
+  expect(shell.nav.selectTab).toHaveBeenCalledWith('home');
   expect(shell.nav.replace).toHaveBeenCalledWith({
     name: 'monitoring', sessionId: 'scan-1',
   });
@@ -230,7 +216,7 @@ test('photo-review Back restores the result summary for the same stable scan', (
 test('stored scan guidance uses the known fruit and monitoring routes directly to the scan session', () => {
   let tree!: ReactTestRenderer;
   const shell = makeShell();
-  shell.nav.push = jest.fn();
+  shell.nav.selectTab = jest.fn();
   shell.nav.replace = jest.fn();
   insertScan(shell.data.db, {
     uuid: 'scan-1', imageUri: 'file:///owned/mango.jpg', createdAt: '2026-09-22T09:15:00.000Z',
@@ -244,7 +230,7 @@ test('stored scan guidance uses the known fruit and monitoring routes directly t
   act(() => {
     findPressable(tree, 'Browse Crop Knowledge').props.onPress();
   });
-  expect(shell.nav.push).toHaveBeenCalledWith({ name: 'varietyInfo', fruitKey: 'mango' });
+  expect(shell.nav.selectTab).toHaveBeenCalledWith('home');
 
   act(() => {
     findPressable(tree, 'Start observation monitoring').props.onPress();
@@ -336,40 +322,4 @@ test('activeNavKey maps active routes to BottomNav keys', () => {
   expect(activeNavKey('account', { name: 'history' })).toBe('home');
   expect(activeNavKey('account', { name: 'climate' })).toBe('home');
   expect(activeNavKey('account', { name: 'locationPicker' })).toBe('home');
-  expect(activeNavKey('account', { name: 'varietyInfo', fruitKey: 'mango' })).toBe('home');
-});
-
-test('varietyInfo route renders distinct Banana and Papaya crop profiles in EN and FIL without Mango override', () => {
-  const { LanguageProvider } = require('../../ui');
-
-  for (const lang of ['EN', 'FIL'] as const) {
-    let bananaTree!: ReactTestRenderer;
-    act(() => {
-      bananaTree = renderer.create(
-        <LanguageProvider language={lang}>
-          <RouteBody route={{ name: 'varietyInfo', fruitKey: 'banana' }} shell={makeShell()} />
-        </LanguageProvider>,
-      );
-    });
-    const bananaText = textOf(bananaTree.root);
-    expect(bananaText).toContain('26–30 °C');
-    expect(bananaText).toContain('1,800–2,500 mm');
-    expect(bananaText).toContain('5.5–7.0');
-    expect(bananaText).toContain('pH');
-    expect(bananaText).not.toContain('1,000–2,000 mm');
-
-    let papayaTree!: ReactTestRenderer;
-    act(() => {
-      papayaTree = renderer.create(
-        <LanguageProvider language={lang}>
-          <RouteBody route={{ name: 'varietyInfo', fruitKey: 'papaya' }} shell={makeShell()} />
-        </LanguageProvider>,
-      );
-    });
-    const papayaText = textOf(papayaTree.root);
-    expect(papayaText).toContain('1,200–1,800 mm');
-    expect(papayaText).toContain('6.0–6.8');
-    expect(papayaText).toContain('pH');
-    expect(papayaText).not.toContain('1,000–2,000 mm');
-  }
 });

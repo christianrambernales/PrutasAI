@@ -1,4 +1,7 @@
-import { FRUIT_CONFIDENCE_THRESHOLD } from '../config/cropMatrix';
+import {
+  DISEASE_CONFIDENCE_THRESHOLD,
+  FRUIT_CONFIDENCE_THRESHOLD,
+} from '../config/cropMatrix';
 
 /**
  * Legacy build-contract role IDs preserved for backward compatibility with
@@ -10,28 +13,16 @@ import { FRUIT_CONFIDENCE_THRESHOLD } from '../config/cropMatrix';
  */
 export const MODEL_ROLE_IDS = [
   'fruit_detector',
-  'variety_banana',
-  'variety_mango',
-  'variety_papaya',
   'disease_detector',
 ] as const;
 
 export type ModelRoleId = typeof MODEL_ROLE_IDS[number];
 export type SupportedFruit = 'banana' | 'mango' | 'papaya';
-export type ModelStage = 1 | 2 | 3;
+export type ModelStage = 1 | 2;
 
-/**
- * Active Thesis 2 pipeline stages (C2, C10):
- * 1. `fruit_verifier` (0.85 confidence gate, no variety head)
- * 2. `disease_detector` (scoped to Table 3.3.6 classes per crop)
- * 3. `grad_cam` (explainability heatmap overlay)
- * 4. `severity_rules` (lesion-to-fruit area grading: mild / moderate / severe)
- */
 export const THESIS_PIPELINE_STAGE_IDS = [
-  'fruit_verifier',
+  'fruit_detector',
   'disease_detector',
-  'grad_cam',
-  'severity_rules',
 ] as const;
 
 export type ThesisPipelineStageId = typeof THESIS_PIPELINE_STAGE_IDS[number];
@@ -49,15 +40,15 @@ export interface ThesisPipelineStage {
 
 export const THESIS_PIPELINE_STAGES: readonly ThesisPipelineStage[] = [
   {
-    id: 'fruit_verifier',
+    id: 'fruit_detector',
     order: 1,
     kind: 'model',
-    titleEn: 'Fruit Verifier',
+    titleEn: 'Fruit Detector',
     titleFil: 'Tagapagsuri ng Prutas',
     descriptionEn:
-      'Confirms whether the photo shows banana, mango, or papaya using an 85% confidence gate before disease screening.',
+      'Confirms whether the photo shows banana, mango, or papaya using a 90% confidence gate before disease screening.',
     descriptionFil:
-      'Tinitiyak kung saging, mangga, o papaya ang nasa larawan gamit ang 85% confidence gate bago ang pagsusuri ng sakit.',
+      'Tinitiyak kung saging, mangga, o papaya ang nasa larawan gamit ang 90% confidence gate bago ang pagsusuri ng sakit.',
     confidenceThreshold: FRUIT_CONFIDENCE_THRESHOLD,
   },
   {
@@ -67,31 +58,10 @@ export const THESIS_PIPELINE_STAGES: readonly ThesisPipelineStage[] = [
     titleEn: 'Disease Detector',
     titleFil: 'Tagatukoy ng Sakit',
     descriptionEn:
-      'Screens verified fruit photos against the Table 3.3.6 disease classes for that crop without variety classification.',
+      'Screens verified fruit photos against the supported disease classes for that crop using an 80% confidence gate.',
     descriptionFil:
-      'Sinusuri ang napatunayang larawan ng prutas laban sa mga sakit sa Table 3.3.6 nang walang pag-uuri ng barayti.',
-  },
-  {
-    id: 'grad_cam',
-    order: 3,
-    kind: 'explainability',
-    titleEn: 'Grad-CAM Heatmap',
-    titleFil: 'Grad-CAM Heatmap',
-    descriptionEn:
-      'Highlights the visual regions on the fruit that influenced the screening output.',
-    descriptionFil:
-      'Ipinapakita ang mga bahagi ng prutas na nakaapekto sa resulta ng pagsusuri.',
-  },
-  {
-    id: 'severity_rules',
-    order: 4,
-    kind: 'rule',
-    titleEn: 'Severity Rules',
-    titleFil: 'Panuntunan sa Kalubhaan',
-    descriptionEn:
-      'Grades lesion-to-fruit area ratio into Mild (< 15%), Moderate (15–40%), or Severe (> 40%).',
-    descriptionFil:
-      'Binubukod ang lawak ng sugat kumpara sa prutas bilang Mild (< 15%), Moderate (15–40%), o Severe (> 40%).',
+      'Sinusuri ang napatunayang larawan ng prutas laban sa mga sinusuportahang sakit para sa pananim na iyon gamit ang 80% confidence gate.',
+    confidenceThreshold: DISEASE_CONFIDENCE_THRESHOLD,
   },
 ] as const;
 export type TensorDType =
@@ -128,7 +98,7 @@ export interface ModelSignature {
 
 export interface ModelEntry {
   id: string;
-  stage: number;
+  stage?: number;
   file: string;
   sha256: string;
   version: string;
@@ -140,7 +110,7 @@ export interface ModelEntry {
 /** Strict source-manifest type accepted by scripts/model-contract.mjs. */
 export interface SourceModelEntry extends Omit<ModelEntry, 'fruits'> {
   id: ModelRoleId;
-  stage: ModelStage;
+  stage?: ModelStage;
   fruits: SupportedFruit[];
 }
 
@@ -181,7 +151,7 @@ export interface Manifest {
 /** Build output from scripts/sync-models.mjs; this proves artifact validation only. */
 export interface VerifiedModelMetadata {
   id: string;
-  stage: number;
+  stage?: number;
   file: string;
   version: string;
   sha256: string;
@@ -194,4 +164,16 @@ export interface VerifiedModels {
   validation_status: string;
   inference_status: string;
   models: VerifiedModelMetadata[];
+}
+
+/**
+ * Returns the configured min_confidence threshold for a model role from the
+ * manifest, falling back to the app default (90% fruit, 80% disease).
+ */
+export function getModelMinConfidence(manifest: Manifest, roleId: ModelRoleId): number {
+  const entry = manifest.models.find(model => model.id === roleId);
+  if (entry && typeof entry.min_confidence === 'number' && Number.isFinite(entry.min_confidence)) {
+    return entry.min_confidence;
+  }
+  return roleId === 'fruit_detector' ? FRUIT_CONFIDENCE_THRESHOLD : DISEASE_CONFIDENCE_THRESHOLD;
 }

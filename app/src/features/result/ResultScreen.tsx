@@ -45,6 +45,7 @@ export interface ResultScreenProps {
   photoUri?: string | null;
   gradCamUri?: string | null;
   bbox?: BoundingBox | null;
+  boxes?: BoundingBox[] | null;
   isOnline?: boolean;
   expertReviewStatus?: ReviewStatus | null;
   expert_review_status?: ReviewStatus | null;
@@ -228,6 +229,7 @@ export function ResultScreen(props: ResultScreenProps) {
     photoUri,
     gradCamUri,
     bbox,
+    boxes,
     isOnline = false,
     isSample = false,
     cropConfidencePct = null,
@@ -591,6 +593,7 @@ export function ResultScreen(props: ResultScreenProps) {
         imageUri={photoUri ?? ''}
         gradCamUri={gradCamUri ?? null}
         bbox={bbox ?? null}
+        boxes={boxes ?? null}
         showHeatmap={showHeatmap}
         onToggleHeatmap={setShowHeatmap}
         imageAccessibilityLabel={copy.title}

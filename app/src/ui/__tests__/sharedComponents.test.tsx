@@ -358,7 +358,29 @@ describe('Shared accessible components (Deliverable 4)', () => {
 
     await fireEvent.press(toggle);
     expect(screen.getByTestId('heatmap-layer')).toBeTruthy();
+    expect(screen.queryByTestId('heatmap-bbox')).toBeNull();
     expect(screen.getByRole('switch', { name: 'Toggle heatmap overlay' }).props.accessibilityState.checked).toBe(true);
+  });
+
+  it('renders multiple lesion bounding boxes when Grad-CAM is off and hides them when on', async () => {
+    await render(
+      <LanguageProvider language="EN">
+        <HeatmapOverlay
+          imageUri="file:///fruit.jpg"
+          gradCamUri="file:///heatmap.png"
+          boxes={[
+            { x: 0.1, y: 0.2, width: 0.2, height: 0.2 },
+            { x: 0.5, y: 0.4, width: 0.15, height: 0.15 },
+          ]}
+        />
+      </LanguageProvider>,
+    );
+    expect(screen.getByTestId('heatmap-bbox')).toBeTruthy();
+    expect(screen.getByTestId('heatmap-bbox-1')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('switch', { name: 'Toggle heatmap overlay' }));
+    expect(screen.queryByTestId('heatmap-bbox')).toBeNull();
+    expect(screen.queryByTestId('heatmap-bbox-1')).toBeNull();
   });
 
   it('toggles RainfallChartWithTable between chart and accessible table view and supports bar callouts', async () => {

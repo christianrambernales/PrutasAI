@@ -22,7 +22,7 @@ test('reachable model status route uses the selected language and never offers d
 
   expect(content).toContain('Tungkol sa PrutasAI');
   expect(content).toContain('Paano Gumagana ang Pagsusuri');
-  expect(content).toContain('Hindi naka-install');
+  expect(content).toContain('Handa');
   expect(content).not.toContain('Mag-import ng file ng modelo');
   expect(content).not.toMatch(/SQLite|ONNX|TFLite|YOLO|MobileNet|manifest/i);
   expect(content).not.toMatch(/diagnos(?:is|tic)/i);

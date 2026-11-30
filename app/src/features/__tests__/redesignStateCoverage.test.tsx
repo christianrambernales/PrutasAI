@@ -197,17 +197,6 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
     expect(text).toMatch(/Use Device GPS|Use my location/i);
   });
 
-  test('Screen 10 (Variety Info): displays variety-free crop details with thresholds and diseases', () => {
-    const text = renderRoute({ name: 'varietyInfo', fruitKey: 'mango' }, shell => {
-      shell.data.fruits = [{ key: 'mango', nameEn: 'Mango', nameFil: 'Mangga', varietyCount: 2, emoji: '' }];
-    });
-    expect(text).toContain('General profiles cover Banana, Mango, and Papaya only.');
-    expect(text).toMatch(/Agronomic Thresholds|Growing conditions/i);
-    expect(text).toContain('Diseases');
-    expect(text).not.toContain('Carabao');
-    expect(text).not.toContain('Lakatan');
-  });
-
   test('Screen 11 (Chat / Assistant): renders safety disclaimer, greeting, and message composer', () => {
     const text = renderTab('chat');
     expect(text).toContain('Assistant');
@@ -260,7 +249,7 @@ describe('Redesign Prototype v2: 19 Screen Coverage & Truthful State Degradation
     const text = renderRoute({ name: 'modelStatus' });
     expect(text).toContain('About PrutasAI');
     expect(text).toContain('How Checks Work');
-    expect(text).toContain('Not installed');
+    expect(text).toContain('Ready');
     expect(text).not.toMatch(/SQLite|ONNX|TFLite|YOLO|MobileNet|manifest/i);
   });
 

@@ -4,20 +4,14 @@ import type { ModelRoleId, SupportedFruit } from '../../ml/manifest';
 
 const FRUITS: SupportedFruit[] = ['banana', 'mango', 'papaya'];
 const ROLES: ModelRoleId[] = [
-  'fruit_detector', 'variety_banana', 'variety_mango', 'variety_papaya', 'disease_detector',
+  'fruit_detector', 'disease_detector',
 ];
 const STAGE: Record<ModelRoleId, number> = {
   fruit_detector: 1,
-  variety_banana: 2,
-  variety_mango: 2,
-  variety_papaya: 2,
-  disease_detector: 3,
+  disease_detector: 2,
 };
 const ROLE_FRUITS: Record<ModelRoleId, SupportedFruit[]> = {
   fruit_detector: FRUITS,
-  variety_banana: ['banana'],
-  variety_mango: ['mango'],
-  variety_papaya: ['papaya'],
   disease_detector: FRUITS,
 };
 
@@ -61,20 +55,20 @@ test('build-validated files never produce scan or diagnosis availability wording
   expect(result.inferenceVerified).toBe(false);
   expect(copy).not.toMatch(/scan.{0,20}available|available.{0,20}scan|diagnos/);
   expect(result.fruits.banana.prerequisiteValidatedRoles).toEqual([
-    'fruit_detector', 'variety_banana', 'disease_detector',
+    'fruit_detector', 'disease_detector',
   ]);
   expect(result.fruits.mango.prerequisiteValidatedRoles).toEqual([
-    'fruit_detector', 'variety_mango', 'disease_detector',
+    'fruit_detector', 'disease_detector',
   ]);
   expect(result.fruits.papaya.prerequisiteValidatedRoles).toEqual([
-    'fruit_detector', 'variety_papaya', 'disease_detector',
+    'fruit_detector', 'disease_detector',
   ]);
 });
 
-test('status keeps a banana-only head separate from mango and papaya', () => {
-  const result = capabilityFor(['fruit_detector', 'variety_banana']);
+test('status keeps fruit_detector prerequisite separate when disease_detector is missing', () => {
+  const result = capabilityFor(['fruit_detector']);
 
-  expect(result.fruits.banana.prerequisiteValidatedRoles).toEqual(['fruit_detector', 'variety_banana']);
+  expect(result.fruits.banana.prerequisiteValidatedRoles).toEqual(['fruit_detector']);
   expect(result.fruits.mango.prerequisiteValidatedRoles).toEqual(['fruit_detector']);
   expect(result.fruits.papaya.prerequisiteValidatedRoles).toEqual(['fruit_detector']);
 });

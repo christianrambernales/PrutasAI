@@ -1,7 +1,7 @@
 import React from 'react';
 import { bundledModels } from '../../core/ml/bundledModels';
 import manifest from '../../core/ml/manifest.json';
-import type { Manifest } from '../../core/ml/manifest';
+import type { Manifest, VerifiedModels } from '../../core/ml/manifest';
 import verifiedModels from '../../core/ml/verifiedModels.json';
 import { resolveModelRegistry } from '../../core/ml/registry';
 import { strings, type Language } from '../../ui/i18n/strings';
@@ -19,7 +19,7 @@ export interface ModelStatusScreenProps {
  */
 export function ModelStatusScreen({ language = 'EN', onBack }: ModelStatusScreenProps) {
   const sourceManifest = manifest as Manifest;
-  const registry = resolveModelRegistry(sourceManifest, bundledModels, verifiedModels);
+  const registry = resolveModelRegistry(sourceManifest, bundledModels, verifiedModels as VerifiedModels);
   const t = strings(language);
 
   const models: ModelRow[] = registry.models.map(s => ({

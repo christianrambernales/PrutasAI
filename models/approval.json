@@ -1,4 +1,96 @@
 {
   "schema_version": 1,
-  "approvals": []
+  "approvals": [
+    {
+      "id": "fruit_detector",
+      "file": "fruit_detector_v1.tflite",
+      "version": "1.0.0",
+      "sha256": "f52dc808f57cec7cbd6dd70663948c27484646216e35820d611949b2d193bed5",
+      "fruits": ["mango", "papaya"],
+      "min_confidence": 0.9,
+      "status": "owner_approved",
+      "approved_by": "chris",
+      "approved_at": "2026-11-30T07:40:00+08:00",
+      "inputs": [
+        {
+          "name": "serving_default_args_0",
+          "shape": [1, 3, 224, 224],
+          "dtype": "float32"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "serving_default_output_0_output",
+          "shape": [1, 2],
+          "dtype": "float32"
+        }
+      ],
+      "label_mapping": {
+        "output_name": "serving_default_output_0_output",
+        "index_to_label": [
+          "mango",
+          "papaya"
+        ]
+      },
+      "signatures": [
+        {
+          "key": "serving_default",
+          "inputs": {
+            "args_0": "serving_default_args_0"
+          },
+          "outputs": {
+            "output_0": "serving_default_output_0_output"
+          }
+        }
+      ]
+    },
+    {
+      "id": "disease_detector",
+      "file": "disease_detector_v1.tflite",
+      "version": "1.0.0",
+      "sha256": "ed4c1591a277a800b7471610092f3067b4abe381bc234d638302e5619552a359",
+      "fruits": ["mango", "papaya"],
+      "min_confidence": 0.8,
+      "status": "owner_approved",
+      "approved_by": "chris",
+      "approved_at": "2026-11-29T22:25:00+08:00",
+      "inputs": [
+        {
+          "name": "serving_default_args_0",
+          "shape": [1, 3, 640, 640],
+          "dtype": "float32"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "serving_default_output_0_output",
+          "shape": [1, 11, 8400],
+          "dtype": "float32"
+        }
+      ],
+      "label_mapping": {
+        "output_name": "serving_default_output_0_output",
+        "index_to_label": [
+          "Anthracnose",
+          "Black Spot",
+          "Fruit Rot",
+          "Ring Spot",
+          "Scab",
+          "Stem End Rot",
+          "Healthy"
+        ]
+      },
+      "signatures": [
+        {
+          "key": "serving_default",
+          "inputs": {
+            "args_0": "serving_default_args_0"
+          },
+          "outputs": {
+            "output_0": "serving_default_output_0_output"
+          }
+        }
+      ]
+    }
+  ]
 }

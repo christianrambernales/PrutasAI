@@ -324,6 +324,7 @@ export interface HeatmapOverlayProps {
   imageUri: string;
   gradCamUri?: string | null;
   bbox?: BoundingBox | null;
+  boxes?: BoundingBox[] | null;
   showHeatmap?: boolean;
   onToggleHeatmap?: (next: boolean) => void;
   imageAccessibilityLabel?: string;
@@ -340,6 +341,7 @@ export function HeatmapOverlay({
   imageUri,
   gradCamUri,
   bbox,
+  boxes,
   showHeatmap,
   onToggleHeatmap,
   imageAccessibilityLabel,
@@ -358,13 +360,13 @@ export function HeatmapOverlay({
   const reduced = useReducedMotion();
   const instant = isMotionInstant(reduced);
   const [layerMounted, setLayerMounted] = useState(shouldShowLayer);
-  const layerOpacity = useRef(new Animated.Value(shouldShowLayer ? 0.55 : 0)).current;
+  const layerOpacity = useRef(new Animated.Value(shouldShowLayer ? 0.78 : 0)).current;
   const knobTranslate = useRef(new Animated.Value(heatmapVisible ? 16 : 0)).current;
   const prevShowRef = useRef(shouldShowLayer);
 
   useEffect(() => {
     if (instant) {
-      layerOpacity.setValue(shouldShowLayer ? 0.55 : 0);
+      layerOpacity.setValue(shouldShowLayer ? 0.78 : 0);
       setLayerMounted(shouldShowLayer);
       knobTranslate.setValue(heatmapVisible ? 16 : 0);
       prevShowRef.current = shouldShowLayer;
@@ -388,7 +390,7 @@ export function HeatmapOverlay({
     if (shouldShowLayer) {
       setLayerMounted(true);
       Animated.timing(layerOpacity, {
-        toValue: 0.55,
+        toValue: 0.78,
         duration: 220,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: NATIVE_DRIVER,
@@ -412,6 +414,8 @@ export function HeatmapOverlay({
     onToggleHeatmap?.(next);
   };
 
+  const displayBoxes = boxes && boxes.length > 0 ? boxes : bbox ? [bbox] : [];
+
   return (
     <Card testID={testID ?? 'heatmap-overlay'} style={[styles.widgetCard, style]}>
       <Col gap={SPACING.sm}>
@@ -430,21 +434,24 @@ export function HeatmapOverlay({
               style={[StyleSheet.absoluteFillObject, { opacity: layerOpacity }]}
             />
           ) : null}
-          {bbox ? (
-            <View
-              testID="heatmap-bbox"
-              accessibilityLabel={t.resultBoundingBoxLabel}
-              style={[
-                styles.bboxFrame,
-                {
-                  left: `${Math.max(0, Math.min(1, bbox.x)) * 100}%`,
-                  top: `${Math.max(0, Math.min(1, bbox.y)) * 100}%`,
-                  width: `${Math.max(0, Math.min(1, bbox.width)) * 100}%`,
-                  height: `${Math.max(0, Math.min(1, bbox.height)) * 100}%`,
-                },
-              ]}
-            />
-          ) : null}
+          {!shouldShowLayer
+            ? displayBoxes.map((box, idx) => (
+                <View
+                  key={idx}
+                  testID={idx === 0 ? 'heatmap-bbox' : `heatmap-bbox-${idx}`}
+                  accessibilityLabel={t.resultBoundingBoxLabel}
+                  style={[
+                    styles.bboxFrame,
+                    {
+                      left: `${Math.max(0, Math.min(1, box.x)) * 100}%`,
+                      top: `${Math.max(0, Math.min(1, box.y)) * 100}%`,
+                      width: `${Math.max(0, Math.min(1, box.width)) * 100}%`,
+                      height: `${Math.max(0, Math.min(1, box.height)) * 100}%`,
+                    },
+                  ]}
+                />
+              ))
+            : null}
         </View>
 
         {canToggle || onToggleHeatmap ? (

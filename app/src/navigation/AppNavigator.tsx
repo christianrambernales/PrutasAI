@@ -18,9 +18,11 @@ import {
   listAllDiseasesByFruit,
 } from '../core/db/repositories/content';
 import { bundledModels } from '../core/ml/bundledModels';
+import type { Manifest, VerifiedModels } from '../core/ml/manifest';
 import manifest from '../core/ml/manifest.json';
 import verifiedModels from '../core/ml/verifiedModels.json';
 import { resolveModelRegistry } from '../core/ml/registry';
+import { onDeviceInferenceRunner } from '../core/ml/runner';
 import { purgeTrash } from '../core/sync/purgeTrash';
 import { currentAccessToken } from '../core/auth/session';
 import { useAccountSync } from '../features/account/useAccountSync';
@@ -63,7 +65,6 @@ export function activeNavKey(tab: TabKey, route: Route | null): TabKey | 'scan' 
     case 'history':
     case 'climate':
     case 'locationPicker':
-    case 'varietyInfo':
       return 'home';
   }
 }
@@ -255,7 +256,10 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     return () => sub.remove();
   }, [back]);
 
-  const registry = useMemo(() => resolveModelRegistry(manifest, bundledModels, verifiedModels), []);
+  const registry = useMemo(
+    () => resolveModelRegistry(manifest as Manifest, bundledModels, verifiedModels as VerifiedModels),
+    [],
+  );
   const statuses = registry.models;
   const capability = useMemo(() => describeDetectionCapability(registry), [registry]);
   const depth = capability.depth;
@@ -382,6 +386,11 @@ export function AppNavigator({ db: preparedDb }: { db?: import('../core/db/drive
     notify,
     accountId: accountScope.activeAccountId,
     target: route?.name === 'capture' ? route.target : undefined,
+    canRunInference:
+      onDeviceInferenceRunner.available &&
+      statuses.some(s => s.id === 'fruit_detector' && s.state === 'ready') &&
+      statuses.some(s => s.id === 'disease_detector' && s.state === 'ready'),
+    inferenceRunner: onDeviceInferenceRunner,
     onChatPhotoCaptured: (ownedUri) => {
       chat.stagePhoto({ uri: ownedUri, label: t.chatAttachedPhotoLabel });
     },

@@ -71,9 +71,9 @@ test('switching tabs drops any pushed detail screens', () => {
 test('routes carry the id the screen needs', () => {
   const state = navReducer(initialNav, {
     type: 'push',
-    route: { name: 'varietyInfo', fruitKey: 'mango' },
+    route: { name: 'result', scanId: 'scan-1' },
   });
-  expect(currentRoute(state)).toEqual({ name: 'varietyInfo', fruitKey: 'mango' });
+  expect(currentRoute(state)).toEqual({ name: 'result', scanId: 'scan-1' });
 });
 
 test.each(['history', 'climate', 'login', 'forgotPassword', 'privacy'] as const)('%s is a detail destination and Back restores Home', name => {

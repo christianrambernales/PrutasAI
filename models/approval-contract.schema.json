@@ -20,7 +20,7 @@
     },
     "role": {
       "type": "string",
-      "enum": ["fruit_detector", "variety_banana", "variety_mango", "variety_papaya", "disease_detector"]
+      "enum": ["fruit_detector", "disease_detector"]
     },
     "tensor": {
       "type": "object",
@@ -74,12 +74,7 @@
             "index_to_label": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true }
           }
         }
-      },
-      "allOf": [
-        { "if": { "properties": { "id": { "const": "variety_banana" } } }, "then": { "properties": { "fruits": { "const": ["banana"] } } } },
-        { "if": { "properties": { "id": { "const": "variety_mango" } } }, "then": { "properties": { "fruits": { "const": ["mango"] } } } },
-        { "if": { "properties": { "id": { "const": "variety_papaya" } } }, "then": { "properties": { "fruits": { "const": ["papaya"] } } } }
-      ]
+      }
     },
     "signatureBindings": {
       "type": "object",

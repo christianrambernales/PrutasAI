@@ -1,10 +1,7 @@
 const FRUITS = new Set(['banana', 'mango', 'papaya']);
 const ROLES = {
-  fruit_detector: { stage: 1, fruits: FRUITS },
-  variety_banana: { stage: 2, fruits: new Set(['banana']) },
-  variety_mango: { stage: 2, fruits: new Set(['mango']) },
-  variety_papaya: { stage: 2, fruits: new Set(['papaya']) },
-  disease_detector: { stage: 3, fruits: FRUITS },
+  fruit_detector: { fruits: FRUITS },
+  disease_detector: { fruits: FRUITS },
 };
 const DTYPES = new Set([
   'bfloat16', 'bool', 'complex128', 'complex64', 'float16', 'float32', 'float64',
@@ -252,14 +249,12 @@ function validateApproval(approval, index, seenIds, seenFiles) {
 
 function parseModel(value) {
   if (!isRecord(value)) fail('INVALID_MANIFEST', 'Each models entry must be an object.');
-  assertKeys(value, new Set(['id', 'stage', 'file', 'version', 'sha256', 'fruits', 'min_confidence']), 'models entry', 'INVALID_MANIFEST');
+  assertKeys(value, new Set(['id', 'file', 'version', 'sha256', 'fruits', 'min_confidence']), 'models entry', 'INVALID_MANIFEST');
   const id = requireString(value.id, 'UNKNOWN_ROLE', 'models[].id');
   const role = ROLES[id];
   if (!role) fail('UNKNOWN_ROLE', `models[].id names an unapproved role "${id}".`);
-  if (value.stage !== role.stage) fail('ROLE_STAGE_MISMATCH', `${id}.stage must be ${role.stage}.`);
   return {
     id,
-    stage: role.stage,
     file: validateFile(value.file),
     version: validateVersion(value.version),
     sha256: validateHash(value.sha256),

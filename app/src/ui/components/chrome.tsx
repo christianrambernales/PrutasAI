@@ -231,14 +231,27 @@ export function NoticeBar({ message, onDismiss }: { message: string; onDismiss: 
   }, [instant, message, opacity, translateY]);
 
   return (
-    <Animated.View style={!instant ? { opacity, transform: [{ translateY }] } : undefined}>
+    <Animated.View
+      style={[
+        styles.noticeWrap,
+        !instant ? { opacity, transform: [{ translateY }] } : undefined,
+      ]}
+    >
       <Row gap={SPACING.sm} style={styles.notice}>
-        <Icon name="info" size={16} color={COLORS.surface} />
-        <AppText variant="xs" color={COLORS.surface} style={{ flex: 1 }}>
+        <View style={styles.noticeIconBadge}>
+          <Icon name="info" size={16} color={COLORS.primary} />
+        </View>
+        <AppText variant="secondarySemi" color={COLORS.text} style={styles.noticeText}>
           {message}
         </AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.dismiss} onPress={onDismiss} hitSlop={12} style={styles.chromeAction}>
-          <Icon name="close" size={16} color={COLORS.surface} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.dismiss}
+          onPress={onDismiss}
+          hitSlop={12}
+          style={({ pressed }) => [styles.chromeAction, pressed && styles.noticeDismissPressed]}
+        >
+          <Icon name="close" size={16} color={COLORS.textSecondary} />
         </Pressable>
       </Row>
     </Animated.View>
@@ -502,10 +515,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 4,
   },
+  noticeWrap: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+  },
   notice: {
-    backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.md - 4,
-    paddingVertical: SPACING.sm + 2,
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(21, 77, 46, 0.16)',
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.primary,
+    paddingLeft: SPACING.sm + 4,
+    paddingRight: SPACING.xs,
+    paddingVertical: SPACING.xs + 2,
+    shadowColor: '#0f2316',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 6,
+  },
+  noticeIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.primarySurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noticeText: {
+    flex: 1,
+  },
+  noticeDismissPressed: {
+    backgroundColor: COLORS.primarySurface,
   },
   navRow: {
     height: 64,

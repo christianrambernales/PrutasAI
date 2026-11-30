@@ -6,8 +6,6 @@ import { useDeviceLocation } from '../location/useDeviceLocation';
 import { LocationPickerScreen } from '../location/LocationPickerScreen';
 import { PLACES } from '../location/locations';
 import { SettingsScreen } from '../settings/SettingsScreen';
-import { VarietyInfoScreen } from '../varietyInfo/VarietyInfoScreen';
-import * as preview from '../../preview/previewContent';
 
 jest.mock('../location/useDeviceLocation', () => ({
   useDeviceLocation: jest.fn(),
@@ -96,54 +94,5 @@ describe.each<Language>(['EN', 'FIL'])('supporting route accessibility (%s)', la
     expect(tree.root.find(node => node.props.accessibilityLabel === t.searchAnyTown).props.placeholder).toBe(t.searchAnyTown);
     expect(findPressable(tree, selectedPlace.label).props.accessibilityState).toMatchObject({ selected: true });
     expect(findPressable(tree, t.locating).props.accessibilityState).toMatchObject({ disabled: true });
-  });
-
-  test('R10 Variety info exposes heading, list, and missing-content semantics', () => {
-    const missingTree = render(
-      <LanguageProvider language={language}>
-        <VarietyInfoScreen
-          fruit={null}
-          modelVarieties={[]}
-          informationOnly={[]}
-          diseases={[]}
-          requirements={[]}
-          requirementsVerified={false}
-          sources={[]}
-          expandedVarietyKey={null}
-          onOpenVariety={jest.fn()}
-          onBack={jest.fn()}
-        />
-      </LanguageProvider>,
-    );
-
-    const missingHeadings = missingTree.root.findAll(node => node.props.accessibilityRole === 'header');
-    expect(missingHeadings.length).toBeGreaterThanOrEqual(1);
-    expect(missingHeadings.map(textOf)).toContain(t.unknownFruit);
-    expect(findPressable(missingTree, t.goBack)).toBeDefined();
-
-    const fruit = preview.FRUITS[0];
-    const variety = preview.VARIETIES_BY_FRUIT.banana[0];
-    const knownTree = render(
-      <LanguageProvider language={language}>
-        <VarietyInfoScreen
-          fruit={fruit}
-          modelVarieties={[variety]}
-          informationOnly={[]}
-          diseases={[]}
-          requirements={[]}
-          requirementsVerified={false}
-          sources={[{ citation: 'Local source', detail: 'Reviewer reference', retrievedLabel: 'retrieved today' }]}
-          expandedVarietyKey={variety.key}
-          onOpenVariety={jest.fn()}
-        />
-      </LanguageProvider>,
-    );
-
-    const headings = knownTree.root.findAll(node => node.props.accessibilityRole === 'header').map(textOf);
-    expect(headings).toContain(t.growingConditions);
-    expect(headings).toContain(t.diseases);
-    expect(knownTree.root.findAll(node => node.props.accessibilityRole === 'list').length).toBeGreaterThanOrEqual(1);
-    const cropTabLabel = language === 'FIL' ? 'Saging' : 'Banana';
-    expect(findPressable(knownTree, cropTabLabel).props.accessibilityState).toMatchObject({ selected: true });
   });
 });

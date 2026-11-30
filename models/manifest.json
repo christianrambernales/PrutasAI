@@ -1,4 +1,21 @@
 {
   "manifest_version": 1,
-  "models": []
+  "models": [
+    {
+      "id": "fruit_detector",
+      "file": "fruit_detector_v1.tflite",
+      "version": "1.0.0",
+      "sha256": "f52dc808f57cec7cbd6dd70663948c27484646216e35820d611949b2d193bed5",
+      "fruits": ["mango", "papaya"],
+      "min_confidence": 0.9
+    },
+    {
+      "id": "disease_detector",
+      "file": "disease_detector_v1.tflite",
+      "version": "1.0.0",
+      "sha256": "ed4c1591a277a800b7471610092f3067b4abe381bc234d638302e5619552a359",
+      "fruits": ["mango", "papaya"],
+      "min_confidence": 0.8
+    }
+  ]
 }

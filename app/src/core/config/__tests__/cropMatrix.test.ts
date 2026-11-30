@@ -1,6 +1,7 @@
 // app/src/core/config/__tests__/cropMatrix.test.ts
 import {
   CROP_DISEASE_MATRIX,
+  DISEASE_CONFIDENCE_THRESHOLD,
   FRUIT_CONFIDENCE_THRESHOLD,
   SUPPORTED_CROPS,
   getTemplateForClass,
@@ -9,9 +10,10 @@ import {
 import { assessSeverity } from '../../severity';
 
 describe('Thesis Table 3.3.6 crop and disease matrix (P1-13, C3, C9, C11)', () => {
-  it('supports only banana, mango, and papaya and sets 85% fruit confidence threshold', () => {
+  it('supports only banana, mango, and papaya and sets 90% fruit / 80% disease confidence thresholds', () => {
     expect(SUPPORTED_CROPS).toEqual(['banana', 'mango', 'papaya']);
-    expect(FRUIT_CONFIDENCE_THRESHOLD).toBe(0.85);
+    expect(FRUIT_CONFIDENCE_THRESHOLD).toBe(0.9);
+    expect(DISEASE_CONFIDENCE_THRESHOLD).toBe(0.8);
   });
 
   it('enforces exact disease classes per crop from Table 3.3.6', () => {

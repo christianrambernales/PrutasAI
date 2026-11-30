@@ -46,43 +46,24 @@ export function ModelStatusView({
 }: ModelStatusViewProps) {
   const hookT = useT();
   const t = propT ?? (language ? strings(language) : hookT);
-  const isFil = language === 'FIL';
+  const fruitReady = models.some(m => m.id === 'fruit_detector' && m.state === 'ready');
+  const diseaseReady = models.some(m => m.id === 'disease_detector' && m.state === 'ready');
+  const anyReady = fruitReady || diseaseReady;
 
-  const stage1Ready = models.some(m => m.id === 'fruit_detector' && m.state === 'ready');
-  const stage2Ready = models.some(
-    m =>
-      (m.id === 'crop_detector' || m.id.startsWith('crop_') || m.id.startsWith('variety_')) &&
-      m.state === 'ready',
-  );
-  const stage3Ready = models.some(m => m.id === 'disease_detector' && m.state === 'ready');
-  const anyReady = stage1Ready || stage2Ready || stage3Ready;
-
-  const modelStages = [
+  const modelItems = [
     {
-      key: 'stage-1',
+      key: 'fruit-detector',
       title: t.pipelineStage1Title,
       detail: t.pipelineStage1Sub,
-      ready: stage1Ready,
+      ready: fruitReady,
     },
     {
-      key: 'stage-2',
-      title: t.pipelineStage2Title,
-      detail: t.pipelineStage2Sub,
-      ready: stage2Ready,
-    },
-    {
-      key: 'stage-3',
+      key: 'disease-detector',
       title: t.pipelineStage3Title,
       detail: t.pipelineStage3Sub,
-      ready: stage3Ready,
+      ready: diseaseReady,
     },
   ];
-
-  const stage4Title = isFil
-    ? 'Hakbang 4: Gabay sa Pangangalaga at Pagsubaybay'
-    : 'Stage 4: Care Guidance & Monitoring';
-  const stage4Detail = t.factsStayDetail;
-  const stage4BadgeLabel = isFil ? 'Lokal na gabay' : 'Local guide';
 
   return (
     <Screen testID="about-screen">
@@ -139,42 +120,26 @@ export function ModelStatusView({
           </Text>
 
           <Col gap={SPACING.sm}>
-            {modelStages.map(stage => (
+            {modelItems.map((item, index) => (
               <Row
-                key={stage.key}
+                key={item.key}
                 justify="space-between"
                 align="center"
                 gap={SPACING.sm}
-                style={styles.stageRow}
+                style={index === modelItems.length - 1 ? styles.stageRowLast : styles.stageRow}
               >
                 <Col style={styles.flexText} gap={2}>
-                  <Text style={styles.stageTitle}>{stage.title}</Text>
+                  <Text style={styles.stageTitle}>{item.title}</Text>
                   <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                    {stage.detail}
+                    {item.detail}
                   </AppText>
                 </Col>
                 <StatusBadge
-                  variant={stage.ready ? 'healthy' : 'offline'}
-                  label={stage.ready ? t.modelWeightsReady : t.modelNoWeights}
+                  variant={item.ready ? 'healthy' : 'offline'}
+                  label={item.ready ? t.modelWeightsReady : t.modelNoWeights}
                 />
               </Row>
             ))}
-
-            <Row
-              key="stage-4"
-              justify="space-between"
-              align="center"
-              gap={SPACING.sm}
-              style={styles.stageRowLast}
-            >
-              <Col style={styles.flexText} gap={2}>
-                <Text style={styles.stageTitle}>{stage4Title}</Text>
-                <AppText variant="secondary" color={COLORS.textSecondary} style={styles.justified}>
-                  {stage4Detail}
-                </AppText>
-              </Col>
-              <StatusBadge variant="info" label={stage4BadgeLabel} />
-            </Row>
           </Col>
         </FrostedCard>
 
