@@ -19,6 +19,7 @@ const LIVE_ROUTES: ExhaustiveRouteName = {
   capture: true,
   captureResult: true,
   result: true,
+  varietyInfo: true,
   monitoring: true,
   settings: true,
   privacy: true,
@@ -39,7 +40,7 @@ test('Exhaustive tab matrix', () => {
 });
 
 test('Exhaustive route matrix', () => {
-  expect(Object.keys(LIVE_ROUTES)).toHaveLength(16);
+  expect(Object.keys(LIVE_ROUTES)).toHaveLength(17);
 });
 
 describe('Climate route states', () => {

@@ -21,6 +21,7 @@ import { ResultScreen } from '../../features/result/ResultScreen';
 import { PrivacyScreen } from '../../features/settings/PrivacyScreen';
 import { SettingsScreen } from '../../features/settings/SettingsScreen';
 import { TrashScreen } from '../../features/trash/TrashScreen';
+import { VarietyInfoScreen } from '../../features/varietyInfo/VarietyInfoScreen';
 import type { FruitSummary } from '../../features/viewModels';
 import type { Language } from '../../ui/i18n/strings';
 import type { Route } from '../navState';
@@ -45,6 +46,11 @@ export function routeTitle(route: Route, t: Strings, fruits: FruitSummary[], lan
       return t.titleScan;
     case 'result':
       return t.titleResult;
+    // Titled from the route so opening Banana does not read "Mango".
+    case 'varietyInfo': {
+      const fruit = fruits.find(f => f.key === route.fruitKey);
+      return fruit ? (language === 'FIL' ? fruit.nameFil : fruit.nameEn) : t.unknownFruit;
+    }
     case 'monitoring':
       return t.titleMonitoring;
     case 'settings':
@@ -194,6 +200,25 @@ export function RouteBody({ shell, route: r, monitoring }: { shell: Shell; route
           onOpenDemoResult={() => push({ name: 'result', scanId: 'demo-sample' })}
           onReviewPhoto={() => replace({ name: 'captureResult', scanId: r.scanId, photoUri: record.imageUri ?? '', view: 'photo' })}
           onBackToSummary={() => back()}
+        />
+      );
+    }
+    case 'varietyInfo': {
+      const fruit = fruits.find(f => f.key === r.fruitKey) ?? null;
+      return (
+        <VarietyInfoScreen
+          fruit={fruit}
+          selectedCrop={r.fruitKey as 'mango' | 'banana' | 'papaya'}
+          modelVarieties={r.fruitKey ? varietiesByFruit[r.fruitKey] ?? [] : []}
+          informationOnly={r.fruitKey ? strainsByFruit[r.fruitKey] ?? [] : []}
+          diseases={r.fruitKey ? diseasesByFruit[r.fruitKey] ?? [] : []}
+          sources={r.fruitKey ? sourcesByFruit[r.fruitKey] ?? [] : []}
+          expandedVarietyKey={openVariety}
+          onOpenVariety={key => setOpenVariety(current => (current === key ? null : key))}
+          onSelectCrop={fruitKey => replace({ name: 'varietyInfo', fruitKey })}
+          onScanCrop={() => push({ name: 'capture' })}
+          onBackHome={() => selectTab('home')}
+          onBack={back}
         />
       );
     }

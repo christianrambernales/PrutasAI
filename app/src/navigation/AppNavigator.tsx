@@ -65,6 +65,7 @@ export function activeNavKey(tab: TabKey, route: Route | null): TabKey | 'scan' 
     case 'history':
     case 'climate':
     case 'locationPicker':
+    case 'varietyInfo':
       return 'home';
   }
 }

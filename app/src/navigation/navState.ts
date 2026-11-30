@@ -27,6 +27,7 @@ export type Route =
   /** A photo the user just took, before any pipeline has run on it. */
   | { name: 'captureResult'; scanId: string; photoUri: string; view?: 'summary' | 'photo' }
   | { name: 'result'; scanId: string; analysis?: SavedResultAnalysis }
+  | { name: 'varietyInfo'; fruitKey: string }
   | { name: 'monitoring'; sessionId: string; dayNumber?: 5 | 10; stagedPhotoUri?: string }
   | { name: 'settings' }
   | { name: 'privacy' }

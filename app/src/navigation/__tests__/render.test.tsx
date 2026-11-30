@@ -322,4 +322,30 @@ test('activeNavKey maps active routes to BottomNav keys', () => {
   expect(activeNavKey('account', { name: 'history' })).toBe('home');
   expect(activeNavKey('account', { name: 'climate' })).toBe('home');
   expect(activeNavKey('account', { name: 'locationPicker' })).toBe('home');
+  expect(activeNavKey('account', { name: 'varietyInfo', fruitKey: 'mango' })).toBe('home');
+});
+
+test('home browse fruits and crop cards open the crop encyclopedia instead of camera', () => {
+  const { LanguageProvider } = require('../../ui');
+  let tree!: ReactTestRenderer;
+  const shell = makeShell();
+  shell.nav.push = jest.fn();
+
+  act(() => {
+    tree = renderer.create(
+      <LanguageProvider language="EN">
+        <TabBody tab="home" shell={shell} />
+      </LanguageProvider>,
+    );
+  });
+
+  act(() => {
+    findPressable(tree, 'Browse fruits').props.onPress();
+  });
+  expect(shell.nav.push).toHaveBeenCalledWith({ name: 'varietyInfo', fruitKey: 'mango' });
+
+  act(() => {
+    findPressable(tree, 'Banana').props.onPress();
+  });
+  expect(shell.nav.push).toHaveBeenCalledWith({ name: 'varietyInfo', fruitKey: 'banana' });
 });
